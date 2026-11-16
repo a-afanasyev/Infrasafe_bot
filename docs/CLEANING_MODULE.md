@@ -248,6 +248,8 @@ API — `api/cleaning/`.
 
 - Менеджер: `docs/manuals/cleaning-manager.md` (RU).
 - Уборщица: `docs/manuals/cleaning-cleaner.md` (RU), `docs/manuals/cleaning-cleaner.uz.md` (UZ).
+- PDF с картинками лежат рядом (`*.pdf`); пересборка — `docs/manuals/build-cleaning-pdf.sh`: скриншоты
+  настоящих экранов на образцовых данных (стенд `frontend/preview/cleaning-manual.tsx`), pandoc, Chrome.
 
 Подписи кнопок и статусов в инструкциях взяты из локалей; при правке текстов интерфейса обновить и их.
 
