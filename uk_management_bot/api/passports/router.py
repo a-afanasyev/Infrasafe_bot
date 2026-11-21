@@ -94,9 +94,23 @@ async def get_passport(building_id: int = BuildingId, db: AsyncSession = Depends
 @router.patch("/buildings/{building_id}")
 async def patch_passport(body: PassportPatchIn, building_id: int = BuildingId,
                          db: AsyncSession = Depends(get_db), user: User = Depends(_edit)) -> dict[str, Any]:
-    return await _write(db, svc.patch(
-        db, building_id, _actor(user), expected_version=body.expected_version, values=body.values,
-        unknown=body.unknown, absent=body.absent, shared_from=body.shared_from, meta=body.meta))
+    def call():
+        return svc.patch(db, building_id, _actor(user), expected_version=body.expected_version, values=body.values,
+                         unknown=body.unknown, absent=body.absent, shared_from=body.shared_from, meta=body.meta)
+
+    try:
+        result = await call()
+    except PassportError as exc:
+        await db.rollback()
+        if exc.code != "stale" or exc.keys:
+            raise _http(exc) from None
+        # «Устарело» без ключей у правки — строку паспорта этого дома в этот момент создал
+        # параллельный запрос (две первые правки подряд). Строка уже есть: повтор пройдёт
+        # обычной проверкой по пунктам, а не ложным «пункт изменил другой сотрудник».
+        result = await _write(db, call())
+    else:
+        await db.commit()
+    return result
 
 
 @router.post("/buildings/{building_id}/status")
