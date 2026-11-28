@@ -110,6 +110,10 @@ from uk_management_bot.api.residents.exception_handlers import (
 )
 register_resident_exception_handlers(app)
 
+# A14-03: ввод, отвергнутый драйвером БД (NUL-байт, число вне int32) → 422, не 500
+from uk_management_bot.api.db_error_handlers import register_db_error_handlers
+register_db_error_handlers(app)
+
 # CORS — origins come from settings.CORS_ORIGINS (env CORS_ORIGINS, plan §4.1, §7.1).
 # allow_credentials=True forbids wildcard "*", so we always pass an explicit list.
 # In dev (DEBUG=True) we also accept localhost dev servers and a single

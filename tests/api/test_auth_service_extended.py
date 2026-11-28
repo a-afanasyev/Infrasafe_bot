@@ -261,8 +261,8 @@ class TestVerifyTwaInitData:
         assert result["id"] == 123
         assert result["first_name"] == "Ivan"
 
-    def test_valid_data_without_user_returns_parsed(self):
-        """When there is no 'user' field, returns the parsed dict."""
+    def test_valid_data_without_user_is_rejected(self):
+        """A14-04: без поля `user` — отказ (раньше возвращался корень строки)."""
         bot_token = "test_token"
         auth_date = str(int(time.time()))
         params = {"auth_date": auth_date, "some_field": "value"}
@@ -272,9 +272,7 @@ class TestVerifyTwaInitData:
         params["hash"] = expected_hash
         init_data = urlencode(params)
 
-        result = verify_twa_init_data(init_data, bot_token)
-        assert result is not None
-        assert result["some_field"] == "value"
+        assert verify_twa_init_data(init_data, bot_token) is None
 
     def test_invalid_user_json_returns_none(self):
         """When user field contains invalid JSON, returns None."""

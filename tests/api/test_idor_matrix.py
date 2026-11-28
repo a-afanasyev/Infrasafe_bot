@@ -152,6 +152,46 @@ async def test_request_cancel_workflow(act_as, db_session_factory, uid, allowed)
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("uid", [B, E2])
+@pytest.mark.parametrize("target", [
+    C.REQUEST_STATUS_CANCELLED, C.REQUEST_STATUS_APPROVED, C.REQUEST_STATUS_EXECUTED,
+])
+async def test_request_transition_foreign_does_not_leak_status(act_as, uid, target):
+    """A14-02: отказ на чужой заявке не называет её текущий статус.
+
+    Движок переходов отвечал 422 «no action maps 'В работе' -> …» — по номеру
+    (они идут подряд) житель узнавал статус любой заявки.
+    """
+    r = await (await act_as(uid)).patch(f"/api/v2/requests/{RA}", json={"status": target})
+    assert r.status_code == 403, r.text
+    assert C.REQUEST_STATUS_IN_PROGRESS not in r.text
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("status", [
+    C.REQUEST_STATUS_APPROVED, C.REQUEST_STATUS_CANCELLED, C.REQUEST_STATUS_COMPLETED,
+])
+async def test_request_claim_foreign_does_not_leak_status(act_as, db_session_factory, status):
+    """A14-02: «взять» чужую заявку в статусе, из которого не берут, — тот же
+    `not_eligible`, что и в берущемся. Раньше 409 «executor_claim: not allowed
+    from 'Принято'» называл статус любому исполнителю."""
+    async with db_session_factory() as s:
+        (await s.get(Request, RB)).status = status
+        await s.commit()
+    r = await (await act_as(E2)).post(f"/api/v2/requests/{RB}/claim")
+    assert r.status_code == 403, r.text
+    assert r.json()["detail"] == "not_eligible"
+
+
+@pytest.mark.asyncio
+async def test_request_transition_foreign_executor_assign_is_403(act_as):
+    """A14-02: PATCH {executor_id} чужой заявки — тот же единый отказ до движка."""
+    r = await (await act_as(B)).patch(f"/api/v2/requests/{RA}", json={"executor_id": E2})
+    assert r.status_code == 403, r.text
+    assert r.json()["detail"] == "Access denied"
+
+
+@pytest.mark.asyncio
 async def test_request_edit_role_granted_update_cannot_edit_foreign(act_as, monkeypatch):
     """Действие «Редактировать заявку (бизнес-проверки внутри)» роли без
     исполнения/авторства — не право менеджера на любую заявку.

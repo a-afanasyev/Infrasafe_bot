@@ -124,6 +124,18 @@ TWA_REFRESH_TOKEN_EXPIRE_HOURS = 24
 # Widget hash from a previous session can no longer be replayed; users with
 # expired session must press Telegram login again.
 AUTH_DATE_MAX_AGE_SECONDS = 300
+# A14-04: допуск на расхождение часов с Telegram. Дата дальше в будущем —
+# отказ: проверка «не старше» такую подпись не ограничивала бы вовсе.
+AUTH_DATE_MAX_FUTURE_SKEW_SECONDS = 60
+
+
+def _is_fresh_auth_date(auth_date) -> bool:
+    """`auth_date` (unix-секунды) в окне [-допуск, +срок годности] от «сейчас»."""
+    try:
+        age = time.time() - int(auth_date)
+    except (ValueError, TypeError):
+        return False
+    return -AUTH_DATE_MAX_FUTURE_SKEW_SECONDS <= age <= AUTH_DATE_MAX_AGE_SECONDS
 
 
 def hash_password(password: str) -> str:
@@ -196,10 +208,7 @@ def verify_telegram_widget(data: dict) -> bool:
     auth_date = data.get("auth_date")
     if not auth_date:
         return False
-    try:
-        if time.time() - int(auth_date) > AUTH_DATE_MAX_AGE_SECONDS:
-            return False
-    except (ValueError, TypeError):
+    if not _is_fresh_auth_date(auth_date):
         return False
 
     data_check_string = "\n".join(f"{k}={v}" for k, v in sorted(data.items()))
@@ -220,10 +229,7 @@ def verify_twa_init_data(init_data: str, bot_token: str) -> Optional[dict]:
     auth_date = parsed.get("auth_date")
     if not auth_date:
         return None
-    try:
-        if time.time() - int(auth_date) > AUTH_DATE_MAX_AGE_SECONDS:
-            return None
-    except (ValueError, TypeError):
+    if not _is_fresh_auth_date(auth_date):
         return None
 
     data_check_string = "\n".join(f"{k}={v}" for k, v in sorted(parsed.items()))
@@ -233,13 +239,15 @@ def verify_twa_init_data(init_data: str, bot_token: str) -> Optional[dict]:
     if not hmac.compare_digest(expected_hash.encode(), received_hash.encode()):
         return None
 
+    # A14-04: Mini App всегда присылает `user`. Раньше при его отсутствии
+    # возвращался корень строки, и вызывающие брали `id` оттуда.
     user_str = parsed.get("user")
-    if user_str:
-        try:
-            return json.loads(unquote(user_str))
-        except json.JSONDecodeError:
-            return None
-    return parsed
+    if not user_str:
+        return None
+    try:
+        return json.loads(unquote(user_str))
+    except json.JSONDecodeError:
+        return None
 
 
 # ---------------------------------------------------------------------------

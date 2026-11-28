@@ -613,6 +613,12 @@ async def update_request(
 
     # ═══════════════════ WORKFLOW-переход → единый canonical-writer ═══════════════════
     if target_status is not None or assign_executor_id is not None:
+        # A14-02: без доступа к заявке — единый 403 ДО движка. Его отказ
+        # («no action maps 'В работе' -> …») называл текущий статус, и житель
+        # по номеру (они идут подряд) узнавал статус любой чужой заявки.
+        # expunge: карточку ниже читает эта же сессия уже после коммита
+        # run_command в другой — объект из identity map отдал бы старый статус.
+        db.expunge(await check_request_access(request_number, db, user))
         # Комбинированный PATCH (переход + edit) запрещён: атомарность гарантируется
         # только внутри run_command, urgency туда не входит (план, риск #28).
         if "urgency" in updates:
@@ -813,6 +819,21 @@ async def update_request(
     return await _card(db, req, exec_user, user)
 
 
+async def _can_see_request(db: AsyncSession, request_number: str, user: User) -> bool:
+    """Есть ли у пользователя доступ к заявке (канон `check_request_access`).
+
+    404 несуществующей заявки пробрасывается. Объект снимается с сессии: её же
+    потом читают уже после коммита команды в другой сессии.
+    """
+    try:
+        db.expunge(await check_request_access(request_number, db, user))
+    except HTTPException as denied:
+        if denied.status_code != 403:
+            raise
+        return False
+    return True
+
+
 @router.post("/{request_number}/claim", response_model=RequestCard)
 @limiter.limit("30/minute")
 async def claim_request(
@@ -857,10 +878,14 @@ async def claim_request(
         if taken_by != user.id:
             raise HTTPException(status_code=409, detail="already_claimed")
         outcome = None
-    except (InvalidTransition, RepeatRejected, RepeatConflict) as e:
-        raise HTTPException(status_code=409, detail=str(e))
-    except WorkflowError as e:
-        raise HTTPException(status_code=422, detail=str(e))
+    except (InvalidTransition, RepeatRejected, RepeatConflict, WorkflowError) as e:
+        # A14-02: текст движка называет статус («not allowed from 'Принято'») —
+        # его получает только тот, кто заявку и так видит; остальным тот же
+        # `not_eligible`, что и на заявке в берущемся статусе.
+        if not await _can_see_request(db, request_number, user):
+            raise HTTPException(status_code=403, detail="not_eligible")
+        conflict = isinstance(e, (InvalidTransition, RepeatRejected, RepeatConflict))
+        raise HTTPException(status_code=409 if conflict else 422, detail=str(e))
 
     if outcome is not None:
         for ev in outcome.post_commit_intents:
