@@ -67,3 +67,67 @@ def test_access_token_still_accepted_after_purpose_check():
 def test_twa_init_data_invalid_hash():
     result = verify_twa_init_data("user=%7B%22id%22%3A123%7D&hash=badhash", "fake_bot_token")
     assert result is None
+
+
+# ── A14-04: свежесть и состав данных входа через Telegram ──────────────────
+
+_BOT = "123456:test-bot-token"
+
+
+def _twa_init_data(*, age: int = 0, with_user: bool = True, extra: dict | None = None) -> str:
+    """initData, подписанная как это делает Telegram для Mini App."""
+    import hmac
+    import json
+    import time
+    from urllib.parse import urlencode
+
+    fields = {"auth_date": str(int(time.time()) - age), "query_id": "q"}
+    if with_user:
+        fields["user"] = json.dumps({"id": 555, "first_name": "T"})
+    fields.update(extra or {})
+    check = "\n".join(f"{k}={v}" for k, v in sorted(fields.items()))
+    secret = hmac.digest(b"WebAppData", _BOT.encode(), "sha256")
+    fields["hash"] = hmac.digest(secret, check.encode(), "sha256").hex()
+    return urlencode(fields)
+
+
+def test_twa_init_data_valid_returns_user():
+    assert verify_twa_init_data(_twa_init_data(), _BOT)["id"] == 555
+
+
+def test_twa_init_data_small_clock_skew_is_tolerated():
+    """Часы сервера могут отставать от Telegram на секунды — это не отказ."""
+    assert verify_twa_init_data(_twa_init_data(age=-30), _BOT) is not None
+
+
+def test_twa_init_data_from_future_is_rejected():
+    """Проверялось только «не старше»: дата из будущего жила бы неограниченно."""
+    assert verify_twa_init_data(_twa_init_data(age=-86400), _BOT) is None
+
+
+def test_twa_init_data_stale_is_rejected():
+    assert verify_twa_init_data(_twa_init_data(age=3600), _BOT) is None
+
+
+def test_twa_init_data_without_user_is_rejected():
+    """Без поля `user` разбирался корень строки, и `id` брался оттуда."""
+    assert verify_twa_init_data(_twa_init_data(with_user=False, extra={"id": "555"}), _BOT) is None
+
+
+def test_widget_data_from_future_is_rejected():
+    import hashlib
+    import hmac
+    import time
+
+    from uk_management_bot.api.auth.service import verify_telegram_widget
+    from uk_management_bot.config.settings import settings
+
+    def signed(auth_date: int) -> dict:
+        payload = {"id": 555, "first_name": "T", "auth_date": auth_date}
+        check = "\n".join(f"{k}={v}" for k, v in sorted(payload.items()))
+        key = hashlib.sha256(settings.BOT_TOKEN.encode()).digest()
+        return {**payload, "hash": hmac.digest(key, check.encode(), "sha256").hex()}
+
+    now = int(time.time())
+    assert verify_telegram_widget(signed(now)) is True
+    assert verify_telegram_widget(signed(now + 86400)) is False
