@@ -280,7 +280,10 @@ async def approve_employee(user_id: int, db: AsyncSession = Depends(get_db)):
     _ensure_not_privileged(user, action="Cannot modify status of a manager or admin user")
     if user.verification_status == "verified":
         raise HTTPException(status_code=409, detail="User is already verified")
-    if user.verification_status == "rejected":
+    # Житель после отказа возвращается переподачей заявки в боте (документы
+    # удалены). Сотруднику переподача закрыта — для него эта кнопка единственный
+    # выход из «отклонён», иначе карточка в тупике.
+    if user.verification_status == "rejected" and is_pure_applicant(user):
         raise HTTPException(status_code=409, detail="User was rejected and cannot be re-approved this way")
     # Житель — то же правило, что у раздела «Жители»: без документа на квартиру
     # не подтверждаем (очная проверка с аудитом — только там).

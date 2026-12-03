@@ -74,6 +74,13 @@ describe('StaffCard', () => {
     render(<StaffCard employee={makeEmployee({ status: 'blocked' })} />)
     expect(screen.getByText(/Заблокирован/)).toBeInTheDocument()
   })
+
+  it('отклонённый: бейдж «Отклонён», а не «На проверке»; «Верифицировать» доступна', () => {
+    render(<StaffCard employee={makeEmployee({ verification_status: 'rejected' })} />)
+    expect(screen.getByText(/Отклонён/)).toBeInTheDocument()
+    expect(screen.queryByText(/На проверке/)).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Верифицировать' })).toBeInTheDocument()
+  })
 })
 
 describe('StaffCard — запрос номера телефона', () => {

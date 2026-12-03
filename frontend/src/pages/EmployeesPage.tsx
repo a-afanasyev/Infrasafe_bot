@@ -62,7 +62,7 @@ export default function EmployeesPage() {
   const apiFilters: Record<string, string | boolean | undefined> = {
     ...(roleFilter !== 'all' ? { role: roleFilter } : {}),
     ...(statusFilter === 'on_shift' ? { has_active_shift: true } : {}),
-    ...(statusFilter === 'verified' ? { verification_status: 'verified' } : {}),
+    ...(statusFilter === 'verified' || statusFilter === 'rejected' ? { verification_status: statusFilter } : {}),
     ...(specFilter !== 'all' ? { specialization: specFilter } : {}),
   }
 
@@ -280,6 +280,7 @@ export default function EmployeesPage() {
             { key: 'all', label: t('employees.filterStatus') },
             { key: 'on_shift', label: t('employees.activeShift') },
             { key: 'verified', label: t('employees.statsVerified') },
+            { key: 'rejected', label: t('employees.filterRejected') },
           ].map(f => (
             <button
               key={f.key}
