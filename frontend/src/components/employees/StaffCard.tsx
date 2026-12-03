@@ -31,6 +31,7 @@ export default function StaffCard({ employee, onAssign, onBlock, onDelete, onVer
   const initials = getInitials(employee.first_name, employee.last_name)
   const isOnShift = employee.active_shift_id !== null
   const isVerified = employee.verification_status === 'verified'
+  const isRejected = employee.verification_status === 'rejected'
   const isBlocked = employee.status === 'blocked'
   const name = fullName(employee, t('employees.noName'))
   // Бейдж роли для не-исполнителей (менеджер/обходчик) — список executor-центричен
@@ -111,10 +112,12 @@ export default function StaffCard({ employee, onAssign, onBlock, onDelete, onVer
                 'text-[10px] font-semibold px-2 py-0.5 rounded-[10px]',
                 isVerified
                   ? 'bg-emerald/15 text-emerald'
-                  : 'bg-amber/15 text-amber'
+                  : isRejected ? 'bg-red/15 text-red' : 'bg-amber/15 text-amber'
               )}
             >
-              {isVerified ? `✓ ${t('employees.verified')}` : `⏳ ${t('employees.pendingVerification')}`}
+              {isVerified
+                ? `✓ ${t('employees.verified')}`
+                : isRejected ? `✕ ${t('employees.rejected')}` : `⏳ ${t('employees.pendingVerification')}`}
             </span>
             {staffRole && (
               <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-[10px] bg-violet/15 text-violet">

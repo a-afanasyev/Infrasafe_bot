@@ -101,3 +101,28 @@ async def test_employees_unblock_staff_still_approved(client, db_session):
 
     assert r.status_code == 200, r.text
     assert r.json()["status"] == "approved"
+
+
+@pytest.mark.asyncio
+async def test_employees_approve_rejected_staff_is_allowed(client, db_session):
+    """Отклонённому сотруднику переподача в боте закрыта — кнопка в дашборде его единственный выход."""
+    staff = User(telegram_id=8805, first_name="С", roles='["executor"]', active_role="executor",
+                 status="approved", verification_status="rejected", language="ru")
+    db_session.add(staff)
+    await db_session.commit()
+    await db_session.refresh(staff)
+
+    r = await client.patch(f"/api/v2/shifts/employees/{staff.id}/approve")
+
+    assert r.status_code == 200, r.text
+    assert r.json()["verification_status"] == "verified"
+
+
+@pytest.mark.asyncio
+async def test_employees_approve_rejected_resident_still_refused(client, db_session):
+    """Житель после отказа возвращается только переподачей заявки, не кнопкой."""
+    resident = await _resident(db_session, 8806, verification="rejected")
+
+    r = await client.patch(f"/api/v2/shifts/employees/{resident.id}/approve")
+
+    assert r.status_code == 409

@@ -75,6 +75,7 @@ export default function StaffTable({ employees, onAssign, onBlock, onDelete, isB
             const initials = getInitials(emp.first_name, emp.last_name)
             const isOnShift = emp.active_shift_id !== null
             const isVerified = emp.verification_status === 'verified'
+            const isRejected = emp.verification_status === 'rejected'
             const isBlocked = emp.status === 'blocked'
             const name = fullName(emp, t('employees.noName'))
             const staffRole = (['manager', 'inspector', 'dispatcher'] as const).find(r => emp.roles?.includes(r))
@@ -166,10 +167,12 @@ export default function StaffTable({ employees, onAssign, onBlock, onDelete, isB
                       'text-[10px] font-semibold px-1.5 py-0.5 rounded-[10px]',
                       isVerified
                         ? 'bg-emerald/15 text-emerald'
-                        : 'bg-amber/15 text-amber'
+                        : isRejected ? 'bg-red/15 text-red' : 'bg-amber/15 text-amber'
                     )}
                   >
-                    {isVerified ? `✓ ${t('employees.verified')}` : `⏳ ${t('employees.pendingVerification')}`}
+                    {isVerified
+                      ? `✓ ${t('employees.verified')}`
+                      : isRejected ? `✕ ${t('employees.rejected')}` : `⏳ ${t('employees.pendingVerification')}`}
                   </span>
                 </td>
 

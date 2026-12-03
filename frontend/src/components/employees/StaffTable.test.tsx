@@ -65,6 +65,13 @@ describe('StaffTable', () => {
     expect(screen.getAllByText('—')).toHaveLength(2)
   })
 
+  it('отклонённый: бейдж «Отклонён», а не «На проверке»', () => {
+    render(<StaffTable employees={[emp({ verification_status: 'rejected' })]}
+                       onAssign={noop} onBlock={noop} onDelete={noop} isBlockPending={false} />)
+    expect(screen.getByText('✕ Отклонён')).toBeInTheDocument()
+    expect(screen.queryByText('⏳ На проверке')).not.toBeInTheDocument()
+  })
+
   it('заблокированный: бейдж и «Разблок» (заблокирована при isBlockPending)', () => {
     const { rerender } = render(<StaffTable employees={[emp({ status: 'blocked' })]}
                                              onAssign={noop} onBlock={noop} onDelete={noop} isBlockPending={false} />)
