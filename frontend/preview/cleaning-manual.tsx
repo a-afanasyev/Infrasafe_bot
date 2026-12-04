@@ -279,6 +279,8 @@ async function twaStore() {
   return store
 }
 
+// Точка входа превью без экспортов — fast refresh здесь не нужен.
+// eslint-disable-next-line react-refresh/only-export-components
 const Phone = ({ children }: { children: ReactNode }) => (
   <div className="min-h-screen bg-gray-50 text-gray-900">{children}</div>
 )
