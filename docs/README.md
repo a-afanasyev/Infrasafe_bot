@@ -1,6 +1,6 @@
 # 📚 UK Management — документация
 
-> _Последнее редактирование: 2026-09-23_
+> _Последнее редактирование: 2026-10-31_
 
 Индекс. Актуальность каждого документа — в **[DOCUMENTATION_STATUS.md](DOCUMENTATION_STATUS.md)**
 (матрица 🟢/🟡/🔴/⚫).
@@ -22,6 +22,8 @@
 
 **Продукт**
 - [product/OVERVIEW.md](product/OVERVIEW.md) — продуктовое описание (роли, каналы, домены, границы)
+- [product/PRD.md](product/PRD.md) — продуктовое ТЗ: персоны, сценарии, FR/NFR по модулям
+- [product/BUSINESS_PROCESSES.md](product/BUSINESS_PROCESSES.md) — сквозные бизнес-процессы (онбординг, путь заявки, смены, группы)
 
 **Технические документы** (`tech/`)
 - [tech/ARCHITECTURE.md](tech/ARCHITECTURE.md) — архитектура, контейнеры, потоки данных, auth
@@ -33,30 +35,36 @@
 - [tech/ANALYTICS.md](tech/ANALYTICS.md) — аналитика заявок: периоды и срезы, исполнители, CSV, нормативы, автоотчёт
 - [tech/SHIFTS_AND_ASSIGNMENT.md](tech/SHIFTS_AND_ASSIGNMENT.md) — смены + движок назначения (5 классов)
 - [tech/ROLES_AND_ACCESS.md](tech/ROLES_AND_ACCESS.md) — роли (RBAC), матрица доступа, `admin` vs `system_admin`
+- [tech/RBAC.md](tech/RBAC.md) — права через действия каталога, админка «Роли и права», выкатка и откат
+- [tech/AI_MANAGER.md](tech/AI_MANAGER.md) — ИИ-менеджер (DARK за `AI_MANAGER_ENABLED`)
+- [tech/NEWS_WATCH.md](tech/NEWS_WATCH.md) — мониторинг отключений (DARK за `NEWS_WATCH_ENABLED`)
 - [tech/ARCHITECTURE_DIAGRAMS.md](tech/ARCHITECTURE_DIAGRAMS.md) — диаграммы (контейнеры, модули, ER)
 - [tech/PAYMENT_CONTROL.md](tech/PAYMENT_CONTROL.md) — контроль платежей
 - [tech/MEDIA_SERVICE.md](tech/MEDIA_SERVICE.md) — media-service: эндпоинты, потребители, ручной поиск фото через VPN
+- [tech/openapi.json](tech/openapi.json) — снапшот OpenAPI `/api/v2/*`
 - [MATERIALS_MODULE.md](MATERIALS_MODULE.md) — модуль «Склад материалов» (FIFO)
 - [ELEVATORS_MODULE.md](ELEVATORS_MODULE.md) — модуль «Лифты»
 - [ASSETS_MODULE.md](ASSETS_MODULE.md) — ТЗ модуля «Учёт ассетов» (не реализовано)
 - [access-control/TECHNICAL_SPEC.md](access-control/TECHNICAL_SPEC.md) — контроль доступа (ANPR/пропуска)
 
-**Инструкции по ролям** (`guides/`)
-- [guides/USER_GUIDE_APPLICANT.md](guides/USER_GUIDE_APPLICANT.md) — житель
-- [guides/USER_GUIDE_EXECUTOR.md](guides/USER_GUIDE_EXECUTOR.md) — исполнитель
-- [guides/USER_GUIDE_MANAGER.md](guides/USER_GUIDE_MANAGER.md) — менеджер
-- [guides/USER_GUIDE_INSPECTOR.md](guides/USER_GUIDE_INSPECTOR.md) — обходчик
-- [guides/ADMIN_GUIDE.md](guides/ADMIN_GUIDE.md) — system_admin
-- [guides/SHIFTS.md](guides/SHIFTS.md) — смены (для персонала)
+**Инструкции для пользователей** — [manuals/](manuals/README.md): по каждой роли
+DOCX для заказчика + текстовая часть в Markdown (житель, менеджер, исполнитель,
+обходчик, охрана, администраторы, общая справка и FAQ).
+- [guides/SHIFTS.md](guides/SHIFTS.md) — ревью смен с находками (на него ссылается код)
 
 **Эксплуатация и разработка**
 - [../README.md](../README.md) — быстрый старт, миграции (`migrate`), тесты (`make test-ci`)
 - [ops/RUNBOOK.md](ops/RUNBOOK.md) — деплой, откат, порты, свежие грабли
+- [ops/BACKUPS.md](ops/BACKUPS.md) — бэкапы БД
+- [runbooks/outbox-failures.md](runbooks/outbox-failures.md) — разбор сбоев outbox
+- [security/README.md](security/README.md) — политика безопасности и `security.txt`
+- [integrations/UK-WEBHOOK-SENDER-SERVICE-TZ.md](integrations/UK-WEBHOOK-SENDER-SERVICE-TZ.md) — ТЗ вебхуков UK → InfraSafe
 - [DOCKER_SETUP.md](DOCKER_SETUP.md) — compose-файлы и docker-окружение
 - [LOCALIZATION_GUIDE.md](LOCALIZATION_GUIDE.md) — локализация (бот + фронт i18next)
 - [DEPLOYMENT_CHECKLIST.md](DEPLOYMENT_CHECKLIST.md), [ROLLBACK.md](ROLLBACK.md) — чек-лист деплоя и откат
 - [development/branch-policy.md](development/branch-policy.md) — жизненный цикл веток
 - [development/known-constraints.md](development/known-constraints.md) — эксплуатационные ограничения
+- [development/testing-conventions.md](development/testing-conventions.md) — соглашения по тестам
 
 **Задачи и аудит**
 - [audit/2026-05-20-backlog.md](audit/2026-05-20-backlog.md) — рабочий бэклог (источник истины по задачам)
@@ -65,7 +73,6 @@
 - `audit/` — также аудиторские и security-отчёты (исторические снимки, не норматив)
 - `bugs-YYYY-MM-DD.md` — баг-репорты (конвенция из `CLAUDE.md`)
 
-**FAQ и пользовательская справка** — [user-guide/](user-guide/README.md)
 
 ---
 

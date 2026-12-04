@@ -1,6 +1,6 @@
 # Домен «Заявки» — техническое описание
 
-> _Последнее редактирование: 2026-08-25_
+> _Последнее редактирование: 2026-10-31_
 
 > **Статус:** актуальная версия (Source of Truth по домену заявок).
 > Истина — код; ссылки на файлы даны в формате `путь:строка`. При расхождении
@@ -9,8 +9,8 @@
 > Смежные документы:
 > - Смены и алгоритм назначения на смены: [SHIFTS_AND_ASSIGNMENT.md](./SHIFTS_AND_ASSIGNMENT.md)
 > - Списание материалов исполнителем и складской учёт: [../MATERIALS_MODULE.md](../MATERIALS_MODULE.md)
-> - Руководство жителя: [../guides/USER_GUIDE_APPLICANT.md](../guides/USER_GUIDE_APPLICANT.md)
-> - Руководство исполнителя: [../guides/USER_GUIDE_EXECUTOR.md](../guides/USER_GUIDE_EXECUTOR.md)
+> - Руководство жителя: [../manuals/01-resident.md](../manuals/01-resident.md)
+> - Руководство исполнителя: [../manuals/03-executor.md](../manuals/03-executor.md)
 
 ## 1. Назначение и границы домена
 
@@ -444,25 +444,19 @@ scripts/group_intake_eval.sample.jsonl --keywords-only` (без API).
 назначение конвертируется in-place в individual на взявшего; заявка уходит из
 пула, остальным дежурным группы уходит уведомление.
 
-### 8.4 SmartDispatcher (пакетный, внутри авто-менеджера)
-`services/smart_dispatcher.py` — интеллектуальный диспетчер для авто-назначения
-пачек неназначенных заявок на активные смены; вызывается оркестратором
-авто-менеджера (`services/auto_manager/orchestrator.py`, работает только при
-включённом тумблере `auto_manager_config`). Единственный пакетный диспетчер в
-системе (оптимизаторы `AssignmentOptimizer`/`GeoOptimizer` удалены, ARC-04).
+### 8.4 Авто-менеджер: незабранные заявки
+`services/auto_manager/orchestrator.py` — `AutoManagerOrchestrator.run_once`, джоба
+`auto_manager_tick` (`utils/shift_scheduler.py`, каждые 2 минуты) при включённом тумблере
+`auto_manager_config` и внутри его окна. Две очереди:
+- **main** — «В работе» без исполнителя с групповым назначением → `SYSTEM_AUTO_PROMOTE`
+  на дежурного (`rule_engine.select_executor`);
+- **residual** — «Новая» без назначения (немаппированная категория, сбой dispatch) →
+  `SYSTEM_DISPATCH_ASSIGN` на исполнителя или группу.
 
-- Многокритериальная оценка `calculate_assignment_score`
-  (`smart_dispatcher.py:250-330`) с весами (`smart_dispatcher.py:53-60`):
-  специализация 0.35, гео-близость 0.25, балансировка нагрузки 0.20, рейтинг
-  исполнителя 0.15, срочность 0.05.
-- Пороги: `min_assignment_score=0.6`, `max_requests_per_executor=8`
-  (`smart_dispatcher.py:63-65`).
-- `auto_assign_requests` — подбор и назначение (`smart_dispatcher.py:69-155`);
-  `handle_urgent_requests` — приоритет срочных (`smart_dispatcher.py:157-190`);
-  `balance_workload` — перебалансировка между сменами (`smart_dispatcher.py:192-248`).
-- Само назначение выполняется через канонический `SYSTEM_DISPATCH_ASSIGN`
-  (`_execute_assignment`, `smart_dispatcher.py:415-469`); `ShiftAssignment` —
-  метаданные планирования смены (вне workflow-полей заявки).
+Пакетного «умного диспетчера» больше нет: `SmartDispatcher` и `RequestAssignmentEngine`
+удалены (BUG-148) — путь был мёртв с рождения; ранее удалены `AssignmentOptimizer`/
+`GeoOptimizer` (ARC-04). Режим ИИ-менеджера (LLM-триаж текста, SLA-лестница) —
+[AI_MANAGER.md](./AI_MANAGER.md).
 
 Подробнее об алгоритме и связке со сменами — [SHIFTS_AND_ASSIGNMENT.md](./SHIFTS_AND_ASSIGNMENT.md).
 
@@ -551,7 +545,6 @@ scripts/group_intake_eval.sample.jsonl --keywords-only` (без API).
 | Уведомления workflow | `uk_management_bot/services/workflow_notifications.py` | notify-интенты, staff-тексты |
 | Нумерация | `uk_management_bot/services/request_number_service.py` | `next_number`, `_NEXT_SEQ_SQL`, `business_today` |
 | Резолвер адреса | `uk_management_bot/services/request_address.py` | `resolve_request_address_sync/async`, `ROLE_ALLOWED_LEVELS` |
-| SmartDispatcher | `uk_management_bot/services/smart_dispatcher.py` | `auto_assign_requests`, `calculate_assignment_score` |
 | Ручное назначение | `uk_management_bot/services/assignment_service.py` | `assign_to_group`, `assign_to_executor` |
 | Авто-dispatch при создании | `uk_management_bot/services/dispatch.py` | `auto_dispatch_new_request_sync/async`, `pick_duty_executor_id` |
 | Авто-менеджер | `uk_management_bot/services/auto_manager/` | `config` (тумблер), `rule_engine.select_executor`, `orchestrator` |

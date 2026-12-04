@@ -181,11 +181,11 @@ elevators_config — singleton id=1 (JSON), как board_config/auto_manager_con
 
 ## 5. API — `api/elevators/` (`/api/v2/elevators`)
 
-Монтируется в `api/main.py:158` **всегда**; при `ELEVATORS_ENABLED=false` зависимость
+Монтируется в `api/main.py` **всегда**; при `ELEVATORS_ENABLED=false` зависимость
 роутера отвечает единым **404** на все пути (DARK-гейт как у `work_reports`: выключенная
 фича не палит наличие ни 403, ни схемой; в OpenAPI-снапшот роуты попадают всегда).
-RBAC только по роли (`require_approved_roles`): `_staff` = executor|manager,
-`_manager_only` = manager, `_any_approved` = applicant|executor|inspector|manager.
+Права — действия каталога (`require_action`, все `approved_only`): `elevators.read` (исполнитель, менеджер, инженер),
+`elevators.manage` (менеджер, инженер), `elevators.lookup` (житель, исполнитель, обходчик, менеджер, инженер — лифты дома в заявке).
 Специализация `elevator` у executor **API не проверяется** (механизма нет; принято
 осознанно, актор виден в журнале). Роутеры тонкие: транзакции — `service.py` /
 `calendar_service.py`, домен — `services/elevator_service`. Статичные пути и под-роутер
@@ -260,7 +260,7 @@ RBAC только по роли (`require_approved_roles`): `_staff` = executor|
 ФИО/id сотрудников, `open_requests_count`, флаги договора. Даты — `date` везде, кроме
 `status_since`.
 
-Модуль табло `elevators` (`api/board_config/defaults.py`): гейт `ELEVATORS_ENABLED` по образцу
+Модуль табло `elevators` (`services/board_config/defaults.py`): гейт `ELEVATORS_ENABLED` по образцу
 `workreports` — вырезается из ответа, хранится всегда, дефолт `visible=false`; блок
 `board_config.elevators.title` (ru/uz, дефолт «Лифты» / «Liftlar»).
 
@@ -300,8 +300,7 @@ batch-запросом на страницу (`api/requests/elevator_fields.py`,
 
 ## 8. Фронт
 
-Роли `ELEVATORS_MODULE_ROLES = ['manager','executor']` (`constants/roles.ts`); конфиг —
-только manager. Флаг читается функцией `isElevatorsEnabled()` (`utils/featureFlags.ts`,
+Гарды — действия: раздел — `elevators.read`, конфиг — `elevators.manage` (`ProtectedRoute action=...` в `App.tsx`). Флаг читается функцией `isElevatorsEnabled()` (`utils/featureFlags.ts`,
 переключаемо в тестах через `vi.stubEnv`).
 
 - **Дашборд** (`App.tsx`, за `VITE_ELEVATORS_ENABLED`): `/dashboard/elevators` (реестр:

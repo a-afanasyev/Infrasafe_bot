@@ -1,10 +1,10 @@
 # Руководство по локализации в проекте UK Management Bot
 
-> _Последнее редактирование: 2026-07-06_
+> _Последнее редактирование: 2026-10-31_
 
 ## Обзор
 
-В проекте реализована система локализации с поддержкой русского и узбекского языков. Основные компоненты:
+В проекте реализована система локализации: русский, узбекский (латиница) и узбекская кириллица `uz_cyrl` (см. раздел «Узбекская кириллица»). Основные компоненты:
 
 - Файлы локализации: `uk_management_bot/config/locales/ru.json` и `uk_management_bot/config/locales/uz.json`
 - Утилита для получения локализованных строк: `get_text()` из `utils/helpers.py`
@@ -197,6 +197,14 @@ text = safe_get_text("missing_key", language=lang, default="Текст по ум
 
 Убедитесь, что все ключи из `ru.json` присутствуют в `uz.json` и наоборот.
 
+## Узбекская кириллица (`uz_cyrl`)
+
+Третий язык — не отдельный файл перевода, а транслитерация `uz.json`:
+
+- **Бот:** `utils/helpers.load_locale` строит `uz_cyrl` из `config/locales/uz.json` правилами `utils/uz_translit.py` (новые ключи в `uz.json` сразу появляются и в кириллице). Где правило ошибается — ручные правки только в `config/locales/uz_cyrl.overrides.json`. `SUPPORTED_LANGUAGES = ['ru', 'uz', 'uz_cyrl']` (`utils/language_helpers.py`).
+- **Фронт:** `i18n/uzTranslit.ts` транслитерирует всё дерево `uz.json` (те же правила) + правки `i18n/locales/uz_cyrl.json`; фолбэк `uz_cyrl` → `ru`. Для `Intl` и `<html lang>` код переводится в `uz-Cyrl` (`toBcp47`).
+- **Кто видит:** язык хранится в `users.language`. Кириллицу ставит менеджер сотруднику (карточка сотрудника, `PATCH /api/v2/shifts/employees/{id}/language`) или исполнитель на экране выбора языка простого режима TWA. В меню языка бота (`keyboards/profile.get_language_choice_keyboard`) — только русский и узбекский (латиница), у всех ролей. Дашборд кириллицу в localStorage не кэширует.
+
 ## Добавление нового языка
 
 Для добавления нового языка (например, английского):
@@ -204,7 +212,7 @@ text = safe_get_text("missing_key", language=lang, default="Текст по ум
 1. Создайте файл `en.json` в директории `config/locales/`
 2. Скопируйте структуру из `ru.json`
 3. Переведите все значения
-4. Обновите `SUPPORTED_LANGUAGES` в `utils/language_helpers.py`
+4. Обновите `SUPPORTED_LANGUAGES` в `utils/language_helpers.py` и `config/settings.py`, `ALLOWED_LANGUAGES` в `api/profile/router.py`, ресурсы i18next во фронте
 
 ## Интеграция с CI/CD
 
@@ -252,12 +260,12 @@ text = safe_get_text("missing_key", language=lang, default="Текст по ум
 
 # Локализация фронтенда (дашборд / TWA): i18next
 
-Фронтенд использует **i18next** + **react-i18next**. Языки — **RU и UZ**; языка **`en` нет** (импортируются только `ru`/`uz`, `frontend/src/i18n/index.ts:4-5`). Fallback — `ru`.
+Фронтенд использует **i18next** + **react-i18next**. Языки — **RU, UZ и `uz_cyrl`** (кириллица строится из `uz`, см. выше); языка **`en` нет**. Fallback — `ru`.
 
 ## Структура
 
-- `frontend/src/i18n/index.ts` — инициализация i18next: ресурсы `ru`/`uz`, `fallbackLng: 'ru'`, определение языка. В контексте Telegram WebApp язык берётся из `Telegram.WebApp` (uz → `uz`, любой другой → `ru`), иначе — `LanguageDetector` (localStorage → navigator), кэш в localStorage (`index.ts:8-42`).
-- `frontend/src/i18n/locales/ru.json`, `uz.json` — сами переводы (ключи должны совпадать в обеих локалях).
+- `frontend/src/i18n/index.ts` — инициализация i18next: ресурсы `ru`/`uz`/`uz_cyrl`, fallback `ru`, определение языка. В Telegram WebApp стартовый язык — из `language_code` (uz → `uz`, любой другой → `ru`), после загрузки профиля его перекрывает `users.language` (`twa/hooks/useProfileLanguage.ts`); вне Telegram — `LanguageDetector` (localStorage → navigator).
+- `frontend/src/i18n/locales/ru.json`, `uz.json` — сами переводы (ключи должны совпадать в обеих локалях); `uz_cyrl.json` — только правки транслитерации.
 - `frontend/src/i18n/apiMaps.ts` — типизированный маппинг **русских/бэкендных API-значений → i18n-ключи**. Русские строки живут только здесь; компоненты зовут `tStatus()`, `tUrgency()`, `tCategory()` и т.д., а не хардкодят строки.
 - `frontend/src/i18n/formatters.ts` — форматирование дат (`formatDate`) и чисел (`formatNumber`) по текущей локали i18next, с fallback на `ru`.
 
@@ -282,7 +290,7 @@ function StatusBadge({ apiStatus }: { apiStatus: string }) {
 - Любой новый пользовательский текст — ключ в **обоих** `locales/ru.json` и `locales/uz.json` (иначе UZ покажет fallback-строку RU).
 - Новое API-значение (например, новый статус) — добавить в соответствующий `*_MAP` в `apiMaps.ts` **и** ключ перевода в обе локали.
 - Русские строки API держать только в `apiMaps.ts` — не растаскивать по компонентам.
-- Пункты навигации дашборда — ключи `nav.*` (см. `docs/DEVELOPMENT.md`, чек-лист добавления страницы).
+- Пункты навигации дашборда — ключи `nav.*` (см. чек-лист «Как добавить страницу дашборда» в `frontend/README.md`).
 
 ## Соответствие бот ↔ фронт
 

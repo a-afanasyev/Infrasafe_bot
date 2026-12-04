@@ -14,13 +14,13 @@
 |---|---|---|
 | `PROJECT_FINAL_REPORT.md`, `PROJECT_COMPLETION_REPORT.md`, `PROJECT_ARCHIVE_REPORT.md`, `PROJECT_REQUEST_REPORT.md` | итоговые отчёты фаз 2025 года | [`docs/audit/2026-05-20-backlog.md`](../../audit/2026-05-20-backlog.md) |
 | `FINAL_REORGANIZATION_REPORT.md`, `DOCUMENTATION_REORGANIZATION.md`, `GIT_COMMIT_FILES.txt`, `UNIFIED_FILES_SUMMARY.txt` | отчёты о прошлых реорганизациях репо/доков | [`docs/README.md`](../../README.md) |
-| `ARCHIVE_EMPLOYEE_MANAGEMENT_IMPROVEMENTS.md` | отчёт сессии 2025-08 | `docs/guides/USER_GUIDE_MANAGER.md` |
+| `ARCHIVE_EMPLOYEE_MANAGEMENT_IMPROVEMENTS.md` | отчёт сессии 2025-08 | [`docs/manuals/02-manager.md`](../../manuals/02-manager.md) |
 | `design_claude.md` | архитектурное видение 2025-09 | [`docs/tech/ARCHITECTURE.md`](../../tech/ARCHITECTURE.md) |
 | `ARCHITECTURE_DIAGRAMS.md` | диаграммы 2025-09 (микросервисный план) | [`docs/tech/ARCHITECTURE_DIAGRAMS.md`](../../tech/ARCHITECTURE_DIAGRAMS.md) |
 | `project.md` | снимок структуры каталогов бота | корневой [`README.md`](../../../README.md) «Структура» |
 | `TASK_15_ADDRESS_DIRECTORY.md` | отчёт о задаче «справочник адресов» (2025-10) | [`docs/tech/DATA_MODEL.md`](../../tech/DATA_MODEL.md) |
-| `USER_GUIDE_REQUEST_ASSIGNMENT.md` | пользовательское руководство по назначению (2025-09; роли без приёмки/возврата) | `docs/guides/` |
-| `FAQ.md` | FAQ 2025-09 | [`docs/user-guide/08-faq.md`](../../user-guide/08-faq.md) |
+| `USER_GUIDE_REQUEST_ASSIGNMENT.md` | пользовательское руководство по назначению (2025-09; роли без приёмки/возврата) | [`docs/manuals/`](../../manuals/README.md) |
+| `FAQ.md` | FAQ 2025-09 | [`docs/manuals/00-general.md`](../../manuals/00-general.md) |
 | `MANUAL_TESTING_GUIDE.md` | ручное тестирование 2025-10 (окружение `docker-compose.dev.yml` как «прод») | корневой `README.md` «Тесты», `make test-ci` |
 | `photo.md` | спецификация MediaService на Telegram-каналах (2025-09) | `media_service/README.md`, `docs/tech/ARCHITECTURE.md` §3.2 |
 | `shifts.md` | продуктовый обзор смен (сам помечал себя «не истина») | [`docs/tech/SHIFTS_AND_ASSIGNMENT.md`](../../tech/SHIFTS_AND_ASSIGNMENT.md), `docs/guides/SHIFTS.md` |

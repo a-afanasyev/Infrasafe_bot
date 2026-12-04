@@ -221,5 +221,6 @@ tests/e2e/artifacts/
 !docs/brand/profk/*.png
 # Скриншоты для инструкций пользователей (docs/manuals/build-cleaning-pdf.sh).
 !docs/manuals/img/**/*.png
-# PDF-экспорты руководств: исходники — соседние .md, PDF пересобирается из них.
-docs/user-guide/*.pdf
+# PDF-экспорты DOCX-инструкций не храним: формат хранения — DOCX + .md
+# (см. docs/manuals/README.md). PDF по уборке лежат рядом с .md и в git есть.
+docs/manuals/pdf/
