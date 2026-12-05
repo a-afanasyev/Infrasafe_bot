@@ -533,3 +533,83 @@ async def test_staff_group_foreign_topic_is_silent_before_author_gate(env, db, m
     staff_gate.assert_not_awaited()
     message.reply.assert_not_awaited()
     env.mark_seen.assert_not_awaited()
+
+
+# ───────────────────────── адрес в тексте ≠ адрес автора ─────────────────────────
+
+
+def _prompt(message):
+    text = message.reply.await_args.args[0]
+    keyboard = message.reply.await_args.kwargs["reply_markup"].inline_keyboard
+    return text, [button.text for row in keyboard for button in row]
+
+
+async def test_foreign_house_and_apartment_ask_for_clarification(env, db):
+    """Живой тест 2026-12-05: «50 квартира, 13в дом» от жителя дома 12."""
+    seed_group(db)
+    seed_resident(db)  # ул. Тестовая, 12, кв. 7
+    db.add(Building(address="ул. Тестовая, 13В", yard=db.query(Yard).one(), is_active=True))
+    db.commit()
+    message = make_message("нет света в 50 квартире 13в дом")
+    await run_entry(message, db)
+    text, buttons = _prompt(message)
+    assert "указан другой адрес: ул. Тестовая, 13В, кв. 50" in text
+    assert "только по вашему адресу" in text
+    assert buttons[0] == "✅ По моему адресу"
+    assert "✅ Да" not in buttons
+    # заявка по-прежнему на квартиру автора — меняется только вопрос
+    payload = env.store_candidate.await_args.args[2]
+    assert payload["selected_address"]["label_full"].startswith("ул. Тестовая, 12")
+
+
+async def test_foreign_apartment_in_own_house_asks_for_clarification(env, db):
+    seed_group(db)
+    seed_resident(db)  # кв. 7
+    message = make_message("нет воды в 12 доме, 22 квартира, почините")
+    await run_entry(message, db)
+    text, buttons = _prompt(message)
+    assert "указан другой адрес: кв. 22" in text
+    assert buttons[0] == "✅ По моему адресу"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        REQUEST_TEXT,                                           # адрес не назван
+        "нет воды в 12 доме, квартира 7, почините пожалуйста",  # свой адрес
+        "в розетке 220в искрит уже 2й день, почините",          # не адрес
+    ],
+)
+async def test_own_or_no_address_keeps_plain_prompt(env, db, text):
+    seed_group(db)
+    seed_resident(db)
+    message = make_message(text)
+    await run_entry(message, db)
+    prompt, buttons = _prompt(message)
+    assert "указан другой адрес" not in prompt
+    assert buttons[0] == "✅ Да"
+
+
+async def test_named_apartment_of_author_wins_over_primary(env, db):
+    """У автора две квартиры: названная в тексте берётся вместо основной."""
+    seed_group(db)
+    user, _first = seed_resident(db)  # кв. 7, основная
+    second = Apartment(apartment_number="9", building=db.query(Building).one(), is_active=True)
+    db.add(second)
+    db.commit()
+    db.add(UserApartment(user_id=user.id, apartment_id=second.id,
+                         status="approved", is_primary=False))
+    db.commit()
+    # проблема внутри квартиры — иначе адресом заявки был бы дом, а не квартира
+    env.classify.return_value = ClassificationResult(
+        outcome=Outcome.REQUEST, category="plumbing", urgency="medium",
+        confidence=0.9, location_scope="apartment", address_hint=None,
+    )
+    message = make_message("в квартире 9 течёт кран на кухне, помогите")
+    await run_entry(message, db)
+    prompt, buttons = _prompt(message)
+    assert "указан другой адрес" not in prompt
+    assert buttons[0] == "✅ Да"
+    payload = env.store_candidate.await_args.args[2]
+    assert payload["selected_address"]["type"] == "apartment"
+    assert payload["selected_address"]["id"] == second.id
