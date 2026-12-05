@@ -71,6 +71,24 @@ async def address_async_db(address_async_engine) -> AsyncSession:
         await conn.close()
 
 
+# Group Intake: автоудаление приглашений по умолчанию выключено в тестах. С боевым
+# сроком (10 минут) каждый тест, дошедший до приглашения, оставлял бы висящий
+# таймер в общем наборе задач — уже на чужом, закрытом event loop. Тесты самого
+# автоудаления включают срок своим monkeypatch.
+@pytest.fixture(autouse=True)
+def group_intake_invite_cleanup_off(monkeypatch):
+    import sys
+
+    # Только если модули уже загружены самим тестом: фикстура ничего не
+    # импортирует, чтобы не тащить хендлеры и settings в чужие герметичные тесты.
+    settings_mod = sys.modules.get("uk_management_bot.config.settings")
+    if settings_mod is not None:
+        monkeypatch.setattr(settings_mod.settings, "GROUP_INTAKE_INVITE_TTL", 0)
+    handler_mod = sys.modules.get("uk_management_bot.handlers.group_intake")
+    if handler_mod is not None:
+        handler_mod._invite_cleanup_tasks.clear()
+
+
 # Уборка: тесты протокола загрузки, приёмки и контроля пишутся в точках «этаж N».
 # Замена первого этажа тремя точками (planning.FIRST_FLOOR_POINTS) — отдельное
 # правило генерации; здесь оно выключено, а проверяют его свои тесты, которые
