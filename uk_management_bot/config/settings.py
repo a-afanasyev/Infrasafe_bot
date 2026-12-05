@@ -345,6 +345,13 @@ class Settings:
         self.GROUP_INTAKE_LLM_TIMEOUT = float(os.getenv("GROUP_INTAKE_LLM_TIMEOUT", "8.0"))
         self.GROUP_INTAKE_MIN_CONFIDENCE = float(os.getenv("GROUP_INTAKE_MIN_CONFIDENCE", "0.6"))
         self.GROUP_INTAKE_LLM_PER_MINUTE = int(os.getenv("GROUP_INTAKE_LLM_PER_MINUTE", "6"))
+        # Через сколько секунд бот удаляет своё приглашение «зарегистрируйтесь»
+        # из группы (решение владельца 2026-12-04); 0 — не удалять. Потолок —
+        # сутки: бот вправе удалять свои сообщения 48 ч, а `inf` оставил бы
+        # таймеры висеть до рестарта.
+        self.GROUP_INTAKE_INVITE_TTL = min(
+            max(float(os.getenv("GROUP_INTAKE_INVITE_TTL", "600")), 0.0), 86400.0
+        )
         # A11-CODE-02: глобальный бюджет LLM-вызовов news-watch (все воркеры API), в минуту.
         self.NEWS_WATCH_LLM_PER_MINUTE = int(os.getenv("NEWS_WATCH_LLM_PER_MINUTE", "20"))
         # Окно DM менеджерам о новостях на одобрение (флуд источника ≠ шторм уведомлений).

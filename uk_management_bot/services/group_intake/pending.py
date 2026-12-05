@@ -250,3 +250,13 @@ async def invite_allowed(telegram_id: int) -> bool:
     except Exception as e:
         logger.warning("group_intake: invite_allowed failed: %s", type(e).__name__)
         return False
+
+
+async def clear_invite(telegram_id: int) -> None:
+    """Снять cooldown после автоудаления приглашения: иначе человек, написав
+    снова, до конца часа не увидел бы ни приглашения, ни ответа. Сбой Redis
+    не критичен — cooldown просто доживёт свой час."""
+    try:
+        await _get_client().delete(f"gint:invite:{telegram_id}")
+    except Exception as e:
+        logger.warning("group_intake: clear_invite failed: %s", type(e).__name__)

@@ -338,6 +338,7 @@ erDiagram
         varchar kind "residents|staff"
         bool is_active
         bool require_tag "тег-режим"
+        int topic_id "тема форума, NULL — все"
         int created_by FK
         int updated_by FK
     }

@@ -2,7 +2,7 @@
 from datetime import datetime
 from typing import List, Optional
 
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, Field, field_validator
 
 from uk_management_bot.database.models.monitored_group import GROUP_KINDS
 
@@ -13,6 +13,10 @@ class MonitoredGroupCreate(BaseModel):
     kind: str = "residents"
     # Тег-режим: обрабатывать только сообщения с #заявка/#ariza.
     require_tag: bool = False
+    # Группа-форум: принимать заявки только из этой темы (message_thread_id).
+    # От 2: id 1 — «General», её сообщения приходят без номера темы, и
+    # привязанная к ней группа молча не принимала бы ничего.
+    topic_id: Optional[int] = Field(default=None, ge=2, le=2_147_483_647)
 
     @field_validator("kind")
     @classmethod
@@ -34,6 +38,9 @@ class MonitoredGroupUpdate(BaseModel):
     title: Optional[str] = None
     kind: Optional[str] = None
     require_tag: Optional[bool] = None
+    # Явный null снимает привязку к теме; поле не передано — не трогаем
+    # (различается по model_fields_set в роутере).
+    topic_id: Optional[int] = Field(default=None, ge=2, le=2_147_483_647)
 
     @field_validator("kind")
     @classmethod
@@ -57,6 +64,7 @@ class MonitoredGroupOut(BaseModel):
     kind: str
     is_active: bool
     require_tag: bool = False
+    topic_id: Optional[int] = None
     created_at: Optional[datetime] = None
     updated_at: Optional[datetime] = None
 

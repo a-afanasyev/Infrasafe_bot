@@ -37,6 +37,7 @@ AUD3-37: хендлеры не объявляют db — БД только че�
 ``_db`` — keyword-only тестовый seam.
 """
 import html
+import asyncio
 import logging
 import re
 from dataclasses import dataclass
@@ -166,7 +167,21 @@ def _load_group_sync(db, chat_id: int) -> Optional[dict]:
         "kind": group.kind,
         "is_active": bool(group.is_active),
         "require_tag": bool(group.require_tag),
+        "topic_id": group.topic_id,
     }
+
+
+def _outside_bound_topic(message: Message, topic_id: Optional[int]) -> bool:
+    """Группа привязана к теме форума, а сообщение — не из неё.
+
+    ``is_topic_message`` обязателен: в «General» у ответа на сообщение
+    ``message_thread_id`` — это id треда ответов, а не темы."""
+    if topic_id is None:
+        return False
+    return not (
+        getattr(message, "is_topic_message", False)
+        and getattr(message, "message_thread_id", None) == topic_id
+    )
 
 
 @dataclass(frozen=True)
@@ -393,9 +408,41 @@ async def _send_invite(message: Message, key: str, lang: str) -> None:
     """Приглашение в личный бот — не чаще 1/час на пользователя (cooldown)."""
     if not await pending.invite_allowed(message.from_user.id):
         return
-    await message.reply(
+    sent = await message.reply(
         get_text(f"group_intake.{key}", language=lang).format(link=_deeplink())
     )
+    ttl = settings.GROUP_INTAKE_INVITE_TTL
+    if ttl > 0:
+        task = asyncio.create_task(
+            _delete_invite_later(sent, ttl, message.from_user.id)
+        )
+        _invite_cleanup_tasks.add(task)
+        task.add_done_callback(_invite_cleanup_tasks.discard)
+
+
+# Ссылки на фоновые задачи: без них event loop может собрать задачу до срока.
+_invite_cleanup_tasks: set = set()
+
+
+async def _delete_invite_later(sent: Message, delay: float, telegram_id: int) -> None:
+    """Убрать приглашение из группы, чтобы тема не зарастала ссылками.
+
+    Вместе с сообщением снимается cooldown автора: приглашения в чате больше
+    нет, и на следующее его сообщение бот должен ответить снова, а не молчать
+    до конца часа. В чате всё равно висит не больше одного приглашения на
+    человека.
+
+    ponytail: таймер в памяти процесса — при рестарте бота уже отправленные
+    приглашения остаются висеть. Нужна гарантия — класть в Redis ZSET и
+    разбирать фоновым циклом."""
+    await asyncio.sleep(delay)
+    try:
+        await sent.delete()
+    except Exception as e:
+        # только тип: в тексте сетевой ошибки рядом с Bot API бывает токен
+        logger.warning("group_intake.invite_cleanup_failed: %s", type(e).__name__)
+        return
+    await pending.clear_invite(telegram_id)
 
 
 def _confirm_keyboard(lang: str) -> InlineKeyboardMarkup:
@@ -576,6 +623,10 @@ async def group_message_entry(message: Message, bot: Bot, *, _db=None) -> None:
         return
     kind = group["kind"]
     if kind not in (GROUP_KIND_RESIDENTS, GROUP_KIND_STAFF):
+        return
+    # Привязка к теме: чужие темы не читаются вовсе — ни гейтов по БД, ни
+    # dedup, ни LLM (в «Охране»/«Рекламе» тысячи сообщений, не заявок).
+    if _outside_bound_topic(message, group["topic_id"]):
         return
 
     # Фаза 4: «сделал #ариза» от исполнителя в РАБОЧЕЙ (staff) группе — отчёт

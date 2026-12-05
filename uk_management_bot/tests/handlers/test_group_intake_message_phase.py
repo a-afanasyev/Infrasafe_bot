@@ -52,10 +52,13 @@ def env(monkeypatch):
     с моками для ассертов."""
     monkeypatch.setattr(settings, "GROUP_INTAKE_ENABLED", True)
     monkeypatch.setattr(settings, "BOT_USERNAME", "test_bot")
+    # автоудаление приглашений выключено: иначе после теста висят таймеры
+    monkeypatch.setattr(settings, "GROUP_INTAKE_INVITE_TTL", 0)
     mocks = SimpleNamespace(
         mark_seen=AsyncMock(return_value=True),
         llm_allowed=AsyncMock(return_value=True),
         invite_allowed=AsyncMock(return_value=True),
+        clear_invite=AsyncMock(),
         store_candidate=AsyncMock(return_value=True),
         classify=AsyncMock(
             return_value=ClassificationResult(
@@ -71,6 +74,7 @@ def env(monkeypatch):
     monkeypatch.setattr(gi.pending, "mark_seen", mocks.mark_seen)
     monkeypatch.setattr(gi.pending, "llm_allowed", mocks.llm_allowed)
     monkeypatch.setattr(gi.pending, "invite_allowed", mocks.invite_allowed)
+    monkeypatch.setattr(gi.pending, "clear_invite", mocks.clear_invite)
     monkeypatch.setattr(gi.pending, "store_candidate", mocks.store_candidate)
     monkeypatch.setattr(gi, "classify_message", mocks.classify)
     return mocks
@@ -414,3 +418,118 @@ async def test_yard_scope_resolves_to_yard(env, db):
     payload = env.store_candidate.await_args.args[2]
     assert payload["selected_address"]["type"] == "yard"
     assert payload["selected_address"]["label_public"] == "Двор Тестовый"
+
+
+# ───────────────────────── привязка к теме форума ─────────────────────────
+
+
+def _in_topic(message, thread_id, *, is_topic=True):
+    message.message_thread_id = thread_id
+    message.is_topic_message = is_topic
+    return message
+
+
+def _bind_topic(db, topic_id):
+    group = db.query(MonitoredGroup).one()
+    group.topic_id = topic_id
+    db.commit()
+
+
+@pytest.mark.parametrize(
+    "thread_id,is_topic",
+    [(99, True), (None, False), (15, False)],
+    ids=["other-topic", "general", "reply-thread-not-topic"],
+)
+async def test_bound_topic_ignores_other_topics_before_dedup_and_llm(
+        env, db, thread_id, is_topic):
+    seed_group(db)
+    _bind_topic(db, 15)
+    message = _in_topic(make_message(), thread_id, is_topic=is_topic)
+    await run_entry(message, db)
+    message.reply.assert_not_awaited()
+    env.mark_seen.assert_not_awaited()
+    env.classify.assert_not_awaited()
+
+
+async def test_bound_topic_processes_its_own_topic(env, db):
+    seed_group(db)
+    _bind_topic(db, 15)
+    seed_resident(db)
+    message = _in_topic(make_message(), 15)
+    await run_entry(message, db)
+    env.classify.assert_awaited_once()
+    env.store_candidate.assert_awaited_once()
+
+
+async def test_group_without_topic_binding_processes_any_topic(env, db):
+    seed_group(db)
+    seed_resident(db)
+    message = _in_topic(make_message(), 99)
+    await run_entry(message, db)
+    env.store_candidate.assert_awaited_once()
+
+
+# ───────────────────────── автоудаление приглашений ─────────────────────────
+
+
+async def test_invite_is_deleted_after_ttl(env, db, monkeypatch):
+    monkeypatch.setattr(settings, "GROUP_INTAKE_INVITE_TTL", 0.01)
+    seed_group(db)
+    message = make_message()
+    message._sent.delete = AsyncMock()
+    await run_entry(message, db)
+    message.reply.assert_awaited_once()
+    await gi.asyncio.gather(*gi._invite_cleanup_tasks)
+    message._sent.delete.assert_awaited_once()
+    # приглашения в чате больше нет — cooldown автора снят, иначе на его
+    # следующее сообщение бот молчал бы до конца часа
+    env.clear_invite.assert_awaited_once_with(111)
+
+
+async def test_invite_kept_when_ttl_is_zero(env, db, monkeypatch):
+    monkeypatch.setattr(settings, "GROUP_INTAKE_INVITE_TTL", 0)
+    seed_group(db)
+    message = make_message()
+    message._sent.delete = AsyncMock()
+    await run_entry(message, db)
+    assert not gi._invite_cleanup_tasks
+    message._sent.delete.assert_not_awaited()
+
+
+async def test_invite_delete_failure_is_logged_not_raised(env, db, monkeypatch, caplog):
+    monkeypatch.setattr(settings, "GROUP_INTAKE_INVITE_TTL", 0.01)
+    seed_group(db)
+    message = make_message()
+    message._sent.delete = AsyncMock(side_effect=RuntimeError("gone"))
+    await run_entry(message, db)
+    await gi.asyncio.gather(*gi._invite_cleanup_tasks)
+    assert "invite_cleanup_failed" in caplog.text
+    # сообщение осталось висеть — cooldown не трогаем
+    env.clear_invite.assert_not_awaited()
+
+
+# ───────────────────────── тема + тег-режим / staff ─────────────────────────
+
+
+async def test_tag_in_foreign_topic_is_silent(env, db):
+    """Привязка к теме старше тега: «#заявка» в чужой теме не обрабатывается."""
+    seed_group(db)
+    group = db.query(MonitoredGroup).one()
+    group.topic_id, group.require_tag = 15, True
+    db.commit()
+    message = _in_topic(make_message("#заявка нет воды в подъезде дома 12"), 99)
+    await run_entry(message, db)
+    message.reply.assert_not_awaited()
+    env.classify.assert_not_awaited()
+
+
+async def test_staff_group_foreign_topic_is_silent_before_author_gate(env, db, monkeypatch):
+    seed_group(db, kind="staff")
+    _bind_topic(db, 15)
+    staff_gate = AsyncMock()
+    monkeypatch.setattr(gi.gi_done, "handle_done_report", staff_gate)
+    message = _in_topic(make_message("сделал #ариза дом 12 течь устранена"), 99)
+    await run_entry(message, db)
+    staff_gate.assert_not_awaited()
+    message.reply.assert_not_awaited()
+    env.mark_seen.assert_not_awaited()
