@@ -19,33 +19,58 @@ from uk_management_bot.services.group_intake.translit import CYR_TO_LAT
 _FLAGS = re.IGNORECASE | re.UNICODE
 _LETTERS = "a-zа-яё"
 
+# После числа стоит мера, а не номер: «в доме 3 дня нет воды», «в квартире 2
+# дня…», «в доме 9 этажей». Такое число — не адрес.
+_NOT_A_NUMBER = (
+    r"(?!\s*(?:дн|день|этаж|подъезд|час|раз|недел|месяц|сут|человек|мин|"
+    r"kun|marta|qavat|soat|hafta|oy))"
+)
+
 # Квартира: «кв 22», «квартира 22», «из квартиры 22», «22 кв», «в 22 квартире»,
-# «22-xonadon». Число ПЕРЕД словом — только с формами единственного числа:
-# «3 квартиры», «50 квартир» — это количество, не номер. «22 кв.м» — площадь.
-_APT_WORD_AFTER_NUM = r"(?:кв\.?|квартир(?:а|е|у)|kv\.?|kvartira\w*|xonadon\w*)"
-_APT_WORD_BEFORE_NUM = r"(?:кв\.?|квартир(?:а|е|у|ы|ой)|kv\.?|kvartira\w*|xonadon\w*)"
+# «22-xonadon», «22 хонадон», дробная «кв 7/8». Число ПЕРЕД словом — только с
+# формами единственного числа: «3 квартиры», «50 квартир» — это количество, не
+# номер. «22 кв.м» — площадь.
+_APT_WORD_AFTER_NUM = r"(?:кв\.?|квартир(?:а|е|у)|kv\.?|kvartira\w*|xonadon\w*|хонадон\w*)"
+_APT_WORD_BEFORE_NUM = (
+    r"(?:кв\.?|квартир(?:а|е|у|ы|ой)|kv\.?|kvartira\w*|xonadon\w*|хонадон\w*)"
+)
 _APT_NUM_FIRST = re.compile(
-    rf"(?<![\d{_LETTERS}])(\d{{1,4}})\s*-?\s*{_APT_WORD_AFTER_NUM}(?![{_LETTERS}])(?!\s*\.?\s*м(?![{_LETTERS}]))",
+    rf"(?<![\d{_LETTERS}/])(\d{{1,4}})\s*-?\s*{_APT_WORD_AFTER_NUM}"
+    rf"(?![{_LETTERS}])(?!\s*\.?\s*м(?![{_LETTERS}]))",
     _FLAGS,
 )
 _APT_WORD_FIRST = re.compile(
-    rf"(?<![{_LETTERS}]){_APT_WORD_BEFORE_NUM}\s*№?\s*(\d{{1,4}})(?!\d)", _FLAGS
+    rf"(?<![{_LETTERS}]){_APT_WORD_BEFORE_NUM}\s*№?\s*(\d{{1,4}})(?:\s?/\s?(\d{{1,4}}))?(?!\d)"
+    rf"{_NOT_A_NUMBER}",
+    _FLAGS,
 )
 
-# Дом явно: «дом 13», «13в дом», «14-uy», «14v domda». «домофон» — не дом.
-_HOUSE_WORD = r"(?:дом(?:а|е|у|ом)?|uy(?:da|ga|i|ning)?|dom(?:da|ga|a|e)?)"
-_HOUSE_NUM = rf"(\d{{1,3}}\s?[{_LETTERS}]?)"
+# Дом явно: «дом 13», «13в дом», «14-uy», «14v domda», «14 уй». «домофон» — не
+# дом. Литера — только слитно с числом: в «дом 15 и 16», «в доме 14 в подъезде»
+# предлог после номера — не литера дома.
+_HOUSE_WORD = r"(?:дом(?:а|е|у|ом)?|uy(?:da|ga|i|ning)?|dom(?:da|ga|a|e)?|уй(?:да|га|и|нинг)?)"
+_HOUSE_NUM = rf"(\d{{1,3}}[{_LETTERS}]?)"
 _HOUSE_WORD_FIRST = re.compile(
-    rf"(?<![{_LETTERS}]){_HOUSE_WORD}\s*№?\s*{_HOUSE_NUM}(?![\d{_LETTERS}])", _FLAGS
+    rf"(?<![{_LETTERS}]){_HOUSE_WORD}\s*№?\s*{_HOUSE_NUM}(?![\d{_LETTERS}]){_NOT_A_NUMBER}",
+    _FLAGS,
 )
 _HOUSE_NUM_FIRST = re.compile(
     rf"(?<![\d{_LETTERS}]){_HOUSE_NUM}\s*-?\s*{_HOUSE_WORD}(?![{_LETTERS}])", _FLAGS
 )
 # Дом без слова «дом»: слитное «13в», «14v». Считается домом, только если
 # такой дом есть в справочнике — иначе это «220в», «2й», «3х».
-_HOUSE_BARE = re.compile(rf"(?<![\d{_LETTERS}])(\d{{1,3}}[{_LETTERS}]{{1,2}})(?![\d{_LETTERS}])", _FLAGS)
+_HOUSE_BARE = re.compile(
+    rf"(?<![\d{_LETTERS}])(\d{{1,3}}[{_LETTERS}]{{1,2}})(?![\d{_LETTERS}])", _FLAGS
+)
 
 _MAX_HOUSE_TOKENS = 5
+
+
+def _squash(text: Optional[str]) -> str:
+    """Схлопнуть пробелы: на строке из тысяч пробелов соседние ``\s*`` в
+    шаблонах откатывались квадратично (0,15 с на шаблон при 2000 символах —
+    event loop бота замирал). После схлопывания откат ограничен константой."""
+    return re.sub(r"\s+", " ", text or "")
 
 
 @dataclass(frozen=True)
@@ -56,18 +81,34 @@ class NamedAddress:
     apartment: Optional[str] = None   # номер квартиры из текста
 
 
+def _apartment_matches(text: str) -> list[tuple[int, str]]:
+    """(позиция числа, номер) по всем упоминаниям квартиры; «7/8» — оба номера."""
+    found: list[tuple[int, str]] = []
+    for m in _APT_NUM_FIRST.finditer(text):
+        found.append((m.start(1), m.group(1)))
+    for m in _APT_WORD_FIRST.finditer(text):
+        found.append((m.start(1), m.group(1)))
+        if m.group(2):
+            found.append((m.start(2), m.group(2)))
+    return sorted(found)
+
+
 def apartment_numbers(text: str) -> list[str]:
     """Номера квартир, названные в тексте, в порядке появления."""
-    found = [
-        (m.start(), m.group(1))
-        for pattern in (_APT_NUM_FIRST, _APT_WORD_FIRST)
-        for m in pattern.finditer(text or "")
-    ]
     ordered: list[str] = []
-    for _pos, number in sorted(found):
+    for _pos, number in _apartment_matches(_squash(text)):
         if number not in ordered:
             ordered.append(number)
     return ordered
+
+
+def same_apartment(own_number: Optional[str], named: Iterable[str]) -> bool:
+    """Назван ли среди ``named`` номер квартиры автора.
+
+    Сверяются числа: своя «7а» — это названная «7», своя «7/8» — и «7», и «8».
+    Литеру и дробь жители пишут как попало, а лишнее уточнение хуже пропуска."""
+    own_digits = set(re.findall(r"\d+", own_number or ""))
+    return bool(own_digits & set(named))
 
 
 def _norm(token: str) -> str:
@@ -76,13 +117,19 @@ def _norm(token: str) -> str:
 
 def house_tokens(text: str) -> list[tuple[str, bool]]:
     """(токен, явный) — «явный» значит рядом стояло слово «дом»/«uy»."""
-    text = text or ""
+    text = _squash(text)
     found = [
         (m.start(1), _norm(m.group(1)), True)
         for pattern in (_HOUSE_WORD_FIRST, _HOUSE_NUM_FIRST)
         for m in pattern.finditer(text)
     ]
-    found += [(m.start(1), _norm(m.group(1)), False) for m in _HOUSE_BARE.finditer(text)]
+    # «кв 7а» — литера квартиры, а не дом «7A» из справочника
+    apartment_starts = {pos for pos, _number in _apartment_matches(text)}
+    found += [
+        (m.start(1), _norm(m.group(1)), False)
+        for m in _HOUSE_BARE.finditer(text)
+        if m.start(1) not in apartment_starts
+    ]
     tokens: dict[str, bool] = {}
     for _pos, token, explicit in sorted(found):
         tokens[token] = tokens.get(token, False) or explicit
@@ -103,6 +150,13 @@ def buildings_matching(token: str, buildings: Iterable[tuple[int, str]]) -> list
         for building_id, address in buildings
         if pattern.search((address or "").lower())
     ]
+
+
+def _worth_asking(token: str) -> bool:
+    """Явно названный дом, которого нет в справочнике: уточняем только
+    похожее на номер дома — с литерой или от двух цифр. Одиночная цифра
+    («в доме 3…») почти всегда количество."""
+    return token[-1:].isalpha() or len(token) >= 2
 
 
 def named_address_conflict(
@@ -127,16 +181,15 @@ def named_address_conflict(
         if foreign_house is not None:
             continue
         if matched:
-            foreign_house = by_id[matched[0]]
-        elif explicit:
+            # несколько домов на один номер («14» → 14A и 14V) — берём
+            # первый по адресу, чтобы текст вопроса не зависел от порядка БД
+            foreign_house = min(by_id[building_id] for building_id in matched)
+        elif explicit and _worth_asking(token):
             foreign_house = token.upper()  # названного дома нет в справочнике
 
     numbers = apartment_numbers(text)
-    own_number = (own_apartment_number or "").strip().lower()
-    foreign_apartment = numbers[0] if numbers and own_number not in numbers else None
-
     if foreign_house is not None:
         return NamedAddress(house=foreign_house, apartment=numbers[0] if numbers else None)
-    if foreign_apartment is not None:
-        return NamedAddress(apartment=foreign_apartment)
+    if numbers and not same_apartment(own_apartment_number, numbers):
+        return NamedAddress(apartment=numbers[0])
     return None

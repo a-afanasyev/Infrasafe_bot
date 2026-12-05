@@ -613,3 +613,23 @@ async def test_named_apartment_of_author_wins_over_primary(env, db):
     payload = env.store_candidate.await_args.args[2]
     assert payload["selected_address"]["type"] == "apartment"
     assert payload["selected_address"]["id"] == second.id
+
+
+async def test_named_second_house_of_author_is_not_foreign(env, db):
+    """У автора квартиры в двух домах: названный второй дом — его, не чужой."""
+    seed_group(db)
+    user, _first = seed_resident(db)  # ул. Тестовая, 12 — основная
+    other_house = Building(address="ул. Тестовая, 13В", yard=db.query(Yard).one(), is_active=True)
+    second = Apartment(apartment_number="3", building=other_house, is_active=True)
+    db.add_all([other_house, second])
+    db.commit()
+    db.add(UserApartment(user_id=user.id, apartment_id=second.id,
+                         status="approved", is_primary=False))
+    db.commit()
+    message = make_message("в подъезде 13в второй день не горит свет")
+    await run_entry(message, db)
+    prompt, buttons = _prompt(message)
+    assert "указан другой адрес" not in prompt
+    assert buttons[0] == "✅ Да"
+    payload = env.store_candidate.await_args.args[2]
+    assert payload["selected_address"]["label_full"].startswith("ул. Тестовая, 13В")

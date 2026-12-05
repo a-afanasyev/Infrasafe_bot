@@ -7,6 +7,7 @@ from uk_management_bot.services.group_intake.named_address import (
     buildings_matching,
     house_tokens,
     named_address_conflict,
+    same_apartment,
 )
 
 BUILDINGS = [(5, "Yangi Olmazor 14V"), (6, "Yangi Olmazor 13V"), (7, "Yangi Olmazor 114A")]
@@ -115,3 +116,85 @@ def test_explicit_house_missing_from_directory_is_a_conflict():
 
 def test_foreign_house_without_apartment():
     assert conflict("13в нет воды") == NamedAddress(house="Yangi Olmazor 13V")
+
+
+def test_whitespace_flood_is_parsed_in_linear_time():
+    """Строка из тысяч пробелов: соседние ``\\s*`` откатывались квадратично."""
+    import time
+
+    text = "1" + " " * 1990 + "x"
+    started = time.perf_counter()
+    for _ in range(20):
+        assert apartment_numbers(text) == []
+        assert house_tokens(text) == []
+    assert time.perf_counter() - started < 0.5
+
+
+def test_ambiguous_number_names_first_house_by_address():
+    buildings = [(9, "Yangi Olmazor 13V"), (8, "Yangi Olmazor 13A"), (5, "Yangi Olmazor 14V")]
+    assert named_address_conflict("в доме 13 нет воды", 5, "1", buildings) == NamedAddress(
+        house="Yangi Olmazor 13A"
+    )
+
+
+# ───────── замечания ревью 2026-12-05: ложные уточнения ─────────
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "в доме 14 в подъезде нет света",   # предлог после номера — не литера
+        "дом 14 и 13 без воды",             # свой дом среди названных
+        "дом 14 с утра без воды",
+        "в доме 3 дня нет воды",            # количество, не номер дома
+        "в доме 9 этажей нет света",
+        "в квартире 2 дня нет воды",        # количество, не номер квартиры
+        "в доме 5 течёт крыша",             # одиночная цифра вне справочника
+        "14 уйда сув йўқ",                  # узбекский кириллицей, свой дом
+        "кв 1а нет воды",                   # своя квартира с литерой
+    ],
+)
+def test_review_cases_are_not_conflicts(text):
+    assert conflict(text) is None
+
+
+def test_preposition_after_house_number_is_not_a_letter():
+    assert house_tokens("дом 15 и 16 без воды") == [("15", True)]
+    assert house_tokens("в доме 14 в подъезде нет света") == [("14", True)]
+
+
+@pytest.mark.parametrize(
+    "own,text",
+    [
+        ("7а", "кв 7а нет воды"),
+        ("7а", "кв. 7а, дом 14"),
+        ("8", "кв 7/8 течёт кран"),
+        ("7/8", "квартира 8, нет света"),
+        ("7в", "кв 7в затопило"),
+    ],
+)
+def test_apartment_with_letter_or_fraction_is_own(own, text):
+    # в справочнике есть дом «7A» — литера квартиры не должна стать домом
+    buildings = BUILDINGS + [(8, "Yangi Olmazor 7A")]
+    assert named_address_conflict(text, OWN_BUILDING, own, buildings) is None
+
+
+def test_letter_after_apartment_word_is_not_a_house_token():
+    assert house_tokens("кв 7а нет воды") == []
+
+
+def test_other_apartment_still_conflicts_for_lettered_own():
+    assert conflict("кв 22 нет воды", apartment="7а") == NamedAddress(apartment="22")
+
+
+@pytest.mark.parametrize(
+    "own,named,expected",
+    [("7", ["7"], True), ("7а", ["7"], True), ("7/8", ["8"], True),
+     ("7", ["22"], False), (None, ["7"], False), ("", [], False)],
+)
+def test_same_apartment(own, named, expected):
+    assert same_apartment(own, named) is expected
+
+
+def test_uzbek_cyrillic_apartment():
+    assert apartment_numbers("14 уй 22 хонадон сув йўқ") == ["22"]

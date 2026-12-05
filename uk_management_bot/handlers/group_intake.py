@@ -87,7 +87,10 @@ from uk_management_bot.services.group_intake.prefilter import prefilter
 from uk_management_bot.services.group_intake.named_address import (
     NamedAddress,
     apartment_numbers,
+    buildings_matching,
+    house_tokens,
     named_address_conflict,
+    same_apartment,
 )
 # Поиск адреса по справочнику — общий с колл-центром (имена сохранены: на них
 # опираются вызовы и тесты этого модуля).
@@ -246,6 +249,8 @@ def _public_label(level: str, apartment, lang: str) -> str:
 
 def _named_conflict_sync(db, text: str, apartment) -> Optional[NamedAddress]:
     """Назван ли в тексте чужой дом/квартира (см. services/…/named_address)."""
+    if not house_tokens(text) and not apartment_numbers(text):
+        return None  # адрес не назван — справочник домов не читаем
     buildings = [
         (building_id, address)
         for building_id, address in db.execute(
@@ -255,6 +260,23 @@ def _named_conflict_sync(db, text: str, apartment) -> Optional[NamedAddress]:
     return named_address_conflict(
         text, apartment.building_id, apartment.apartment_number, buildings
     )
+
+
+def _narrow_to_named(rows: list, text: str) -> list:
+    """Сузить квартиры автора до названных в тексте: сначала по дому, затем по
+    номеру квартиры. У жителя с квартирами в двух домах «в 13в нет света» —
+    это его второй дом, а не чужой адрес. Ничего своего не названо — все."""
+    own_buildings = [
+        (apt.building_id, apt.building.address) for apt, _ua in rows if apt.building
+    ]
+    for token, _explicit in house_tokens(text):
+        matched = set(buildings_matching(token, own_buildings))
+        if matched:
+            rows = [pair for pair in rows if pair[0].building_id in matched]
+            break
+    numbers = apartment_numbers(text)
+    named = [pair for pair in rows if same_apartment(pair[0].apartment_number, numbers)]
+    return named or rows
 
 
 def _select_address_sync(db, user_db_id: int, scope: str, hint: Optional[str],
@@ -276,13 +298,7 @@ def _select_address_sync(db, user_db_id: int, scope: str, hint: Optional[str],
     if not rows:
         return None
 
-    # Названа квартира, которая есть у автора, — берём её, а не основную.
-    named_numbers = apartment_numbers(text)
-    named_own = [
-        pair for pair in rows
-        if (pair[0].apartment_number or "").strip().lower() in named_numbers
-    ]
-    apartment = _pick_apartment(named_own or rows, hint)
+    apartment = _pick_apartment(_narrow_to_named(rows, text), hint)
     conflict = _named_conflict_sync(db, text, apartment)
     level_ids = {
         "apartment": apartment.id,
