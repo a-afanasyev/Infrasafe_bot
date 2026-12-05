@@ -52,10 +52,13 @@ def env(monkeypatch):
     с моками для ассертов."""
     monkeypatch.setattr(settings, "GROUP_INTAKE_ENABLED", True)
     monkeypatch.setattr(settings, "BOT_USERNAME", "test_bot")
+    # автоудаление приглашений выключено: иначе после теста висят таймеры
+    monkeypatch.setattr(settings, "GROUP_INTAKE_INVITE_TTL", 0)
     mocks = SimpleNamespace(
         mark_seen=AsyncMock(return_value=True),
         llm_allowed=AsyncMock(return_value=True),
         invite_allowed=AsyncMock(return_value=True),
+        clear_invite=AsyncMock(),
         store_candidate=AsyncMock(return_value=True),
         classify=AsyncMock(
             return_value=ClassificationResult(
@@ -71,6 +74,7 @@ def env(monkeypatch):
     monkeypatch.setattr(gi.pending, "mark_seen", mocks.mark_seen)
     monkeypatch.setattr(gi.pending, "llm_allowed", mocks.llm_allowed)
     monkeypatch.setattr(gi.pending, "invite_allowed", mocks.invite_allowed)
+    monkeypatch.setattr(gi.pending, "clear_invite", mocks.clear_invite)
     monkeypatch.setattr(gi.pending, "store_candidate", mocks.store_candidate)
     monkeypatch.setattr(gi, "classify_message", mocks.classify)
     return mocks
@@ -414,3 +418,218 @@ async def test_yard_scope_resolves_to_yard(env, db):
     payload = env.store_candidate.await_args.args[2]
     assert payload["selected_address"]["type"] == "yard"
     assert payload["selected_address"]["label_public"] == "Двор Тестовый"
+
+
+# ───────────────────────── привязка к теме форума ─────────────────────────
+
+
+def _in_topic(message, thread_id, *, is_topic=True):
+    message.message_thread_id = thread_id
+    message.is_topic_message = is_topic
+    return message
+
+
+def _bind_topic(db, topic_id):
+    group = db.query(MonitoredGroup).one()
+    group.topic_id = topic_id
+    db.commit()
+
+
+@pytest.mark.parametrize(
+    "thread_id,is_topic",
+    [(99, True), (None, False), (15, False)],
+    ids=["other-topic", "general", "reply-thread-not-topic"],
+)
+async def test_bound_topic_ignores_other_topics_before_dedup_and_llm(
+        env, db, thread_id, is_topic):
+    seed_group(db)
+    _bind_topic(db, 15)
+    message = _in_topic(make_message(), thread_id, is_topic=is_topic)
+    await run_entry(message, db)
+    message.reply.assert_not_awaited()
+    env.mark_seen.assert_not_awaited()
+    env.classify.assert_not_awaited()
+
+
+async def test_bound_topic_processes_its_own_topic(env, db):
+    seed_group(db)
+    _bind_topic(db, 15)
+    seed_resident(db)
+    message = _in_topic(make_message(), 15)
+    await run_entry(message, db)
+    env.classify.assert_awaited_once()
+    env.store_candidate.assert_awaited_once()
+
+
+async def test_group_without_topic_binding_processes_any_topic(env, db):
+    seed_group(db)
+    seed_resident(db)
+    message = _in_topic(make_message(), 99)
+    await run_entry(message, db)
+    env.store_candidate.assert_awaited_once()
+
+
+# ───────────────────────── автоудаление приглашений ─────────────────────────
+
+
+async def test_invite_is_deleted_after_ttl(env, db, monkeypatch):
+    monkeypatch.setattr(settings, "GROUP_INTAKE_INVITE_TTL", 0.01)
+    seed_group(db)
+    message = make_message()
+    message._sent.delete = AsyncMock()
+    await run_entry(message, db)
+    message.reply.assert_awaited_once()
+    await gi.asyncio.gather(*gi._invite_cleanup_tasks)
+    message._sent.delete.assert_awaited_once()
+    # приглашения в чате больше нет — cooldown автора снят, иначе на его
+    # следующее сообщение бот молчал бы до конца часа
+    env.clear_invite.assert_awaited_once_with(111)
+
+
+async def test_invite_kept_when_ttl_is_zero(env, db, monkeypatch):
+    monkeypatch.setattr(settings, "GROUP_INTAKE_INVITE_TTL", 0)
+    seed_group(db)
+    message = make_message()
+    message._sent.delete = AsyncMock()
+    await run_entry(message, db)
+    assert not gi._invite_cleanup_tasks
+    message._sent.delete.assert_not_awaited()
+
+
+async def test_invite_delete_failure_is_logged_not_raised(env, db, monkeypatch, caplog):
+    monkeypatch.setattr(settings, "GROUP_INTAKE_INVITE_TTL", 0.01)
+    seed_group(db)
+    message = make_message()
+    message._sent.delete = AsyncMock(side_effect=RuntimeError("gone"))
+    await run_entry(message, db)
+    await gi.asyncio.gather(*gi._invite_cleanup_tasks)
+    assert "invite_cleanup_failed" in caplog.text
+    # сообщение осталось висеть — cooldown не трогаем
+    env.clear_invite.assert_not_awaited()
+
+
+# ───────────────────────── тема + тег-режим / staff ─────────────────────────
+
+
+async def test_tag_in_foreign_topic_is_silent(env, db):
+    """Привязка к теме старше тега: «#заявка» в чужой теме не обрабатывается."""
+    seed_group(db)
+    group = db.query(MonitoredGroup).one()
+    group.topic_id, group.require_tag = 15, True
+    db.commit()
+    message = _in_topic(make_message("#заявка нет воды в подъезде дома 12"), 99)
+    await run_entry(message, db)
+    message.reply.assert_not_awaited()
+    env.classify.assert_not_awaited()
+
+
+async def test_staff_group_foreign_topic_is_silent_before_author_gate(env, db, monkeypatch):
+    seed_group(db, kind="staff")
+    _bind_topic(db, 15)
+    staff_gate = AsyncMock()
+    monkeypatch.setattr(gi.gi_done, "handle_done_report", staff_gate)
+    message = _in_topic(make_message("сделал #ариза дом 12 течь устранена"), 99)
+    await run_entry(message, db)
+    staff_gate.assert_not_awaited()
+    message.reply.assert_not_awaited()
+    env.mark_seen.assert_not_awaited()
+
+
+# ───────────────────────── адрес в тексте ≠ адрес автора ─────────────────────────
+
+
+def _prompt(message):
+    text = message.reply.await_args.args[0]
+    keyboard = message.reply.await_args.kwargs["reply_markup"].inline_keyboard
+    return text, [button.text for row in keyboard for button in row]
+
+
+async def test_foreign_house_and_apartment_ask_for_clarification(env, db):
+    """Живой тест 2026-12-05: «50 квартира, 13в дом» от жителя дома 12."""
+    seed_group(db)
+    seed_resident(db)  # ул. Тестовая, 12, кв. 7
+    db.add(Building(address="ул. Тестовая, 13В", yard=db.query(Yard).one(), is_active=True))
+    db.commit()
+    message = make_message("нет света в 50 квартире 13в дом")
+    await run_entry(message, db)
+    text, buttons = _prompt(message)
+    assert "указан другой адрес: ул. Тестовая, 13В, кв. 50" in text
+    assert "только по вашему адресу" in text
+    assert buttons[0] == "✅ По моему адресу"
+    assert "✅ Да" not in buttons
+    # заявка по-прежнему на квартиру автора — меняется только вопрос
+    payload = env.store_candidate.await_args.args[2]
+    assert payload["selected_address"]["label_full"].startswith("ул. Тестовая, 12")
+
+
+async def test_foreign_apartment_in_own_house_asks_for_clarification(env, db):
+    seed_group(db)
+    seed_resident(db)  # кв. 7
+    message = make_message("нет воды в 12 доме, 22 квартира, почините")
+    await run_entry(message, db)
+    text, buttons = _prompt(message)
+    assert "указан другой адрес: кв. 22" in text
+    assert buttons[0] == "✅ По моему адресу"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        REQUEST_TEXT,                                           # адрес не назван
+        "нет воды в 12 доме, квартира 7, почините пожалуйста",  # свой адрес
+        "в розетке 220в искрит уже 2й день, почините",          # не адрес
+    ],
+)
+async def test_own_or_no_address_keeps_plain_prompt(env, db, text):
+    seed_group(db)
+    seed_resident(db)
+    message = make_message(text)
+    await run_entry(message, db)
+    prompt, buttons = _prompt(message)
+    assert "указан другой адрес" not in prompt
+    assert buttons[0] == "✅ Да"
+
+
+async def test_named_apartment_of_author_wins_over_primary(env, db):
+    """У автора две квартиры: названная в тексте берётся вместо основной."""
+    seed_group(db)
+    user, _first = seed_resident(db)  # кв. 7, основная
+    second = Apartment(apartment_number="9", building=db.query(Building).one(), is_active=True)
+    db.add(second)
+    db.commit()
+    db.add(UserApartment(user_id=user.id, apartment_id=second.id,
+                         status="approved", is_primary=False))
+    db.commit()
+    # проблема внутри квартиры — иначе адресом заявки был бы дом, а не квартира
+    env.classify.return_value = ClassificationResult(
+        outcome=Outcome.REQUEST, category="plumbing", urgency="medium",
+        confidence=0.9, location_scope="apartment", address_hint=None,
+    )
+    message = make_message("в квартире 9 течёт кран на кухне, помогите")
+    await run_entry(message, db)
+    prompt, buttons = _prompt(message)
+    assert "указан другой адрес" not in prompt
+    assert buttons[0] == "✅ Да"
+    payload = env.store_candidate.await_args.args[2]
+    assert payload["selected_address"]["type"] == "apartment"
+    assert payload["selected_address"]["id"] == second.id
+
+
+async def test_named_second_house_of_author_is_not_foreign(env, db):
+    """У автора квартиры в двух домах: названный второй дом — его, не чужой."""
+    seed_group(db)
+    user, _first = seed_resident(db)  # ул. Тестовая, 12 — основная
+    other_house = Building(address="ул. Тестовая, 13В", yard=db.query(Yard).one(), is_active=True)
+    second = Apartment(apartment_number="3", building=other_house, is_active=True)
+    db.add_all([other_house, second])
+    db.commit()
+    db.add(UserApartment(user_id=user.id, apartment_id=second.id,
+                         status="approved", is_primary=False))
+    db.commit()
+    message = make_message("в подъезде 13в второй день не горит свет")
+    await run_entry(message, db)
+    prompt, buttons = _prompt(message)
+    assert "указан другой адрес" not in prompt
+    assert buttons[0] == "✅ Да"
+    payload = env.store_candidate.await_args.args[2]
+    assert payload["selected_address"]["label_full"].startswith("ул. Тестовая, 13В")

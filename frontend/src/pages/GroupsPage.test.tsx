@@ -1,9 +1,10 @@
 import { describe, it, expect } from 'vitest'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
-import { render, screen, waitFor } from '../test/test-utils'
+import { render, screen, waitFor, within } from '../test/test-utils'
 import { server } from '../test/msw/server'
 import GroupsPage from './GroupsPage'
+import { parseTopicInput } from '../hooks/useMonitoredGroups'
 
 const ITEMS = [
   { id: 1, chat_id: -1001234567890, title: 'Дом 12', kind: 'residents', is_active: true, require_tag: false, created_at: null, updated_at: null },
@@ -117,5 +118,83 @@ describe('Dashboard GroupsPage', () => {
     render(<GroupsPage />)
     await screen.findByText('Группы пока не добавлены')
     expect(document.title).toContain('Группы Telegram')
+  })
+
+  it('parses a topic id from a number or a message link', () => {
+    expect(parseTopicInput('')).toBeNull()
+    expect(parseTopicInput(' 15 ')).toBe(15)
+    expect(parseTopicInput('https://t.me/c/1234567890/15/278')).toBe(15)
+    expect(parseTopicInput('t.me/olmazor_city/15/278')).toBe(15)
+    expect(parseTopicInput('https://t.me/c/1234567890/278?thread=15')).toBe(15)
+    expect(parseTopicInput('0')).toBeUndefined()
+    // 1 — «General»: привязать к ней нельзя
+    expect(parseTopicInput('1')).toBeUndefined()
+    expect(parseTopicInput('тема заявки')).toBeUndefined()
+    // «Скопировать ссылку на тему» — два сегмента
+    expect(parseTopicInput('https://t.me/c/1234567890/15')).toBe(15)
+    expect(parseTopicInput('2147483648')).toBeUndefined()
+    // ссылка из другой группы — не тема этой группы
+    expect(parseTopicInput('https://t.me/c/1234567890/15/278', -1001234567890)).toBe(15)
+    expect(parseTopicInput('https://t.me/c/5555/15/278', -1001234567890)).toBeUndefined()
+  })
+
+  it('creates a group bound to a topic pasted as a link', async () => {
+    let posted: Record<string, unknown> | null = null
+    server.use(
+      http.get('*/api/v2/monitored-groups', () => HttpResponse.json({ items: [], total: 0 })),
+      http.post('*/api/v2/monitored-groups', async ({ request }) => {
+        posted = (await request.json()) as Record<string, unknown>
+        return HttpResponse.json({ id: 3, ...posted, is_active: true }, { status: 201 })
+      }),
+    )
+    const user = userEvent.setup()
+    render(<GroupsPage />)
+    await screen.findByText('Группы пока не добавлены')
+    await user.type(screen.getByPlaceholderText('-1001234567890'), '-1005555555555')
+    const topic = screen.getByPlaceholderText('номер или ссылка')
+    await user.type(topic, 'не тема')
+    expect(screen.getByRole('button', { name: 'Добавить' })).toBeDisabled()
+    await user.clear(topic)
+    await user.type(topic, 'https://t.me/c/5555555555/15/278')
+    await user.click(screen.getByRole('button', { name: 'Добавить' }))
+    await waitFor(() =>
+      expect(posted).toEqual({ chat_id: -1005555555555, kind: 'residents', topic_id: 15 }),
+    )
+  })
+
+  it('shows the bound topic and edits or clears it in place (PATCH body)', async () => {
+    const patched: Record<string, unknown>[] = []
+    const items = [{ ...ITEMS[0], topic_id: 15 }, ITEMS[1]]
+    server.use(
+      http.get('*/api/v2/monitored-groups', () => HttpResponse.json({ items, total: 2 })),
+      http.patch('*/api/v2/monitored-groups/:id', async ({ request }) => {
+        patched.push((await request.json()) as Record<string, unknown>)
+        return HttpResponse.json(items[0])
+      }),
+    )
+    const user = userEvent.setup()
+    render(<GroupsPage />)
+    // группа 1 привязана к теме, группа 2 читает все темы
+    await user.click(await screen.findByText('#15'))
+    expect(screen.getByText('Все темы')).toBeInTheDocument()
+    // в форме добавления есть своё поле «Тема» — берём поле из таблицы
+    const table = within(screen.getByRole('table'))
+    const input = table.getByRole('textbox', { name: 'Тема' })
+    await user.clear(input)
+    await user.type(input, '27{Enter}')
+    await waitFor(() => expect(patched).toEqual([{ topic_id: 27 }]))
+
+    // пустое поле снимает привязку — явный null
+    await user.click(await screen.findByText('#15'))
+    await user.clear(table.getByRole('textbox', { name: 'Тема' }))
+    await user.keyboard('{Enter}')
+    await waitFor(() => expect(patched).toEqual([{ topic_id: 27 }, { topic_id: null }]))
+
+    // Esc отменяет правку: введённое не сохраняется и при потере фокуса
+    await user.click(await screen.findByText('#15'))
+    await user.type(table.getByRole('textbox', { name: 'Тема' }), '99{Escape}')
+    await user.click(document.body)
+    await screen.findByText('#15')
+    expect(patched).toHaveLength(2)
   })
 })

@@ -308,9 +308,9 @@ S2s-минтинг одноразовых launch-tickets для сервиса �
 
 | Метод | Путь | Назначение |
 |-------|------|-----------|
-| GET | `` | Список групп (chat_id, title, kind `residents\|staff`, `is_active`, `require_tag`) |
+| GET | `` | Список групп (chat_id, title, kind `residents\|staff`, `is_active`, `require_tag`, `topic_id`) |
 | POST | `` | Регистрация группы (дубль chat_id → 409) |
-| PATCH | `/{group_id}` | Правка: активность, тип, тег-режим `require_tag` (аудит с diff) |
+| PATCH | `/{group_id}` | Правка: активность, тип, тег-режим `require_tag`, тема форума `topic_id` (`null` — все темы) (аудит с diff) |
 | DELETE | `/{group_id}` | Снятие группы с мониторинга |
 
 ---

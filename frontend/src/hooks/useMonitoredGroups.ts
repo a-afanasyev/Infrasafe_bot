@@ -15,6 +15,8 @@ export interface MonitoredGroup {
   is_active: boolean
   /** Тег-режим: бот обрабатывает только сообщения с #заявка/#ariza */
   require_tag: boolean
+  /** Группа-форум: приём только из этой темы; null — все темы */
+  topic_id?: number | null
   created_at?: string | null
   updated_at?: string | null
 }
@@ -29,6 +31,7 @@ export interface MonitoredGroupCreateBody {
   title?: string
   kind: MonitoredGroupKind
   require_tag?: boolean
+  topic_id?: number
 }
 
 export interface MonitoredGroupUpdateBody {
@@ -36,6 +39,36 @@ export interface MonitoredGroupUpdateBody {
   title?: string
   kind?: MonitoredGroupKind
   require_tag?: boolean
+  /** null снимает привязку к теме */
+  topic_id?: number | null
+}
+
+/**
+ * Номер темы из ввода менеджера: число, ссылка на тему
+ * (t.me/c/<группа>/<тема>) или на сообщение из неё
+ * (t.me/c/<группа>/<тема>/<сообщение>); вместо c/<группа> бывает имя группы.
+ * Пусто → null (все темы); мусор или ссылка из другой группы → undefined.
+ * `chatId` — id группы из реестра (−100…): по нему ловится чужая ссылка.
+ */
+export function parseTopicInput(
+  raw: string,
+  chatId?: number | string,
+): number | null | undefined {
+  const value = raw.trim()
+  if (value === '') return null
+  // (?!c\/) — иначе в t.me/c/<группа>/… буква «c» читается как имя группы
+  const link = value.match(/t\.me\/(?:c\/(\d+)|(?!c\/)[A-Za-z0-9_]+)\/(\d+)/)
+  const linkChat = link?.[1]
+  if (linkChat && chatId !== undefined && String(chatId) !== `-100${linkChat}`) {
+    return undefined
+  }
+  // старый вид ссылки: t.me/c/<группа>/<сообщение>?thread=<тема>
+  const fromQuery = value.match(/t\.me\/\S*[?&]thread=(\d+)/)
+  const digits = fromQuery?.[1] ?? link?.[2] ?? (/^\d+$/.test(value) ? value : null)
+  if (digits === null) return undefined
+  const id = Number.parseInt(digits, 10)
+  // от 2: тема 1 — «General», у её сообщений номера темы нет
+  return id >= 2 && id <= 2_147_483_647 ? id : undefined
 }
 
 const QUERY_KEY = ['monitored-groups']

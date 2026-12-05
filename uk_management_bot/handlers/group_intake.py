@@ -37,6 +37,7 @@ AUD3-37: хендлеры не объявляют db — БД только че�
 ``_db`` — keyword-only тестовый seam.
 """
 import html
+import asyncio
 import logging
 import re
 from dataclasses import dataclass
@@ -83,6 +84,14 @@ from uk_management_bot.services.group_intake.classifier import (
 from uk_management_bot.services.group_intake.category_keywords import guess_category
 from uk_management_bot.services.group_intake.done_detector import is_done_report
 from uk_management_bot.services.group_intake.prefilter import prefilter
+from uk_management_bot.services.group_intake.named_address import (
+    NamedAddress,
+    apartment_numbers,
+    buildings_matching,
+    house_tokens,
+    named_address_conflict,
+    same_apartment,
+)
 # Поиск адреса по справочнику — общий с колл-центром (имена сохранены: на них
 # опираются вызовы и тесты этого модуля).
 from uk_management_bot.services.group_intake.address_match import (  # noqa: F401
@@ -166,7 +175,21 @@ def _load_group_sync(db, chat_id: int) -> Optional[dict]:
         "kind": group.kind,
         "is_active": bool(group.is_active),
         "require_tag": bool(group.require_tag),
+        "topic_id": group.topic_id,
     }
+
+
+def _outside_bound_topic(message: Message, topic_id: Optional[int]) -> bool:
+    """Группа привязана к теме форума, а сообщение — не из неё.
+
+    ``is_topic_message`` обязателен: в «General» у ответа на сообщение
+    ``message_thread_id`` — это id треда ответов, а не темы."""
+    if topic_id is None:
+        return False
+    return not (
+        getattr(message, "is_topic_message", False)
+        and getattr(message, "message_thread_id", None) == topic_id
+    )
 
 
 @dataclass(frozen=True)
@@ -176,6 +199,8 @@ class _Gate:
     status: str
     lang: str = "ru"
     address: Optional[dict] = None  # {type, id, label_public, label_full}
+    # В тексте назван адрес, не совпадающий с адресом автора, — бот уточняет.
+    conflict: Optional[NamedAddress] = None
 
 
 def _pick_apartment(rows: list, hint: Optional[str]):
@@ -222,7 +247,40 @@ def _public_label(level: str, apartment, lang: str) -> str:
     return apartment.building.yard.name if apartment.building and apartment.building.yard else "?"
 
 
-def _select_address_sync(db, user_db_id: int, scope: str, hint: Optional[str], lang: str) -> Optional[dict]:
+def _named_conflict_sync(db, text: str, apartment) -> Optional[NamedAddress]:
+    """Назван ли в тексте чужой дом/квартира (см. services/…/named_address)."""
+    if not house_tokens(text) and not apartment_numbers(text):
+        return None  # адрес не назван — справочник домов не читаем
+    buildings = [
+        (building_id, address)
+        for building_id, address in db.execute(
+            select(Building.id, Building.address).where(Building.is_active.is_(True))
+        ).all()
+    ]
+    return named_address_conflict(
+        text, apartment.building_id, apartment.apartment_number, buildings
+    )
+
+
+def _narrow_to_named(rows: list, text: str) -> list:
+    """Сузить квартиры автора до названных в тексте: сначала по дому, затем по
+    номеру квартиры. У жителя с квартирами в двух домах «в 13в нет света» —
+    это его второй дом, а не чужой адрес. Ничего своего не названо — все."""
+    own_buildings = [
+        (apt.building_id, apt.building.address) for apt, _ua in rows if apt.building
+    ]
+    for token, _explicit in house_tokens(text):
+        matched = set(buildings_matching(token, own_buildings))
+        if matched:
+            rows = [pair for pair in rows if pair[0].building_id in matched]
+            break
+    numbers = apartment_numbers(text)
+    named = [pair for pair in rows if same_apartment(pair[0].apartment_number, numbers)]
+    return named or rows
+
+
+def _select_address_sync(db, user_db_id: int, scope: str, hint: Optional[str],
+                         lang: str, text: str = "") -> Optional[dict]:
     rows = db.execute(
         select(Apartment, UserApartment)
         .join(UserApartment, UserApartment.apartment_id == Apartment.id)
@@ -240,7 +298,8 @@ def _select_address_sync(db, user_db_id: int, scope: str, hint: Optional[str], l
     if not rows:
         return None
 
-    apartment = _pick_apartment(rows, hint)
+    apartment = _pick_apartment(_narrow_to_named(rows, text), hint)
+    conflict = _named_conflict_sync(db, text, apartment)
     level_ids = {
         "apartment": apartment.id,
         "building": apartment.building_id,
@@ -261,11 +320,13 @@ def _select_address_sync(db, user_db_id: int, scope: str, hint: Optional[str], l
             "id": address_id,
             "label_public": _public_label(level, apartment, lang),
             "label_full": resolved.canonical_address,
+            "conflict": conflict,
         }
     return None
 
 
-def _author_gate_sync(db, telegram_id: int, scope: str, hint: Optional[str]) -> _Gate:
+def _author_gate_sync(db, telegram_id: int, scope: str, hint: Optional[str],
+                      text: str = "") -> _Gate:
     user = db.query(User).filter(User.telegram_id == telegram_id).first()
     if user is None or user.status != "approved" or user.deleted_at is not None:
         # нет аккаунта / pending: приглашение. blocked/deleted сюда не доходят
@@ -276,10 +337,11 @@ def _author_gate_sync(db, telegram_id: int, scope: str, hint: Optional[str]) -> 
         return _Gate(status="no_role", lang=lang)
     if not user.phone:
         return _Gate(status="no_phone", lang=lang)
-    address = _select_address_sync(db, user.id, scope, hint, lang)
+    address = _select_address_sync(db, user.id, scope, hint, lang, text)
     if address is None:
         return _Gate(status="no_address", lang=lang)
-    return _Gate(status="ok", lang=lang, address=address)
+    conflict = address.pop("conflict")
+    return _Gate(status="ok", lang=lang, address=address, conflict=conflict)
 
 
 def _staff_author_lang_sync(db, telegram_id: int) -> Optional[str]:
@@ -393,17 +455,64 @@ async def _send_invite(message: Message, key: str, lang: str) -> None:
     """Приглашение в личный бот — не чаще 1/час на пользователя (cooldown)."""
     if not await pending.invite_allowed(message.from_user.id):
         return
-    await message.reply(
+    sent = await message.reply(
         get_text(f"group_intake.{key}", language=lang).format(link=_deeplink())
     )
+    ttl = settings.GROUP_INTAKE_INVITE_TTL
+    if ttl > 0:
+        task = asyncio.create_task(
+            _delete_invite_later(sent, ttl, message.from_user.id)
+        )
+        _invite_cleanup_tasks.add(task)
+        task.add_done_callback(_invite_cleanup_tasks.discard)
 
 
-def _confirm_keyboard(lang: str) -> InlineKeyboardMarkup:
+# Ссылки на фоновые задачи: без них event loop может собрать задачу до срока.
+_invite_cleanup_tasks: set = set()
+
+
+async def _delete_invite_later(sent: Message, delay: float, telegram_id: int) -> None:
+    """Убрать приглашение из группы, чтобы тема не зарастала ссылками.
+
+    Вместе с сообщением снимается cooldown автора: приглашения в чате больше
+    нет, и на следующее его сообщение бот должен ответить снова, а не молчать
+    до конца часа. В чате всё равно висит не больше одного приглашения на
+    человека.
+
+    ponytail: таймер в памяти процесса — при рестарте бота уже отправленные
+    приглашения остаются висеть. Нужна гарантия — класть в Redis ZSET и
+    разбирать фоновым циклом."""
+    await asyncio.sleep(delay)
+    try:
+        await sent.delete()
+    except Exception as e:
+        # только тип: в тексте сетевой ошибки рядом с Bot API бывает токен
+        logger.warning("group_intake.invite_cleanup_failed: %s", type(e).__name__)
+        return
+    await pending.clear_invite(telegram_id)
+
+
+def _named_label(conflict: NamedAddress, lang: str) -> str:
+    """«Yangi Olmazor 13V, кв. 50» — что автор назвал в тексте."""
+    parts = [conflict.house] if conflict.house else []
+    if conflict.apartment:
+        parts.append(
+            get_text("group_intake.named_apartment", language=lang).format(
+                number=conflict.apartment
+            )
+        )
+    return ", ".join(parts)
+
+
+def _confirm_keyboard(lang: str, *, own_address: bool = False) -> InlineKeyboardMarkup:
+    """``own_address`` — уточнение при расхождении адреса: кнопка согласия
+    называет, на что автор соглашается («По моему адресу»), а не «Да»."""
+    yes_key = "group_intake.btn_yes_own_address" if own_address else "group_intake.btn_yes"
     return InlineKeyboardMarkup(
         inline_keyboard=[
             [
                 InlineKeyboardButton(
-                    text=get_text("group_intake.btn_yes", language=lang), callback_data=CB_YES
+                    text=get_text(yes_key, language=lang), callback_data=CB_YES
                 ),
                 InlineKeyboardButton(
                     text=get_text("group_intake.btn_no", language=lang), callback_data=CB_NO
@@ -577,6 +686,10 @@ async def group_message_entry(message: Message, bot: Bot, *, _db=None) -> None:
     kind = group["kind"]
     if kind not in (GROUP_KIND_RESIDENTS, GROUP_KIND_STAFF):
         return
+    # Привязка к теме: чужие темы не читаются вовсе — ни гейтов по БД, ни
+    # dedup, ни LLM (в «Охране»/«Рекламе» тысячи сообщений, не заявок).
+    if _outside_bound_topic(message, group["topic_id"]):
+        return
 
     # Фаза 4: «сделал #ариза» от исполнителя в РАБОЧЕЙ (staff) группе — отчёт
     # о работе, не заявка: до LLM исполнителю — личка основным ботом, в группе
@@ -676,7 +789,7 @@ async def group_message_entry(message: Message, bot: Bot, *, _db=None) -> None:
 
     gate: _Gate = await run_db(
         lambda s: _author_gate_sync(
-            s, message.from_user.id, result.location_scope, result.address_hint
+            s, message.from_user.id, result.location_scope, result.address_hint, text
         ),
         db=_db,
     )
@@ -696,15 +809,22 @@ async def group_message_entry(message: Message, bot: Bot, *, _db=None) -> None:
 
     lang = gate.lang
     # html.escape адреса — см. _staff_confirm_prompt (security-review 2026-08-22).
-    prompt = get_text("group_intake.confirm_prompt", language=lang).format(
+    # Адрес из текста в заявку не попадает — она создаётся по квартире автора.
+    # Назван другой дом/квартира → не «Да» молча, а уточнение (живой тест
+    # 2026-12-05: две заявки из трёх ушли не на тот адрес, что в тексте).
+    prompt_key = "confirm_prompt_address_conflict" if gate.conflict else "confirm_prompt"
+    prompt = get_text(f"group_intake.{prompt_key}", language=lang).format(
         category=_category_display(result.category, lang),
         urgency=_urgency_display(result.urgency, lang),
         address=html.escape(gate.address["label_public"]),
+        named=html.escape(_named_label(gate.conflict, lang)) if gate.conflict else "",
     )
     if truncated:
         prompt += get_text("group_intake.truncated_note", language=lang)
 
-    sent = await message.reply(prompt, reply_markup=_confirm_keyboard(lang))
+    sent = await message.reply(
+        prompt, reply_markup=_confirm_keyboard(lang, own_address=bool(gate.conflict))
+    )
 
     photo_file_id = message.photo[-1].file_id if message.photo else None
     stored = await pending.store_candidate(

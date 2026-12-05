@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Trash2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -8,6 +8,7 @@ import {
   useCreateMonitoredGroup,
   useUpdateMonitoredGroup,
   useDeleteMonitoredGroup,
+  parseTopicInput,
   type MonitoredGroup,
   type MonitoredGroupKind,
 } from '../hooks/useMonitoredGroups'
@@ -21,6 +22,9 @@ function AddGroupForm() {
   const [title, setTitle] = useState('')
   const [kind, setKind] = useState<MonitoredGroupKind>('residents')
   const [requireTag, setRequireTag] = useState(false)
+  const [topic, setTopic] = useState('')
+  const topicId = parseTopicInput(topic, chatId.trim() || undefined)
+  const topicValid = topicId !== undefined
 
   // Telegram supergroup id — отрицательное число вида -100XXXXXXXXXX
   const parsed = Number.parseInt(chatId.trim(), 10)
@@ -28,13 +32,14 @@ function AddGroupForm() {
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
-    if (!chatIdValid || create.isPending) return
+    if (!chatIdValid || !topicValid || create.isPending) return
     create.mutate(
       {
         chat_id: parsed,
         ...(title.trim() ? { title: title.trim() } : {}),
         kind,
         ...(requireTag ? { require_tag: true } : {}),
+        ...(topicId ? { topic_id: topicId } : {}),
       },
       {
         onSuccess: () => {
@@ -42,6 +47,7 @@ function AddGroupForm() {
           setTitle('')
           setKind('residents')
           setRequireTag(false)
+          setTopic('')
         },
       },
     )
@@ -87,6 +93,19 @@ function AddGroupForm() {
             ))}
           </select>
         </label>
+        <label className="flex flex-col gap-1 text-[13px] text-text-secondary">
+          {t('groups.topic')}
+          <input
+            value={topic}
+            onChange={(e) => setTopic(e.target.value)}
+            placeholder={t('groups.topicPlaceholder')}
+            aria-invalid={!topicValid}
+            className={cn(
+              'rounded-md border bg-bg-surface px-3 py-2 text-[13px] text-text-primary w-full md:w-40',
+              topicValid ? 'border-border-default' : 'border-red-500',
+            )}
+          />
+        </label>
         <label className="flex items-center gap-2 text-[13px] text-text-secondary whitespace-nowrap pb-2">
           <input
             type="checkbox"
@@ -98,10 +117,10 @@ function AddGroupForm() {
         </label>
         <button
           type="submit"
-          disabled={!chatIdValid || create.isPending}
+          disabled={!chatIdValid || !topicValid || create.isPending}
           className={cn(
             'rounded-md px-4 py-2 text-[13px] font-medium transition-colors',
-            chatIdValid && !create.isPending
+            chatIdValid && topicValid && !create.isPending
               ? 'bg-accent text-white hover:opacity-90'
               : 'bg-bg-surface text-text-secondary cursor-not-allowed',
           )}
@@ -110,7 +129,71 @@ function AddGroupForm() {
         </button>
       </div>
       <div className="text-[12px] text-text-secondary">{t('groups.chatIdHint')}</div>
+      <div className="text-[12px] text-text-secondary">{t('groups.topicHint')}</div>
+      {!topicValid && (
+        <div role="alert" className="text-[12px] text-red-600 dark:text-red-400">
+          {t('groups.topicInvalid')}
+        </div>
+      )}
     </form>
+  )
+}
+
+/** Тема группы: клик — правка на месте; Enter/уход с поля — сохранить, Esc — отмена. */
+function TopicCell({ group }: { group: MonitoredGroup }) {
+  const { t } = useTranslation()
+  const update = useUpdateMonitoredGroup()
+  const [draft, setDraft] = useState<string | null>(null)
+  // Поле при закрытии размонтируется и получает blur: без флага Esc
+  // сохранял бы введённое, а Enter сохранял бы дважды.
+  const closed = useRef(false)
+  const current = group.topic_id ?? null
+  const close = () => {
+    closed.current = true
+    setDraft(null)
+  }
+
+  if (draft === null) {
+    return (
+      <button
+        onClick={() => {
+          closed.current = false
+          setDraft(current === null ? '' : String(current))
+        }}
+        disabled={update.isPending}
+        aria-label={t('groups.topicEdit')}
+        className="px-2.5 py-1 rounded-full text-[11px] font-medium border border-border-default bg-bg-surface text-text-secondary transition-colors"
+      >
+        {current === null ? t('groups.topicAll') : `#${current}`}
+      </button>
+    )
+  }
+
+  const parsed = parseTopicInput(draft, group.chat_id)
+  const save = () => {
+    if (closed.current || parsed === undefined) return
+    if (parsed !== current) update.mutate({ id: group.id, body: { topic_id: parsed } })
+    close()
+  }
+  return (
+    <input
+      autoFocus
+      value={draft}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={save}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') save()
+        if (e.key === 'Escape') close()
+      }}
+      placeholder={t('groups.topicPlaceholder')}
+      aria-label={t('groups.topic')}
+      aria-invalid={parsed === undefined}
+      title={parsed === undefined ? t('groups.topicInvalid') : undefined}
+      className={cn(
+        'rounded-md border bg-bg-surface px-2 py-1 text-[12px] text-text-primary w-36',
+        parsed === undefined ? 'border-red-500' : 'border-border-default',
+      )}
+    />
   )
 }
 
@@ -128,6 +211,9 @@ function GroupRow({ group }: { group: MonitoredGroup }) {
       <td className="px-3 py-2 max-w-[280px] truncate text-text-primary">{group.title || '—'}</td>
       <td className="px-3 py-2 whitespace-nowrap text-text-secondary">
         {t(`groups.kind_${group.kind}`)}
+      </td>
+      <td className="px-3 py-2 whitespace-nowrap">
+        <TopicCell group={group} />
       </td>
       <td className="px-3 py-2">
         <button
@@ -219,6 +305,7 @@ export default function GroupsPage() {
                 <th className="text-left font-medium px-3 py-2">{t('groups.chatId')}</th>
                 <th className="text-left font-medium px-3 py-2">{t('groups.groupTitle')}</th>
                 <th className="text-left font-medium px-3 py-2">{t('groups.kind')}</th>
+                <th className="text-left font-medium px-3 py-2">{t('groups.topic')}</th>
                 <th className="text-left font-medium px-3 py-2">{t('groups.requireTagLabel')}</th>
                 <th className="text-left font-medium px-3 py-2">{t('groups.statusLabel')}</th>
                 <th className="px-3 py-2" />

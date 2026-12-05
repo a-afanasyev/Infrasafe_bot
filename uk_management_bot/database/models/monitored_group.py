@@ -55,6 +55,11 @@ class MonitoredGroup(Base):
         Boolean, nullable=False, server_default="false", default=False
     )
 
+    # Группа-форум: принимать заявки только из этой темы (message_thread_id).
+    # NULL — все темы / обычная группа. Тема «General» своего id не имеет,
+    # привязать приём к ней нельзя.
+    topic_id = Column(Integer, nullable=True)
+
     created_by = Column(
         Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )

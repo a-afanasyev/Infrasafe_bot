@@ -140,3 +140,50 @@ async def test_patch_missing_group_is_404(client):
         "/api/v2/monitored-groups/9999", json={"is_active": False}
     )
     assert resp.status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_topic_binding_set_and_clear(client, db_session: AsyncSession):
+    resp = await client.post(
+        "/api/v2/monitored-groups",
+        json={"chat_id": SUPERGROUP_ID, "kind": "residents", "topic_id": 15},
+    )
+    assert resp.status_code == 201, resp.text
+    group_id = resp.json()["id"]
+    assert resp.json()["topic_id"] == 15
+
+    # PATCH без topic_id привязку не трогает
+    resp = await client.patch(
+        f"/api/v2/monitored-groups/{group_id}", json={"is_active": False}
+    )
+    assert resp.json()["topic_id"] == 15
+
+    resp = await client.patch(
+        f"/api/v2/monitored-groups/{group_id}", json={"topic_id": 27}
+    )
+    assert resp.status_code == 200
+    assert resp.json()["topic_id"] == 27
+
+    # явный null снимает привязку — снова все темы
+    resp = await client.patch(
+        f"/api/v2/monitored-groups/{group_id}", json={"topic_id": None}
+    )
+    assert resp.status_code == 200
+    assert resp.json()["topic_id"] is None
+
+    details = (
+        await db_session.execute(
+            select(AuditLog.details).where(AuditLog.action == "monitored_group.updated")
+        )
+    ).scalars().all()
+    assert {"old": 15, "new": 27} in [d.get("topic_id") for d in details]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("bad", [0, -3, 1, 2_147_483_648])
+async def test_topic_id_must_be_positive(client, bad):
+    resp = await client.post(
+        "/api/v2/monitored-groups",
+        json={"chat_id": SUPERGROUP_ID, "kind": "residents", "topic_id": bad},
+    )
+    assert resp.status_code == 422

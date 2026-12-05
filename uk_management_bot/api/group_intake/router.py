@@ -2,7 +2,8 @@
 
 - GET    ""      — список групп
 - POST   ""      — добавить группу (chat_id обязателен; дубль → 409)
-- PATCH  "/{id}" — переключить is_active / поправить title / kind
+- PATCH  "/{id}" — переключить is_active / поправить title / kind / тему
+                   (``topic_id: null`` снимает привязку к теме форума)
 - DELETE "/{id}" — удалить (в UI предпочтителен toggle — история сохраняется)
 
 Изменения фиксируются: updated_by на строке + audit-строка (кто/что/когда).
@@ -71,6 +72,7 @@ async def create_group(
         kind=body.kind,
         is_active=True,
         require_tag=body.require_tag,
+        topic_id=body.topic_id,
         created_by=user.id,
         updated_by=user.id,
     )
@@ -80,7 +82,15 @@ async def create_group(
             user_id=user.id,
             telegram_user_id=user.telegram_id,
             action="monitored_group.created",
-            details={"chat_id": body.chat_id, "kind": body.kind, "title": body.title},
+            # require_tag и topic_id — границы того, что бот читает в чате:
+            # по журналу должно быть видно, кто и когда их задал.
+            details={
+                "chat_id": body.chat_id,
+                "kind": body.kind,
+                "title": body.title,
+                "require_tag": body.require_tag,
+                "topic_id": body.topic_id,
+            },
         )
     )
     await db.commit()
@@ -117,6 +127,9 @@ async def update_group(
     if body.require_tag is not None and body.require_tag != group.require_tag:
         changes["require_tag"] = {"old": group.require_tag, "new": body.require_tag}
         group.require_tag = body.require_tag
+    if "topic_id" in body.model_fields_set and body.topic_id != group.topic_id:
+        changes["topic_id"] = {"old": group.topic_id, "new": body.topic_id}
+        group.topic_id = body.topic_id
 
     if changes:
         group.updated_by = user.id
