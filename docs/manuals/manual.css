@@ -1,0 +1,36 @@
+/* Оформление PDF-инструкций (build-cleaning-pdf.sh): печать на A4 из Chrome. */
+@page { size: A4; margin: 16mm 15mm 18mm; }
+html { font-size: 10.5pt; }
+body {
+  font-family: -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  color: #1f2a1f; line-height: 1.5; max-width: none; margin: 0; padding: 0;
+}
+header#title-block-header { display: none; }
+h1 { font-size: 22pt; line-height: 1.2; margin: 0 0 4mm; padding-bottom: 3mm; border-bottom: 2px solid #2f7d3a; }
+h2 { font-size: 15pt; margin: 9mm 0 3mm; color: #23652d; break-after: avoid; }
+h3 { font-size: 12pt; margin: 6mm 0 2mm; break-after: avoid; }
+p, li { orphans: 3; widows: 3; }
+blockquote { margin: 0 0 4mm; padding: 0; color: #6b756b; font-size: 9pt; }
+blockquote p { margin: 0; }
+strong { color: #111; }
+code { font-family: "SF Mono", Menlo, Consolas, monospace; font-size: 0.92em; background: #f1f4ee; padding: 0 3px; border-radius: 3px; }
+hr { border: 0; border-top: 1px solid #dfe5d8; margin: 7mm 0; }
+table { border-collapse: collapse; width: 100%; margin: 3mm 0 5mm; font-size: 9.5pt; break-inside: avoid; }
+th, td { border: 1px solid #d5dccd; padding: 2mm 2.5mm; text-align: left; vertical-align: top; }
+th { background: #eef3e9; font-weight: 600; }
+tr { break-inside: avoid; }
+ol, ul { padding-left: 6mm; margin: 2mm 0 4mm; }
+li { margin: 1mm 0; }
+
+/* Картинки: экран дашборда — во всю ширину, экран телефона (title="phone") — узкой колонкой.
+   Размер привязан к title, а не к src: при сборке картинки встраиваются как data:-URL. */
+figure { margin: 4mm 0 6mm; break-inside: avoid; text-align: center; }
+img {
+  max-width: 100%; max-height: 225mm; width: auto; height: auto;
+  border: 1px solid #cfd8c6; border-radius: 6px; box-shadow: 0 1px 6px rgba(20, 50, 20, .12);
+}
+img[title="phone"] { max-width: 64mm; max-height: 140mm; }
+figcaption { font-size: 8.5pt; color: #6b756b; margin-top: 1.5mm; font-style: italic; }
+p:has(> img) { text-align: center; break-inside: avoid; margin: 4mm 0 6mm; }
+/* Два телефонных экрана рядом. */
+p:has(> img + img) { display: flex; gap: 8mm; justify-content: center; align-items: flex-start; }

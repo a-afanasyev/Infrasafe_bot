@@ -1,6 +1,30 @@
 # Статус документации проекта UK Management
 
-> _Последнее редактирование: 2026-09-23_
+> _Последнее редактирование: 2026-10-31_
+
+> **2026-10-31 — инструкции пользователей сведены в [`manuals/`](manuals/README.md):**
+> по роли DOCX для заказчика + текст в Markdown, сверено с кодом. Удалены три
+> параллельных набора: `guides/USER_GUIDE_*`, `ADMIN_GUIDE`, `RBAC_ADMIN_GUIDE`,
+> `user-guide/`, `access-control/guides/` (таблица «было → стало» — в каталоге).
+> В `guides/` остался только `SHIFTS.md`. Заодно поправлены роли в
+> `product/OVERVIEW.md`, `PRD.md`, `BUSINESS_PROCESSES.md` (документы — через бот),
+> `tech/ROLES_AND_ACCESS.md`.
+
+> **2026-10-31 — аудит и синхронизация с кодом (вторая часть дня):**
+> - `tech/API_REFERENCE.md` — перечень §2 пересобран с собранного приложения: 231 операция + 4 WS
+>   (было 156), гейты — действия каталога (`require_action`) вместо `require_roles`, лимиты из
+>   limiter'а; добавлены лифты, мониторинг отключений, платежи, «Роли и права», пул/claim/complete/problem.
+> - `tech/SHIFTS_AND_ASSIGNMENT.md`, `tech/REQUESTS.md` — SmartDispatcher и `RequestAssignmentEngine`
+>   сняты (BUG-148): назначение заявок — `services/dispatch.py` + авто-менеджер; пакеты вместо
+>   файлов-монолитов, ссылки `файл:строка` → «файл + символ».
+> - `tech/DATA_MODEL.md` (head 018 → 028: rbac_*, simple_mode, roles jsonb, executed_at,
+>   return_count, шифрование документов, news_*), `ARCHITECTURE*.md` (+`uk-news-watcher`, платежи на
+>   схеме, карта доменов: RBAC, ИИ-менеджер, отключения, медиа), `LOCALIZATION_GUIDE.md` (+`uz_cyrl`),
+>   `frontend/README.md` (гейты действиями, чек-лист новой страницы вместо архивного DEVELOPMENT.md),
+>   `MATERIALS_MODULE.md`/`ELEVATORS_MODULE.md` (гейты действиями, пути), `NEWS_WATCH.md`,
+>   `PAYMENT_CONTROL.md`, `ops/RUNBOOK.md`, корневой `README.md`, `development/known-constraints.md` (DEAD-14 снят).
+> - Не трогались исторические снимки: `Archive/`, `audit/`, `superpowers/`, `modernization/`,
+>   датированные планы RBAC, баг-репорты.
 
 > **A9-P3-28 (2026-09-23) — вторая волна чистки корня `docs/`:** 18 исторических
 > отчётов/устаревших справочников — в
@@ -64,7 +88,7 @@
 | Обзор системы назначения | `docs/REQUEST_ASSIGNMENT_SYSTEM.md` | 🔴 | удалённые сервисы/хендлеры, alembic-миграция «не существует», устаревший статусный контур |
 | Тех-руководство назначения | `docs/TECHNICAL_GUIDE_REQUEST_ASSIGNMENT.md` | 🔴 | `models/assignment.py`→реально `database/models/request_assignment.py`; классы `Assignment`→`RequestAssignment`; роли без inspector/system_admin |
 | Комплексный референс заявок | `docs/requests.md` | 🔴 | `AssignmentOptimizer`/`GeoOptimizer` удалены (ARC-04); жив только SmartDispatcher |
-| Пользовательское руководство | `docs/USER_GUIDE_REQUEST_ASSIGNMENT.md` → архив (A9-P3-28) | ⚫ | 2025-09, роли, нет приёмки/возврата; актуальное — `guides/` |
+| Пользовательское руководство | `docs/USER_GUIDE_REQUEST_ASSIGNMENT.md` → архив (A9-P3-28) | ⚫ | 2025-09, роли, нет приёмки/возврата; актуальное — `manuals/` |
 | Система смен (референс) | `docs/shifts.md` → архив (A9-P3-28) | ⚫ | «в разработке»; не отражена декомпозиция ShiftAssignmentService (ARC-03) |
 | README бота | `uk_management_bot/README.md` | 🔴 | роли, sqlite вместо PostgreSQL/alembic, «в разработке» |
 | Верификация (dev/admin guides) | `uk_management_bot/VERIFICATION_SYSTEM_*.md` | 🟡 | подсистема жива, сверить экраны вручную |

@@ -24,6 +24,8 @@ tozalanganligining belgisi hisoblanadi.
 
 ## Qanday tozalash va suratga olish kerak
 
+![Bugungi yo'laklar ro'yxati](img/cleaning/cleaner-list.uz.png "phone") ![Yo'lak nuqtalari tugmalari](img/cleaning/cleaner-entrance.uz.png "phone")
+
 1. **«Bugungi tozalash»** ekranida yo'laklaringiz ro'yxati bor. Har birida nechta qavat suratga
    olingani yozilgan: «11 tadan 0 tasi olindi».
 2. Yo'lakni bosing. Tugmalar ochiladi: «1-kirish», «2-kirish», «Lift oldi maydoni», so'ng «2-qavat»,
@@ -35,6 +37,8 @@ tozalanganligining belgisi hisoblanadi.
 7. Har bir qavat uchun takrorlang. **«Lift»** tugmasi bo'lsa — lift kabinasini suratga oling.
 8. Barcha qavatlar suratga olingach, yo'lak tozalashi o'zi yuboriladi. «Yuborish» tugmasini bosish
    kerak emas.
+
+![Ilovadagi kamera: tozalangan qavatga qarating va oq tugmani bosing](img/cleaning/cleaner-camera.uz.png "phone")
 
 ## Qavat tugmasida nima yozilgan
 

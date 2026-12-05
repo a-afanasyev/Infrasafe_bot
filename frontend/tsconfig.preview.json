@@ -1,5 +1,5 @@
 {
-  // A9-P3-22: превью-харнесс экранов доступа (источник docs/access-control/guides/img)
+  // A9-P3-22: превью-харнесс экранов доступа (скриншоты для docs/manuals/img/access)
   // проверяется `tsc -b` (reference в tsconfig.json) → в CI через `npm run build`.
   "extends": "./tsconfig.app.json",
   "compilerOptions": {

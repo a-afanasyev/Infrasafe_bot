@@ -27,8 +27,8 @@ enum UserRole` (`uk_management_bot/tests/test_roles_parity.py:23-32`) и зер�
 | `applicant` | Житель — подаёт заявки (бот/TWA) |
 | `executor` | Исполнитель — выполняет заявки, работает в сменах |
 | `manager` | Менеджер — контроль заявок, персонал, смены, аналитика (дашборд+бот) |
-| `inspector` | Обходчик — заявки обхода (building-level), только бот |
-| `system_admin` | Админ **модуля контроля доступа** (ТЗ access_control §3.2): оборудование, полный доступ к access-домену |
+| `inspector` | Обходчик — заявки обхода (building-level), бот и TWA; дашборда нет |
+| `system_admin` | «Администратор охраны» — админ **модуля контроля доступа** (ТЗ access_control §3.2): оборудование, полный доступ к access-домену; плюс склад и учёт ресурсов |
 | `security_operator` | Оператор охраны — пост охраны в модуле доступа (события/пропуска/фото) |
 
 ## 2. Роль `admin` — отдельная, но НЕ в реестре (важно)
@@ -169,11 +169,11 @@ API охраны гейтится действиями `access.*` каталог
 4. **`RoleFilter` смотрит на `active_role`** (режим меню), а не на набор ролей: два
    хендлера архива показываются по выбранному режиму, а не по правам.
 5. **Простой режим** (`/api/v2/requests/pool`, `/{n}/claim`, `/{n}/complete`,
-   `/{n}/problem`) — `require_roles("executor")`, менеджер без `executor` получает 403.
-6. **Лифты** — 21 приватный маршрут: чтение и смена статуса — `executor`+`manager`,
-   управление реестром и календарём — только `manager`; плюс флаг `ELEVATORS_ENABLED`.
+   `/{n}/problem`) — действие `requests.execute` (только `executor`), менеджер без `executor` получает 403.
+6. **Лифты** — 21 приватный маршрут: чтение и смена статуса — `elevators.read` (`executor`, `manager`, `engineer`),
+   управление реестром и календарём — `elevators.manage` (`manager`, `engineer`); плюс флаг `ELEVATORS_ENABLED`.
 
 ## 6. Связанные документы
 - [../product/OVERVIEW.md](../product/OVERVIEW.md) — роли на бизнес-уровне.
-- [../guides/ADMIN_GUIDE.md](../guides/ADMIN_GUIDE.md) — инструкция `system_admin`.
+- [../manuals/06-administrator.md](../manuals/06-administrator.md) — инструкция администраторов и суперадмина.
 - [../access-control/TECHNICAL_SPEC.md](../access-control/TECHNICAL_SPEC.md) — ТЗ модуля доступа.

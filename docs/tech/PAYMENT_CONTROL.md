@@ -196,7 +196,7 @@ npm --prefix frontend run build:profk
 make test-ci
 ```
 
-CI `.github/workflows/payment-control.yml` проверяет новый сервис и миграции.
+CI — джобы `payment-tests` (pytest + coverage ≥80% + mypy) и `payment-migration-drift` (postgres 16) в `.github/workflows/ci.yml`.
 Основной CI проверяет миграцию квартиры, gateway и фронтенд.
 Браузерный сценарий с реальными API и одноразовыми SQLite-БД:
 
