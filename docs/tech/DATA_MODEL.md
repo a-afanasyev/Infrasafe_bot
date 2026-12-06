@@ -1,9 +1,11 @@
 # UK Management — модель данных
 
-> _Последнее редактирование: 2026-09-06_
+> _Последнее редактирование: 2026-12-05_
 
 **Назначение:** обзор доменов данных, ERD по доменам, ключевые связи и инварианты.
-**Источник истины:** SQLAlchemy-модели `uk_management_bot/database/models/*.py` + миграции `alembic/versions/` (история сжата в baseline PRC-05; **head = `018`** — 016 (`apartment_account_number`) на main, 017/018 в ветке модуля «Лифты»).
+**Источник истины:** SQLAlchemy-модели `uk_management_bot/database/models/*.py` + миграции `alembic/versions/` (история сжата в baseline PRC-05; **head = `038`**: 019–028 — ниже в шапке, 029–038 — в §9).
+
+⚠️ Таблицы модулей, добавленных после 028 («Новости и уведомления», «Уборка», «Паспорт дома», владельцы лицевых счетов), в диаграммы ниже не влиты — их схема описана в документах модулей (§9).
 **Актуальные ER-диаграммы всех четырёх хранилищ** (основная БД + access-домен + `uk_media` + ресурсы) — [ARCHITECTURE_DIAGRAMS.md §3](ARCHITECTURE_DIAGRAMS.md).
 
 ⚠️ Изменения после 2026-07-06, ещё не влитые в диаграммы ниже:
@@ -15,23 +17,36 @@
   из группы, 012), `reported_by_user_id` + `acceptance_mode`
   (CHECK resident|manager — менеджерская приёмка staff-репортов, 013).
 - Схемы новых сущностей — в [ARCHITECTURE_DIAGRAMS.md §3.2, §3.4](ARCHITECTURE_DIAGRAMS.md).
-- **Модуль «Лифты» (017/018, ветка `worktree-feat+elevators`)**: `elevators`,
+- **Модуль «Лифты» (017/018, в main)**: `elevators`,
   `elevator_status_events`, `elevator_maintenance_occurrences`, `elevators_config`;
   `requests` +`elevator_id` (FK SET NULL, индекс) +`elevator_operational`. Раздел 7a.
+
+Миграции 019–028 (сентябрь–октябрь 2026):
+- **019/020** — `requests`: частичный UNIQUE `uq_requests_source_message` по `(source_chat_id, source_message_id)` и CHECK «оба поля провенанса или ни одного» — одно сообщение группы даёт не более одной заявки.
+- **021** — `users.simple_mode` (bool, default false): простой режим исполнителя в Mini App, включает менеджер.
+- **022** — `users.roles` TEXT → **jsonb** + GIN (`jsonb_path_ops`); фильтр `roles @> '["manager"]'` (`database/roles_type.roles_contain`).
+- **023/024** — админка ролей: `rbac_roles` (системные + свои роли), `rbac_role_permissions` (разрешено/запрещено по действию), `rbac_state` (версия для сброса кэша); SELECT на `rbac_*` для `access_app_rw`. Сами действия — в коде (`authz/catalog.py`), см. [RBAC.md](RBAC.md).
+- **025** — `requests.executed_at`: момент «Выполнена» (аналитика исполнителей; `completed_at` — «Принято»).
+- **026** — `user_documents`: зашифрованная тройка `media_id`+`encryption_key`+`document_uuid`, `file_id` nullable (§2).
+- **027** — системная роль `engineer` в `rbac_roles`; `requests.return_count` — сколько раз работу вернули.
+- **028** — `news_items` (сообщения внешних источников, решение LLM, модерация, outbox рассылки) и singleton `news_watch_config` — [NEWS_WATCH.md](NEWS_WATCH.md).
 
 ---
 
 ## 1. Домены данных
 
-Система (~56 прикладных таблиц) делится на предметные домены:
+Основная ORM — 43 таблицы (`__tablename__` в `database/models/`), плюс домен access_control и отдельные БД `uk_media` и учёта ресурсов. Предметные домены:
 
 | Домен | Таблицы (кратко) | Владелец |
 |-------|------------------|----------|
 | **Пользователи и верификация** | `users`, `user_documents`, `user_verifications`, `access_rights`, `refresh_tokens`, `invite_nonces` | бот/API |
 | **Заявки** | `requests`, `request_comments`, `request_assignments`, `request_number_counters`, `ratings` | бот/API |
-| **Смены и планирование** | `shifts`, `shift_templates`, `shift_schedules`, `shift_assignments`, `shift_transfers`, `quarterly_plans`, `quarterly_shift_schedules`, `planning_conflicts` | бот/API |
+| **Смены и планирование** | `shifts`, `shift_templates`, `shift_schedules`, `shift_assignments`, `shift_transfers` (квартальное планирование удалено, 008) | бот/API |
 | **Справочник адресов** | `yards`, `buildings`, `apartments`, `user_apartments`, `user_yards` | бот/API |
 | **Коммуникации / инфраструктура** | `notifications`, `audit_logs`, `board_config`, `feedback`, `webhook_outbox`, `webhook_inbox` | бот/API |
+| **Group Intake, витрина, авто-менеджер** | `monitored_groups`, `work_reports`, `auto_manager_config` | бот/API |
+| **Права (RBAC-админка)** | `rbac_roles`, `rbac_role_permissions`, `rbac_state` (023) | API, читает и access-api — см. [RBAC.md](RBAC.md) |
+| **Мониторинг отключений** | `news_items`, `news_watch_config` (028) | API + юзербот — см. [NEWS_WATCH.md](NEWS_WATCH.md) |
 | **Склад материалов** | `materials`, `material_receipts`, `material_issues`, `material_issue_allocations` | бот/API — см. [MATERIALS_MODULE.md](../MATERIALS_MODULE.md) |
 | **Лифты** | `elevators`, `elevator_status_events`, `elevator_maintenance_occurrences`, `elevators_config` (+2 колонки `requests`) | бот/API — см. [ELEVATORS_MODULE.md](../ELEVATORS_MODULE.md) |
 | **access_control (СКУД/ANPR)** | 22 таблицы (`parking_zones`, `vehicles`, `access_passes`, `camera_events`, `access_decisions`, `barrier_commands`, …) | отдельный сервис (`Dockerfile.access`), raw-миграции 025–035 |
@@ -52,7 +67,8 @@ erDiagram
     users {
         int id PK
         bigint telegram_id UK
-        text roles "JSON array"
+        jsonb roles "массив строк, GIN (022)"
+        bool simple_mode "021"
         varchar active_role
         varchar status "pending/approved/blocked"
         varchar email UK "web-auth"
@@ -92,10 +108,10 @@ erDiagram
 ```
 
 **Инварианты / правила:**
-- Роль пользователя = JSON-массив `users.roles` + текущая `users.active_role`. **Колонка `users.role` удалена** (миграция `022_drop_legacy_role`) — не использовать (`user.py:15`).
-- `users.status='blocked'` блокирует доступ к API (`get_current_user`, `dependencies.py:78`); `pending` не блокируется на уровне auth, отсекается точечно через `require_approved_roles`.
+- Роль пользователя = jsonb-массив `users.roles` + текущая `users.active_role` (режим меню, прав не даёт). Права — действия каталога (`authz/catalog.py`) с переопределениями в `rbac_*`. **Колонки `users.role` нет** — удалена до baseline PRC-05, не использовать.
+- `users.status='blocked'` блокирует доступ к API (`get_current_user`, `api/dependencies.py`); `pending` не блокируется на уровне auth, отсекается действиями с `approved_only` (`require_action`).
 - `access_rights` (уровень подачи заявок) — **не путать с доменом access_control** (СКУД/шлагбаумы); это разные подсистемы с похожими именами.
-- Web-сессия: `refresh_tokens.token_hash` (SHA-256 значения), ротация при `/refresh`, каскадное удаление вместе с пользователем.
+- Web-сессия: `refresh_tokens.token_hash` (SHA-256 значения), ротация при `/refresh`, каскадное удаление вместе с пользователем. Смена пароля отзывает остальные сессии; просроченные и отозванные более 30 дней назад строки удаляет суточный цикл (`services/outbox_retention.purge_dead_refresh_tokens`, A13-06).
 - **Документы жителя** (миграция 026): новые лежат в media-service зашифрованными (AES-256-GCM, AAD = uuid:user:type), ключ — в строке `user_documents`; CHECK `ck_user_documents_storage_xor` — либо легаси `file_id`, либо полная тройка `media_id`+`encryption_key`+`document_uuid`. Документы живут, только пока проверка открыта (`verification_status` ∈ pending/requested, `deleted_at IS NULL`): любое закрытие проверки или удаление пользователя удаляет строки в той же транзакции (`services/document_purge`), страховка — триггер `trg_users_purge_closed_verification_documents`. Удаление строки = уничтожение ключа: документ недоступен в live-системе (ключ ещё живёт в WAL/бэкапах до их ротации).
 
 ---
@@ -128,6 +144,8 @@ erDiagram
         json media_files
         bool is_returned
         bool manager_confirmed
+        timestamptz executed_at "025"
+        int return_count "027"
     }
     request_comments {
         int id PK
@@ -156,10 +174,10 @@ erDiagram
 ```
 
 **Инварианты / правила:**
-- **PK заявки — строка `request_number` формата `YYMMDD-NNN`** (не int), генерируется через `RequestNumberService` из `request_number_counters` (gap-safe, монотонный; `request_number_counter.py:1`). Не переиспользуется после удаления заявки.
-- **Адресный инвариант (CHECK `ck_requests_address_type_fk`, `request.py:14`):** либо `address_type IS NULL`, либо заполнен ровно один FK, соответствующий дискриминатору (`apartment`→`apartment_id`, `building`→`building_id`, `yard`→`yard_id`, `legacy`→все NULL). FK на `buildings`/`yards` — `ON DELETE RESTRICT` (защита от нарушения CHECK; каскадное удаление адресов ловит purge-гард).
-- **Не более одного активного назначения** на заявку: partial-unique `uq_request_assignments_active` WHERE `status='active'` (`request_assignment.py:20`). История cancelled/completed сохраняется.
-- **Одна оценка на заявку:** UNIQUE `uq_ratings_request_number` (`rating.py:11`) — идемпотентность приёмки (повторный APPLICANT_ACCEPT не создаёт дубль).
+- **PK заявки — строка `request_number` формата `YYMMDD-NNN`** (не int), генерируется через `RequestNumberService` из `request_number_counters` (gap-safe, монотонный; `request_number_counter.py`). Не переиспользуется после удаления заявки.
+- **Адресный инвариант (CHECK `ck_requests_address_type_fk`, `request.py`):** либо `address_type IS NULL`, либо заполнен ровно один FK, соответствующий дискриминатору (`apartment`→`apartment_id`, `building`→`building_id`, `yard`→`yard_id`, `legacy`→все NULL). FK на `buildings`/`yards` — `ON DELETE RESTRICT` (защита от нарушения CHECK; каскадное удаление адресов ловит purge-гард).
+- **Не более одного активного назначения** на заявку: partial-unique `uq_request_assignments_active` WHERE `status='active'` (`request_assignment.py`). История cancelled/completed сохраняется.
+- **Одна оценка на заявку:** UNIQUE `uq_ratings_request_number` (`rating.py`) — идемпотентность приёмки (повторный APPLICANT_ACCEPT не создаёт дубль).
 - `request_comments`/`ratings`/`request_assignments` ссылаются на `requests.request_number` (строковый FK, не на `id`).
 - **Лифт заявки (016):** `requests.elevator_id` → `elevators.id` `ON DELETE SET NULL` (индекс `ix_requests_elevator_id`), `requests.elevator_operational` bool. Обе колонки nullable в БД; для `category='elevator'` их обязательность — инвариант доменного валидатора Р11 (`services/elevator_service/validation_db.py`), не CHECK: исторические заявки не переписываются. Подробнее — раздел 7a.
 
@@ -218,10 +236,10 @@ erDiagram
 
 **Инварианты / правила:**
 - `shift_schedules.date` — UNIQUE (одно расписание на календарную дату).
-- Переходы статуса `shift_transfers` валидируются в модели (`shift_transfer.py:109`): `pending→assigned/cancelled`, `assigned→accepted/rejected/cancelled` и т.д.; нельзя назначить передачу самому себе (`from_executor_id`).
+- Переходы статуса `shift_transfers` валидируются в модели (`shift_transfer.py`): `pending→assigned/cancelled`, `assigned→accepted/rejected/cancelled` и т.д.; нельзя назначить передачу самому себе (`from_executor_id`).
 - `shift_transfers.created_at`/`assigned_at`/… — tz-aware (REG-02/AUD3-11).
 - `shift_assignments` несёт AI-скоринг (`ai_score`, `confidence_level`, `specialization_match_score`, `geographic_score`, `workload_score`) для авто-распределения заявок по сменам.
-- Каскад: `shifts` → `shift_assignments`/`shift_transfers` с `cascade="all, delete-orphan"` (ORM-уровень, `shift.py:82`).
+- Каскад: `shifts` → `shift_assignments`/`shift_transfers` с `cascade="all, delete-orphan"` (ORM-уровень, `shift.py`).
 
 ---
 
@@ -272,7 +290,7 @@ erDiagram
 **Инварианты / правила:**
 - Иерархия «двор → дом → квартира» с каскадным удалением вниз (`Building.yard_id ON DELETE CASCADE`, `Apartment.building_id ON DELETE CASCADE`).
 - UNIQUE: `uix_building_apartment` (`building_id`,`apartment_number`), `uix_user_apartment` (`user_id`,`apartment_id`), `uix_user_yard` (`user_id`,`yard_id`).
-- `user_apartments.status` — модерация связи житель↔квартира (`pending/approved/rejected`); подтверждает менеджер (`user_apartment.py:83`).
+- `user_apartments.status` — модерация связи житель↔квартира (`pending/approved/rejected`); подтверждает менеджер (`user_apartment.py`).
 - `user_yards` даёт доступ к доп. дворам (менеджеры нескольких дворов, жители с квартирами в разных дворах).
 - `yards.has_underground_parking` (миграция 037) — галочка «Есть подземный паркинг» в форме двора. Если стоит, жители двора видят в выборе адреса заявки пункт «<двор>, подземный паркинг» (уровень `parking`, id = id двора; `services/request_address.py`). Заявка хранится как заявка уровня двора (`address_type = 'yard'`), паркинг отличает только текст `requests.address`.
 
@@ -447,7 +465,17 @@ erDiagram
 
 ## 9. Alembic
 
-- **Head:** `017` (история сжата: baseline `001` + seed `002` — PRC-05; `016`/`017` — модуль «Лифты», ветка `worktree-feat+elevators`).
+- **Head:** `038` (история сжата: baseline `001` + seed `002` — PRC-05; 019–028 — в шапке документа). Миграции 029–038:
+
+  | Миграция | Что добавляет | Документ |
+  |---|---|---|
+  | 029, 031, 035 | `users`: когда запрошен номер, когда отправлено видео о регистрации, согласие на обработку ПДн | — |
+  | 032 | роль «Диспетчер» | [RBAC.md](RBAC.md) |
+  | 030 | владельцы лицевых счетов (Mening Uyim) в карточке жителя | — |
+  | 033 | «Новости и уведомления» | [NOTICES.md](NOTICES.md) |
+  | 034, 038 | «Уборка»; площади мест общего пользования (`cleaning_building_settings.areas`) | [CLEANING_MODULE.md](../CLEANING_MODULE.md) |
+  | 036 | «Паспорт дома» (четыре таблицы) | [PASSPORT_MODULE.md](../PASSPORT_MODULE.md) |
+  | 037 | `yards.has_underground_parking` | §5 |
 - Миграции применяет **только one-shot сервис `migrate`** под ролью-владельцем
   схемы (PR-7); api/access-api на старте делают read-only preflight
   (drift ⇒ отказ старта). Рутина — `.claude/skills/uk-deploy/SKILL.md`.

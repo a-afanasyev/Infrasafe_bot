@@ -1,6 +1,6 @@
 # UK Management — архитектурные схемы
 
-> _Последнее редактирование: 2026-08-25_
+> _Последнее редактирование: 2026-10-31_
 
 > Диаграммный компаньон к [ARCHITECTURE.md](ARCHITECTURE.md): контейнеры и их
 > зависимости, модульная структура каждого сервиса, потоки данных и ER-схемы
@@ -37,6 +37,9 @@ flowchart TB
         PG[("uk-postgres · PG15\nБД uk_management|profk_management\n+ логическая БД uk_media")]
         REDIS[("uk-redis · Redis 7\nrate-limit · pub/sub · pending-кандидаты\nnonce-store · WS-брокер")]
         RPG[("uk-resource-postgres · PG16\nБД учёта ресурсов")]
+        PAPI["uk-payment-api\nFastAPI · payment-api.internal:8101\n(overlay payments)"]
+        PPG[("uk-payment-postgres · PG16\nБД контроля платежей")]
+        NW["uk-news-watcher\nTelethon-юзербот\n(профиль news-watch)"]
     end
 
     USERS -->|HTTPS| EDGE
@@ -65,13 +68,17 @@ flowchart TB
     MEDIA -->|скачивание оригиналов| TG
     RAPI --> RPG
     RWORK --> RPG
+    API -->|s2s X-Service-Token| PAPI
+    PAPI --> PPG
+    TG -->|внешние каналы| NW
+    NW -->|POST inbox, сервисный токен| API
 
     DOPPLER -.->|doppler run -- при деплое| host
     OBS -.->|scrape /metrics + docker-health| host
 ```
 
 One-shot-контейнеры (не на схеме): `provision-roles` → `migrate` (основная
-схема, alembic head `014`), `media-migrate` (`uk_media`),
+схема, alembic head `028`), `media-migrate` (`uk_media`),
 `resource-provision-roles` → `resource-migrate` (ресурсы).
 
 **Матрица «кто с кем говорит»:**
@@ -238,7 +245,7 @@ flowchart TD
 
 | БД | Инстанс | Владелец схемы | Runtime-роль | Таблиц |
 |---|---|---|---|---|
-| `uk_management` / `profk_management` | uk-postgres (PG15) | `uk_migration_owner` (alembic, head 014) | `uk_bot_runtime`, `uk_api_runtime`, `uk_access_runtime` | 33 ORM + 22 access |
+| `uk_management` / `profk_management` | uk-postgres (PG15) | `uk_migration_owner` (alembic, head 028) | `uk_bot_runtime`, `uk_api_runtime`, `uk_access_runtime` | 33 ORM + 22 access |
 | `uk_media` | тот же uk-postgres | `uk_media_owner` | та же (create_all) | 4 |
 | ресурсы | uk-resource-postgres (PG16) | `resource` | `resource_app` | 17 |
 | Redis | uk-redis | — | — | ключи: `gint:*`, rate, pub/sub, nonce |

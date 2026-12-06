@@ -1,6 +1,6 @@
 # Yo'laklarni tozalash — farrosh uchun qo'llanma
 
-> _Oxirgi tahrir: 2026-11-16._
+> _Oxirgi tahrir: 2026-12-05._
 
 Tozalashni surat bilan belgilaysiz. **Qavatni yuvdingizmi — qavatni suratga oling.** Surat qavat
 tozalanganligining belgisi hisoblanadi.
@@ -12,6 +12,7 @@ tozalanganligining belgisi hisoblanadi.
 - Botga chatda yuborilgan suratlar **qabul qilinmaydi**.
 - Birinchi qavatda — uchta surat: **«1-kirish»**, **«2-kirish»** va **«Lift oldi maydoni»**.
 - Keyingi har bir qavatda — bitta surat. Topshiriqda lift bo'lsa — lift kabinasining surati ham kerak.
+- Topshiriqda **«Avtoturargohga chiqish»**, **«Yong'in zinapoyasi»** yoki **«−1-qavat»** bo'lsa — ularning o'z tugmalari bor, ularni ham suratga oling.
 
 ## Tozalashni qanday ochish kerak
 
@@ -24,6 +25,8 @@ tozalanganligining belgisi hisoblanadi.
 
 ## Qanday tozalash va suratga olish kerak
 
+![Bugungi yo'laklar ro'yxati](img/cleaning/cleaner-list.uz.png "phone") ![Yo'lak nuqtalari tugmalari](img/cleaning/cleaner-entrance.uz.png "phone")
+
 1. **«Bugungi tozalash»** ekranida yo'laklaringiz ro'yxati bor. Har birida nechta qavat suratga
    olingani yozilgan: «11 tadan 0 tasi olindi».
 2. Yo'lakni bosing. Tugmalar ochiladi: «1-kirish», «2-kirish», «Lift oldi maydoni», so'ng «2-qavat»,
@@ -35,6 +38,8 @@ tozalanganligining belgisi hisoblanadi.
 7. Har bir qavat uchun takrorlang. **«Lift»** tugmasi bo'lsa — lift kabinasini suratga oling.
 8. Barcha qavatlar suratga olingach, yo'lak tozalashi o'zi yuboriladi. «Yuborish» tugmasini bosish
    kerak emas.
+
+![Ilovadagi kamera: tozalangan qavatga qarating va oq tugmani bosing](img/cleaning/cleaner-camera.uz.png "phone")
 
 ## Qavat tugmasida nima yozilgan
 

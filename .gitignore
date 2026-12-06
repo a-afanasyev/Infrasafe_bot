@@ -219,5 +219,8 @@ tests/e2e/artifacts/
 # Исключение из общего `*.png` выше: компактный логотип бренда — часть брендбука.
 # Без этой строки он молча не попадал бы в коммит.
 !docs/brand/profk/*.png
-# PDF-экспорты руководств: исходники — соседние .md, PDF пересобирается из них.
-docs/user-guide/*.pdf
+# Скриншоты для инструкций пользователей (docs/manuals/build-cleaning-pdf.sh).
+!docs/manuals/img/**/*.png
+# PDF-экспорты DOCX-инструкций не храним: формат хранения — DOCX + .md
+# (см. docs/manuals/README.md). PDF по уборке лежат рядом с .md и в git есть.
+docs/manuals/pdf/

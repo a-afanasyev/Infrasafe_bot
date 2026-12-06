@@ -1,11 +1,11 @@
 # Модуль «Склад материалов» (учёт закупок и движения матсредств)
 
-> _Последнее редактирование: 2026-07-06_
+> _Последнее редактирование: 2026-10-31_
 
-> Статус: **реализовано, задеплоено на прод 2026-07-06** (миграция `036`, PR #203).
-> RBAC дашборда: `manager` + `system_admin`. Списание из бота — `executor`.
+> Статус: **реализовано, задеплоено на прод 2026-07-06** (исходно миграция `036`, PR #203; сейчас в baseline `0001`).
+> Права: действие `materials.manage` (по каталогу — `manager` и `system_admin`, только `approved`). Списание из бота — `executor`.
 > Источник истины по коду: `uk_management_bot/database/models/material.py`,
-> `services/material_service.py`, `api/materials/`, `handlers/requests/materials.py`,
+> пакет `services/material_service/`, `api/materials/`, `handlers/requests/materials.py`,
 > `handlers/admin/materials.py`, `frontend/src/pages/materials/`.
 
 ## 1. Назначение
@@ -21,7 +21,7 @@
 
 ## 2. Модель данных — 4 таблицы одного агрегата
 
-Файл: `database/models/material.py`. Миграция: `alembic/versions/036_materials_inventory.py`
+Файл: `database/models/material.py`. Схема — в baseline `alembic/versions/0001_prc05_initial_baseline.py` (история сжата PRC-05; исходно миграция 036)
 (per-object идемпотентные guard'ы; циклический FK `receipts↔issues` через `use_alter`).
 
 ```
@@ -54,7 +54,7 @@ materials ──1:N──> material_receipts (партии/FIFO-лоты)
   `RequestService.delete_request`). Существование заявки проверяет сервис при создании
   расхода, а не БД-констрейнт.
 
-## 3. FIFO-логика и сторно — `services/material_service.py`
+## 3. FIFO-логика и сторно — пакет `services/material_service/`
 
 Паттерн `workflow_runner`: чистое ядро + sync (бот) / async (API) обёртки.
 
@@ -74,7 +74,7 @@ materials ──1:N──> material_receipts (партии/FIFO-лоты)
 
 ## 4. API — `api/materials/` (`/api/v2/materials`)
 
-RBAC: всё — `require_approved_roles("manager", "system_admin")` (`api/dependencies.py`).
+RBAC: всё — `require_action("materials.manage")` (каталог `authz/catalog.py`, `approved_only`).
 Исполнителю API не нужен (бот идёт через sync-сервис).
 
 | Метод | Путь | Назначение |
@@ -112,11 +112,11 @@ RBAC: всё — `require_approved_roles("manager", "system_admin")` (`api/depen
 
 ## 6. Фронт — `frontend/src/pages/materials/MaterialsPage.tsx`
 
-Роли: `MATERIALS_MODULE_ROLES = ['manager','system_admin']` (`constants/roles.ts`).
+Гард: `ActionRoute action="materials.manage"` в `App.tsx`, пункт меню — `action: 'materials.manage'`.
 Вкладки: «Остатки» | «Журнал операций» | «На закуп». Диалоги в `components/materials/`
 (MaterialFormDialog / ReceiptDialog / IssueDialog / AdjustmentDialog / MaterialSelect).
 Блок «Материалы» в карточке заявки — `components/kanban/RequestDetailModal.tsx`
-(GET by-request, только для `MATERIALS_MODULE_ROLES`). Хук `hooks/useMaterials.ts`.
+(`components/materials/RequestMaterialsBlock.tsx`, GET by-request; виден только при праве `materials.manage`). Хук `hooks/useMaterials.ts`.
 
 ## 7. Тесты
 

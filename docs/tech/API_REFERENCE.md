@@ -1,6 +1,6 @@
 # UK Management — справочник REST/WS API
 
-> _Последнее редактирование: 2026-08-25_
+> _Последнее редактирование: 2026-12-05_
 
 **Приложение:** FastAPI `UK Management API` v2.0.0 (`uk_management_bot/api/main.py`), контейнер `uk-management-api`.
 **Префиксы:** `/api/v2/*` (REST), `/ws/v2/*` (WebSocket); часть служебных путей смонтирована по абсолютным путям.
@@ -17,6 +17,7 @@
 
 - **Web SPA:** httpOnly-cookie `uk_access` (JWT доступа, `Path=/uk/`) + `uk_refresh` (`Path=/uk/api/`). Устанавливаются логином, ротируются при `/refresh` (`auth/router.py:45`, `:58`).
 - **TWA (Telegram Mini App):** Bearer-токен в заголовке `Authorization` (cookie в Telegram WebView ненадёжны) — токены возвращаются в теле ответа.
+- Данные входа Telegram (Widget и `initData`) принимаются, только если `auth_date` не старше 300 с и не дальше 60 с в будущем; `initData` без поля `user` отклоняется (A14-04, `auth/service.py`).
 - Проверка: `get_current_user` берёт токен из cookie `uk_access` → legacy cookie `access_token` → заголовка `Authorization: Bearer` (`dependencies.py:44`). `status='blocked'` → 403; невалидный токен → 401.
 
 ### RBAC-зависимости (`api/dependencies.py`)
@@ -46,7 +47,7 @@
 | POST | `/login/resend-otp` | mfa_token | 3/min | Повторная отправка OTP |
 | POST | `/refresh` | cookie/тело | 20/min | Ротация access/refresh |
 | POST | `/logout` | cookie/тело | 10/min | Отзыв refresh + очистка cookie |
-| POST | `/set-password` | `get_current_user` | 5/min | Установка/смена пароля |
+| POST | `/set-password` | `get_current_user` | 5/min | Установка/смена пароля; смена отзывает остальные сессии пользователя |
 
 ### 2.2. Requests — `/api/v2/requests` (`requests/router.py`, `requests/stats_router.py`)
 
@@ -69,7 +70,7 @@
 | GET | `/{request_number}` | `get_current_user` | Карточка заявки |
 | POST | `` | `require_approved_roles(applicant)` | Создать заявку (житель), 20/min |
 | POST | `/inspector` | `require_approved_roles(inspector)` | Создать заявку от обходчика, 20/min |
-| PATCH | `/{request_number}` | `require_roles(manager, applicant, executor)` | Обновить заявку/статус, 30/min |
+| PATCH | `/{request_number}` | `require_roles(manager, applicant, executor)` | Обновить заявку/статус, 30/min. Без доступа к заявке — единый 403 до движка переходов (A14-02): текст отказа не раскрывает её статус; `POST …/claim` в том же случае отвечает `not_eligible` |
 | GET | `/{request_number}/comments` | `get_current_user` | Комментарии |
 | POST | `/{request_number}/comments` | `get_current_user` | Добавить комментарий |
 | POST | `/{request_number}/remind-applicant` | `require_roles(manager)` | Напомнить заявителю |
@@ -78,12 +79,12 @@
 
 | Метод | Путь | RBAC | Назначение |
 |-------|------|------|-----------|
-| GET | `/search-resident` | `callcenter.use` | Поиск жителя |
+| GET | `/search-resident` | `callcenter.use` | Поиск жителя. Диспетчер — только по номеру целиком (9 цифр, совпадение с конца); по имени и части номера — только с `residents.manage`. В ответе внутренний `id` (он же `user_id` при создании заявки), `telegram_id` не отдаётся. Удачный поиск пишется в журнал (`callcenter.resident_lookup`) |
 | POST | `/requests` | `callcenter.use` | Создать заявку от лица жителя или от себя |
 | GET | `/capabilities` | `callcenter.use` | Включён ли ИИ на площадке |
 | POST | `/address-suggest` | `callcenter.use` | Адрес со слов звонящего → варианты справочника |
 | GET | `/buildings/{id}/apartments` | `callcenter.use` | Номера квартир дома (без данных жильцов) |
-| GET | `/residents/{id}/apartments` | `callcenter.use` | Квартиры найденного жителя |
+| GET | `/residents/{id}/apartments` | `callcenter.use` | Квартиры найденного жителя. Без `residents.manage` — только с `?phone=<цифры номера звонящего>`, иначе 404 (A12-07) |
 | POST | `/check` | `callcenter.use` | Проверка заявки перед отправкой: замечания-советы (ИИ читает описание) |
 
 `callcenter.use` — менеджер и диспетчер (роль `dispatcher`, экран `/twa/dispatch`).
@@ -108,7 +109,7 @@
 | GET | `/employees/pending` | Очередь активации pending-стаффа (инвайт-модель) |
 | POST | `/employees` | Создать сотрудника |
 | POST | `/employees/invite` | Создать инвайт (роль + специализации + срок) |
-| PATCH | `/employees/{user_id}/approve` \| `/reject` \| `/block` \| `/unblock` \| `/delete` | Модерация сотрудника |
+| PATCH | `/employees/{user_id}/approve` \| `/reject` \| `/block` \| `/unblock` \| `/delete` | Модерация сотрудника. `approve` из «отклонён» разрешён для сотрудника (единственный выход из статуса); для жителя без других ролей — 409, он переподаёт заявку в боте |
 | PATCH | `/employees/{user_id}/activate` \| `/decline` | Активация/отклонение pending-стаффа (status → approved/blocked) |
 | PATCH | `/employees/{user_id}/name` | Правка ФИО (одной строкой) |
 | PATCH | `/employees/{user_id}/meter-entry` | Выдать/снять капабилити контролёра показаний (`resource_meter_entry`) |
@@ -284,7 +285,8 @@
 (`documents.py`: метаданные и файл — зашифрованные из media-service с
 расшифровкой, легаси — через Bot API; `Cache-Control: no-store`), верификация
 (`verification.py`: request-documents/approve/reject; approve и reject удаляют
-документы и отдают `deleted_documents`).
+документы и отдают `deleted_documents`). Просмотр файла документа пишется в
+журнал (`resident_document_viewed`) до выдачи, для обоих хранилищ (A12-08).
 
 ### 2.18. Auto-manager — `/api/v2/auto-manager-config` (`auto_manager/router.py`)
 
@@ -313,6 +315,22 @@ S2s-минтинг одноразовых launch-tickets для сервиса �
 | PATCH | `/{group_id}` | Правка: активность, тип, тег-режим `require_tag`, тема форума `topic_id` (`null` — все темы) (аудит с diff) |
 | DELETE | `/{group_id}` | Снятие группы с мониторинга |
 
+### 2.21. Модули с собственным описанием
+
+Перечень маршрутов — в [`openapi.json`](openapi.json), правила и права — в документе модуля:
+
+| Префикс | Документ |
+|---|---|
+| `/api/v2/cleaning` | [CLEANING_MODULE.md](../CLEANING_MODULE.md) |
+| `/api/v2/passports` | [PASSPORT_MODULE.md](../PASSPORT_MODULE.md) |
+| `/api/v2/elevators` | [ELEVATORS_MODULE.md](../ELEVATORS_MODULE.md) |
+| `/api/v2/board-config/notices` | [NOTICES.md](NOTICES.md) |
+| `/api/v2/news-watch` | [NEWS_WATCH.md](NEWS_WATCH.md) |
+| `/api/v2/requests/stats*` | [ANALYTICS.md](ANALYTICS.md) |
+| роли и права (`rbac_*`) | [RBAC.md](RBAC.md) |
+
+> Колонка RBAC в §2 и матрица §3 частично записаны в старых терминах (`require_roles`). Действующий гейт — действия каталога (`require_action`), источник истины — `authz/catalog.py` и снимок `tests/rbac_baseline/`.
+
 ---
 
 ## 3. RBAC-матрица (группа эндпоинтов → роль → статус)
@@ -325,7 +343,7 @@ S2s-минтинг одноразовых launch-tickets для сервиса �
 | `PATCH /requests/{n}` | `manager` \| `applicant` \| `executor` | любой (не blocked) | `require_roles` |
 | Requests read (`kanban`, `stats`, `remind`) | `manager` | любой | `require_roles` |
 | Requests read (list/detail/comments/acceptance) | любая (аутентиф.) | любой | `get_current_user` |
-| Call-center | `manager` | любой | `require_roles` |
+| Call-center | действие `callcenter.use` (менеджер, диспетчер) | любой | `require_action` |
 | Profile (кроме request-addresses) | любая (аутентиф.) | любой | `get_current_user` |
 | Profile `/request-addresses` | `applicant` | **approved** | `require_approved_roles` |
 | Shifts (менеджерские) | `manager` | любой | `require_roles` |
@@ -373,7 +391,7 @@ POST /login/resend-otp {mfa_token}  → {ok:true}   (3/min)
 | Cookie | Path | Содержимое | TTL |
 |--------|------|-----------|-----|
 | `uk_access` | `/uk/` | JWT доступа | `ACCESS_TOKEN_EXPIRE_MINUTES` |
-| `uk_refresh` | `/uk/api/` | значение refresh-токена (в БД хранится хэш) | web: `REFRESH_TOKEN_EXPIRE_DAYS` (30д); TWA: 24ч |
+| `uk_refresh` | `/uk/api/` | значение refresh-токена (в БД хранится хэш) | web: `REFRESH_TOKEN_EXPIRE_DAYS` (7д); TWA: 24ч |
 
 Флаги: `httponly=True`, `samesite=strict`, `secure=True` (кроме DEBUG). `Path=/uk/api/` покрывает и `/uk/api/auth/refresh`, и `/uk/api/v2/auth/refresh`.
 
@@ -381,7 +399,11 @@ POST /login/resend-otp {mfa_token}  → {ok:true}   (3/min)
 - `/refresh`: источник токена — cookie (web) → тело (TWA, добавляет заголовок `Deprecation`). Ротация: старый refresh отзывается, выдаётся новый. TWA-токен сохраняет 24ч TTL при ротации.
 - `/logout`: отзывает совпавший refresh (если есть) и безусловно чистит cookie.
 
-**set-password (`router.py:341`):** при уже существующем пароле — требуется `current_password` (защита от захвата украденным access-токеном, AUD3-16); первичная установка — без него; минимум 8 символов.
+**set-password (`router.py:341`):** при уже существующем пароле — требуется `current_password` (защита от захвата украденным access-токеном, AUD3-16); первичная установка — без него; минимум 8 символов. Смена пароля отзывает все остальные refresh-сессии пользователя, текущая остаётся.
+
+**Хранение сессий:** просроченные и отозванные более 30 дней назад refresh-токены удаляет суточный цикл (`services/outbox_retention.purge_dead_refresh_tokens`, A13-06).
+
+**Общие ответы на мусорный ввод (все маршруты):** NUL-байт в строке и число вне диапазона типа колонки → `422 {"detail": "Invalid input"}` (`api/db_error_handlers.py`, A14-03); прочие ошибки базы остаются 500. Не-ASCII в предъявленном сервис-токене (вебхук, news-watch, health) — отказ, а не 500.
 
 **Rate-limits (slowapi):** login/verify-otp 10/min, twa 20/min, resend-otp 3/min, refresh 20/min, logout 10/min, set-password 5/min. Весь auth-роутер и registration за `auth_ratelimit_guard` — **fail-closed** при недоступности backend rate-limit (SEC-04).
 

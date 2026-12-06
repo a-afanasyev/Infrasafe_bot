@@ -1,6 +1,6 @@
 # UK Management — техническая архитектура
 
-> _Последнее редактирование: 2026-09-23_
+> _Последнее редактирование: 2026-12-05_
 
 > Техническое описание системы: компоненты монорепо, развёртывание, потоки
 > данных, аутентификация и локализация. Продуктовый обзор — в
@@ -22,6 +22,7 @@
 | Контроль доступа | `access_control/` | FastAPI, отдельный образ `Dockerfile.access` | ANPR/пропуска/проезды; собственный API, общая БД/Redis |
 | Медиа-сервис | `media_service/` | FastAPI | Хранение и раздача фото/видео; своя логическая БД `uk_media`; дисковый preview-cache (§3.2) |
 | Учёт ресурсов | `resource-accounting/backend/` | FastAPI + worker | Отдельный сервис в монорепо: показания счётчиков; своя БД `resource-postgres`; s2s launch-tickets из основного API (§3.5) |
+| Мониторинг отключений | `news_watcher/` | Telethon | Юзербот `uk-news-watcher` (compose-профиль `news-watch`): читает внешние Telegram-каналы и шлёт сообщения в `POST /api/v2/news-watch/inbox` по сервисному токену; DARK за `NEWS_WATCH_ENABLED` — [NEWS_WATCH.md](NEWS_WATCH.md) |
 | Контроль платежей | `payment_control/` | FastAPI, отдельный образ `payment_control/Dockerfile` | Импорт CSV/XLSX снимков долга/предоплаты и реестров платежей; своя БД `payment-postgres`; поднимается overlay `docker-compose.payments.yml` (§3.6) |
 | Миграции | `alembic/` | Alembic | Схема PostgreSQL; применяет one-shot compose-сервис `migrate` (`scripts/entrypoint-migrate.sh`) под ролью-владельцем схемы (PR-7); api/access-api на старте делают только read-only preflight |
 | Документация | `docs/` | Markdown | Доки, аудит, планы |
@@ -99,6 +100,7 @@ flowchart TB
         rpg[("uk-resource-postgres\nPostgreSQL 16\nБД resource_accounting")]
         papi["uk-payment-api\nFastAPI контроль платежей\npayment-api.internal:8101\n(overlay payments)"]
         ppg[("uk-payment-postgres\nPostgreSQL 16\nБД payment_control")]
+        nw["uk-news-watcher\nTelethon-юзербот\n(профиль news-watch)"]
     end
 
     user -->|HTTPS| edge
@@ -127,6 +129,8 @@ flowchart TB
     rworker --> rpg
     api -->|s2s X-Service-Token\npayment-api.internal:8101| papi
     papi --> ppg
+    tg -->|внешние каналы| nw
+    nw -->|inbox, сервисный токен| api
     front -.->|build-time base /uk/| edge
 ```
 
@@ -147,6 +151,7 @@ flowchart TB
 | `uk-media-service` | `127.0.0.1:8009 → 8000` | `docker-compose.media.yml` (105) или `docker-compose.profk.yml` (profk) / `media-service` |
 | `uk-payment-api` | — (только uk-network, алиас `payment-api.internal:8101`) | `docker-compose.payments.yml` / `payment-api` |
 | `uk-payment-postgres` | — (только uk-network) | `docker-compose.payments.yml` / `payment-postgres` |
+| `uk-news-watcher` | — (только uk-network) | `docker-compose.yml` / `news-watcher` (профиль `news-watch`) |
 
 Сеть — фиксированное имя `uk-network` без префикса compose-проекта
 (`networks.uk-network.name` в `docker-compose.yml`, реконсиляция прод-дрейфа;
@@ -236,7 +241,7 @@ equipment) и доменной логикой (`access_control/domain/`, `servic
 - **Синхронизация**: черновики отчётов автосоздаются из завершённых заявок
   (`sync_pending_drafts`), медиа автозаполняется из media-service
   (`autofill_media`).
-- **Модерация**: менеджер (`require_approved_roles("manager")`) правит
+- **Модерация**: менеджер (действие `work_reports.moderate`) правит
   черновик, публикует/снимает/отклоняет (`publish/unpublish/reject/reopen`).
 - **Сага публикации**: состояние согласуется между БД бота (`work_reports`) и
   отдельной БД media-service (`media_files`) **без** two-phase commit —
@@ -310,7 +315,7 @@ API отвечает единым 404) и build-флагом `VITE_ELEVATORS_ENA
 через middleware (`middlewares/auth.py`: `auth_middleware`,
 `role_mode_middleware`; подключаются в `uk_management_bot/main.py`). Роли берутся из
 `user.roles`, активная — `user.active_role`. Доступ имеет только пользователь со
-статусом `approved`.
+статусом `approved`. Права — действия каталога `authz/catalog.py` (`can()`, `has_action_roles()`), а не имена ролей; детали — [RBAC.md](RBAC.md).
 
 ### 4.2 Веб (дашборд / Mini App)
 Реализация — `uk_management_bot/api/auth/router.py`.
@@ -333,13 +338,21 @@ API отвечает единым 404) и build-флагом `VITE_ELEVATORS_ENA
   `api/auth/service.py`, NICE-082: сжато с 30 до 7, чтобы сузить
   окно украденного refresh-токена); TWA — 24 часа (`TWA_REFRESH_TOKEN_EXPIRE_HOURS`), т.к. Telegram
   WebView ненадёжно хранит cookie и TWA работает по Bearer в теле ответа.
+  Смена пароля отзывает остальные сессии пользователя (текущая остаётся);
+  просроченные и отозванные более 30 дней назад токены удаляет суточный цикл
+  (`services/outbox_retention.purge_dead_refresh_tokens`, A13-06).
+- **Данные входа Telegram**: `auth_date` не старше 300 с и не дальше 60 с в
+  будущем; `initData` без поля `user` отклоняется (A14-04, `api/auth/service.py`).
 - **Fail-closed**: весь auth-роутер закрывается при деградации rate-limit
   backend (`auth_ratelimit_guard` — зависимость всего `router`).
 - **Доступ**: только `user.status == "approved"`; иначе 403 (проверка в
   каждом входе: `login_telegram_widget`, `login_twa`, `login_password`,
   `verify_login_otp`).
 
-Прочие защиты API (`api/main.py`): security-заголовки на каждом ответе
+Прочие защиты API (`api/main.py`): ввод, отвергнутый драйвером БД (NUL-байт,
+число вне диапазона типа), превращается в 422 общим обработчиком
+(`api/db_error_handlers.py`, A14-03; остальные ошибки базы остаются 500),
+security-заголовки на каждом ответе
 (middleware `security_headers`), CORS по явному списку origin
 (`CORSMiddleware` с `allowed_origins` из `settings.CORS_ORIGINS`),
 интерактивная OpenAPI-документация отключена в прод (`_docs_kwargs`;
@@ -365,14 +378,18 @@ API отвечает единым 404) и build-флагом `VITE_ELEVATORS_ENA
 | Group Intake | `handlers/group_intake.py`, `services/group_intake/`, `group_intake_main.py`, `api/group_intake/`, `frontend/src/pages/GroupsPage.tsx` | `../product/PRD.md` M2, `../product/BUSINESS_PROCESSES.md` §5 |
 | Назначение / авто-dispatch | `services/dispatch.py`, `services/assignment_service.py`, `services/auto_manager/`, `handlers/admin/assignment.py`, `handlers/admin/reassignment.py` | [REQUESTS.md](REQUESTS.md), [SHIFTS_AND_ASSIGNMENT.md](SHIFTS_AND_ASSIGNMENT.md) |
 | Смены | `services/shift_*`, `handlers/shift_management/`, `handlers/my_shifts/`, `api/shifts/` | [SHIFTS_AND_ASSIGNMENT.md](SHIFTS_AND_ASSIGNMENT.md), [../guides/SHIFTS.md](../guides/SHIFTS.md) |
-| Контроль доступа | `access_control/` (api/domain/services/repositories), `handlers/access_control.py`, `frontend/src/pages/access/` | `access_control/` (in-code), **проверить** сводный док |
+| Контроль доступа | `access_control/` (api/domain/services/repositories), `handlers/access_control.py`, `frontend/src/pages/access/` | [../access-control/TECHNICAL_SPEC.md](../access-control/TECHNICAL_SPEC.md), [../access-control/DATA_MODEL_PILOT.md](../access-control/DATA_MODEL_PILOT.md) |
 | Склад материалов | `database/models/material.py`, `services/material_service/`, `api/materials/`, `handlers/*/materials.py`, `frontend/src/pages/materials/` | [../MATERIALS_MODULE.md](../MATERIALS_MODULE.md) |
 | Визуальные отчёты (work-reports) | `api/work_reports/`, `services/work_report_service.py`, `database/models/work_report.py` | §3.4 этого документа |
 | Учёт ресурсов | `resource-accounting/backend/`, `api/resource_accounting/`, `frontend/src/pages/ResourceAccountingSection.tsx` | §3.5 этого документа |
 | Контроль платежей | `payment_control/`, `api/payment_control/`, `frontend/src/pages/PaymentControlPage.tsx` | §3.6, [PAYMENT_CONTROL.md](PAYMENT_CONTROL.md) |
 | Лифты | `api/elevators/`, `services/elevator_service/`, `handlers/elevators/`, `frontend/src/pages/elevators/` | §3.7, [../ELEVATORS_MODULE.md](../ELEVATORS_MODULE.md) |
 | Верификация пользователей | `services/user_verification_service.py`, `handlers/user_verification/` | `../product/BUSINESS_PROCESSES.md` §1 |
-| Аналитика | `services/shift_analytics.py`, `services/metrics_manager.py`, `frontend/src/pages/AnalyticsPage.tsx` | — (**проверить**) |
+| Аналитика заявок | `services/request_analytics/`, `api/requests/stats_router.py`, `frontend/src/pages/AnalyticsPage.tsx` | [ANALYTICS.md](ANALYTICS.md) |
+| Права (RBAC) | `authz/` (каталог действий, политика), `api/rbac/`, `frontend/src/authz/`, `frontend/src/pages/RolesPage.tsx` | [RBAC.md](RBAC.md), [ROLES_AND_ACCESS.md](ROLES_AND_ACCESS.md) |
+| ИИ-менеджер | `services/auto_manager/`, `services/llm/`, `frontend/src/pages/AiManagerPage.tsx` | [AI_MANAGER.md](AI_MANAGER.md) |
+| Мониторинг отключений | `news_watcher/`, `api/news_watch/`, `services/news_watch/`, `frontend/src/pages/NewsWatchPage.tsx` | [NEWS_WATCH.md](NEWS_WATCH.md) |
+| Медиа | `media_service/`, `api/routes/media_proxy.py`, `services/completion_media.py` | [MEDIA_SERVICE.md](MEDIA_SERVICE.md) |
 | Обратная связь | `services/feedback_service.py`, `api/feedback/`, `frontend/src/pages/FeedbackPage.tsx` | — |
 | Аутентификация (web) | `uk_management_bot/api/auth/` | §4 этого документа |
 | Адреса | `services/address_service/`, `services/request_address.py`, `handlers/address_*`, `api/addresses/` | [DATA_MODEL.md](DATA_MODEL.md) («Справочник адресов») |
@@ -393,5 +410,6 @@ API отвечает единым 404) и build-флагом `VITE_ELEVATORS_ENA
 - [../../CLAUDE.md](../../CLAUDE.md) — правила работы с репозиторием.
 - [../ops/RUNBOOK.md](../ops/RUNBOOK.md) —
   эксплуатация, деплой/откат и эксплуатационные ограничения (свежие грабли).
+- [../manuals/README.md](../manuals/README.md) — инструкции пользователей по ролям (DOCX + Markdown).
 - [../DOCUMENTATION_STATUS.md](../DOCUMENTATION_STATUS.md) — матрица
   актуальности документации.

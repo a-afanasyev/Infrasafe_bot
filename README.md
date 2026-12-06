@@ -2,7 +2,7 @@
 
 > _Последнее редактирование: 2026-09-23_
 
-Система управления заявками жилого комплекса: жители подают заявки, исполнители выполняют, менеджеры контролируют. Три роли — **applicant**, **executor**, **manager** (+ **inspector**/обходчик); два языка — **RU** и **UZ**.
+Система управления заявками жилого комплекса: жители подают заявки, исполнители выполняют, менеджеры контролируют. Основные роли — **applicant**, **executor**, **manager**, **inspector** (+ охрана, администраторы, инженер — см. [docs/tech/ROLES_AND_ACCESS.md](docs/tech/ROLES_AND_ACCESS.md)); инструкции пользователей — [docs/manuals/](docs/manuals/README.md); два языка — **RU** и **UZ**.
 
 Монорепо: Telegram-бот (aiogram 3 / Python 3.11) и отдельный бот приёма заявок из Telegram-групп (Group Intake), REST + WebSocket API (FastAPI), React-дашборд с Telegram Mini App (Vite + TypeScript + shadcn/ui) и несколько отдельных сервисов (медиа, контроль доступа, учёт ресурсов, контроль платежей).
 
@@ -38,6 +38,7 @@ docker-compose.*.yml      — overlay'и: media (media-service на 105), profk 
 | Медиа | `uk-media-service` (`media-service`, overlay) | `127.0.0.1:8009 → 8000` | Хранение/раздача медиа; БД `uk_media` |
 | Учёт ресурсов | `uk-resource-api` / `uk-resource-worker` / `uk-resource-postgres` | `127.0.0.1:8100 → 8100` | Отдельный сервис из `resource-accounting/backend/`, своя БД (PostgreSQL 16) |
 | Контроль платежей | `uk-payment-api` / `uk-payment-postgres` (overlay `docker-compose.payments.yml`) | — (только `payment-api.internal:8101` внутри сети) | Отдельный сервис из `payment_control/`, своя БД (PostgreSQL 16); браузер ходит только через API `/api/v2/payment-control` |
+| Мониторинг отключений | `uk-news-watcher` (`news-watcher`, профиль `news-watch`) | — | Telethon-юзербот: внешние Telegram-каналы → `POST /api/v2/news-watch/inbox`; флаг `NEWS_WATCH_ENABLED` у api |
 | Фронт | `uk-frontend` (`frontend`) | `127.0.0.1:3002 → 80` | React SPA (дашборд + TWA) |
 | БД | `uk-postgres` | `127.0.0.1:5432` | PostgreSQL 15 |
 | Кэш | `uk-redis` | `127.0.0.1:6379` | Redis 7 (rate-limit, throttle, кэш) |

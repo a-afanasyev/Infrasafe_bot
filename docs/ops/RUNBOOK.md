@@ -1,6 +1,6 @@
 # RUNBOOK — эксплуатация UK Management
 
-> _Последнее редактирование: 2026-07-06_
+> _Последнее редактирование: 2026-10-31_
 
 Операционный справочник по прод-стеку UK Management (Telegram-бот + REST API + React-дашборд + медиа-сервис + контроль доступа). Истина — код и compose-файлы; при расхождении доверять им, а не этому документу.
 
@@ -166,7 +166,7 @@ docker exec uk-management-api curl -s -X POST \
 
 Владелец схемы (`public`) и всех объектов — `uk_migration_owner` (`NOLOGIN`); миграции выполняются под `uk_migrator` (`LOGIN NOINHERIT`) через `SET SESSION ROLE uk_migration_owner` в `alembic/env.py`. Runtime-контейнеры (`app`/`api`/`access-api`) подключаются под `uk_bot_runtime`/`uk_api_runtime`/`uk_access_runtime` — только DML через `uk_app_rw`/`access_app_rw`, без DDL/ownership. Credentials — `.secrets/roles/.env.<role>` (не в общем `.env`), генерируются `docker compose run --rm --name uk-provision-roles provision-roles`. Полный verifier-log обоих rollout'ов: `docs/audit/2026-07-15-pr7-rollout.md`.
 
-Текущий head — последний файл в `alembic/versions/` (на 2026-09-18 — `019`).
+Текущий head — последний файл в `alembic/versions/` (на 2026-10-31 — `028`, `0028_news_watch.py`).
 
 ```bash
 # Успех миграций — в stdout one-shot шага `run --rm … migrate` (scripts/entrypoint-migrate.sh):
@@ -268,7 +268,7 @@ docker exec uk-media-service python -c "import urllib.request; print(urllib.requ
 
 - Бэкапы и восстановление БД: [BACKUPS.md](BACKUPS.md) — реестр покрытия обоих хостов, RPO/RTO, restore-репетиция.
 
-- Dev-окружение и добавление страниц: `docs/DEVELOPMENT.md`
+- Dev-окружение: корневой `README.md`; добавление страниц дашборда: `frontend/README.md`
 - Фронтенд: `frontend/README.md`
 - Локализация: `docs/LOCALIZATION_GUIDE.md`
 - Compose: `docker-compose.yml`, `docker-compose.media.yml`, `docker-compose.profk.yml`, `docker-compose.payments.yml`, `docker-compose.dev.yml` (какие поднимать на площадке — таблица в SKILL)

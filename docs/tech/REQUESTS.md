@@ -1,6 +1,6 @@
 # Домен «Заявки» — техническое описание
 
-> _Последнее редактирование: 2026-08-25_
+> _Последнее редактирование: 2026-12-05_
 
 > **Статус:** актуальная версия (Source of Truth по домену заявок).
 > Истина — код; ссылки на файлы даны в формате `путь:строка`. При расхождении
@@ -9,8 +9,8 @@
 > Смежные документы:
 > - Смены и алгоритм назначения на смены: [SHIFTS_AND_ASSIGNMENT.md](./SHIFTS_AND_ASSIGNMENT.md)
 > - Списание материалов исполнителем и складской учёт: [../MATERIALS_MODULE.md](../MATERIALS_MODULE.md)
-> - Руководство жителя: [../guides/USER_GUIDE_APPLICANT.md](../guides/USER_GUIDE_APPLICANT.md)
-> - Руководство исполнителя: [../guides/USER_GUIDE_EXECUTOR.md](../guides/USER_GUIDE_EXECUTOR.md)
+> - Руководство жителя: [../manuals/01-resident.md](../manuals/01-resident.md)
+> - Руководство исполнителя: [../manuals/03-executor.md](../manuals/03-executor.md)
 
 ## 1. Назначение и границы домена
 
@@ -153,8 +153,11 @@ call-site Group Intake для staff-репортов — задаёт прави
 sync/async-адаптеры (бот — sync `Session`, API — `AsyncSession`).
 
 Матрица уровней по ролям (`request_address.py:48-52`, `ROLE_ALLOWED_LEVELS`):
-- `applicant` — `yard`, `building`, `apartment` (свои — через approved-квартиры
-  ∪ `UserYard`; вся цепочка квартира→дом→двор должна быть активна);
+- `applicant` — `yard`, `building`, `apartment`, `parking` (свои — через approved-квартиры
+  ∪ `UserYard`; вся цепочка квартира→дом→двор должна быть активна). `parking` —
+  подземный паркинг двора: доступен тем же, кому доступен двор, и только если у
+  двора стоит галочка `has_underground_parking` (миграция 037); заявка хранится
+  как заявка уровня двора, паркинг отличает текст адреса;
 - `inspector` — только `building` (любой активный дом, принадлежность не нужна);
 - `staff_group` — `yard`, `building` (staff-репорты из групп; адрес матчится
   по тексту сообщения).
@@ -164,6 +167,11 @@ sync/async-адаптеры (бот — sync `Session`, API — `AsyncSession`).
 
 Ошибки резолва (`request_address.py:63-73`): `403` — адрес существует и активен,
 но чужой; `422` — не существует / неактивен / уровень не поддержан ролью.
+
+Отказ по чужой заявке (A14-02): `PATCH /requests/{номер}` со сменой статуса или
+назначением без доступа к заявке отвечает единым `403` ещё до движка переходов,
+`POST …/claim` — `403 not_eligible`. Текст отказа не называет статус заявки:
+номера идут подряд, иначе статус любой заявки узнавался перебором.
 
 Важно (R17): в боте адрес выбирается **только inline-кнопками**
 `addr:<type>:<id>` — свободный текст отклоняется, поскольку неуникальный
@@ -444,25 +452,19 @@ scripts/group_intake_eval.sample.jsonl --keywords-only` (без API).
 назначение конвертируется in-place в individual на взявшего; заявка уходит из
 пула, остальным дежурным группы уходит уведомление.
 
-### 8.4 SmartDispatcher (пакетный, внутри авто-менеджера)
-`services/smart_dispatcher.py` — интеллектуальный диспетчер для авто-назначения
-пачек неназначенных заявок на активные смены; вызывается оркестратором
-авто-менеджера (`services/auto_manager/orchestrator.py`, работает только при
-включённом тумблере `auto_manager_config`). Единственный пакетный диспетчер в
-системе (оптимизаторы `AssignmentOptimizer`/`GeoOptimizer` удалены, ARC-04).
+### 8.4 Авто-менеджер: незабранные заявки
+`services/auto_manager/orchestrator.py` — `AutoManagerOrchestrator.run_once`, джоба
+`auto_manager_tick` (`utils/shift_scheduler.py`, каждые 2 минуты) при включённом тумблере
+`auto_manager_config` и внутри его окна. Две очереди:
+- **main** — «В работе» без исполнителя с групповым назначением → `SYSTEM_AUTO_PROMOTE`
+  на дежурного (`rule_engine.select_executor`);
+- **residual** — «Новая» без назначения (немаппированная категория, сбой dispatch) →
+  `SYSTEM_DISPATCH_ASSIGN` на исполнителя или группу.
 
-- Многокритериальная оценка `calculate_assignment_score`
-  (`smart_dispatcher.py:250-330`) с весами (`smart_dispatcher.py:53-60`):
-  специализация 0.35, гео-близость 0.25, балансировка нагрузки 0.20, рейтинг
-  исполнителя 0.15, срочность 0.05.
-- Пороги: `min_assignment_score=0.6`, `max_requests_per_executor=8`
-  (`smart_dispatcher.py:63-65`).
-- `auto_assign_requests` — подбор и назначение (`smart_dispatcher.py:69-155`);
-  `handle_urgent_requests` — приоритет срочных (`smart_dispatcher.py:157-190`);
-  `balance_workload` — перебалансировка между сменами (`smart_dispatcher.py:192-248`).
-- Само назначение выполняется через канонический `SYSTEM_DISPATCH_ASSIGN`
-  (`_execute_assignment`, `smart_dispatcher.py:415-469`); `ShiftAssignment` —
-  метаданные планирования смены (вне workflow-полей заявки).
+Пакетного «умного диспетчера» больше нет: `SmartDispatcher` и `RequestAssignmentEngine`
+удалены (BUG-148) — путь был мёртв с рождения; ранее удалены `AssignmentOptimizer`/
+`GeoOptimizer` (ARC-04). Режим ИИ-менеджера (LLM-триаж текста, SLA-лестница) —
+[AI_MANAGER.md](./AI_MANAGER.md).
 
 Подробнее об алгоритме и связке со сменами — [SHIFTS_AND_ASSIGNMENT.md](./SHIFTS_AND_ASSIGNMENT.md).
 
@@ -551,7 +553,6 @@ scripts/group_intake_eval.sample.jsonl --keywords-only` (без API).
 | Уведомления workflow | `uk_management_bot/services/workflow_notifications.py` | notify-интенты, staff-тексты |
 | Нумерация | `uk_management_bot/services/request_number_service.py` | `next_number`, `_NEXT_SEQ_SQL`, `business_today` |
 | Резолвер адреса | `uk_management_bot/services/request_address.py` | `resolve_request_address_sync/async`, `ROLE_ALLOWED_LEVELS` |
-| SmartDispatcher | `uk_management_bot/services/smart_dispatcher.py` | `auto_assign_requests`, `calculate_assignment_score` |
 | Ручное назначение | `uk_management_bot/services/assignment_service.py` | `assign_to_group`, `assign_to_executor` |
 | Авто-dispatch при создании | `uk_management_bot/services/dispatch.py` | `auto_dispatch_new_request_sync/async`, `pick_duty_executor_id` |
 | Авто-менеджер | `uk_management_bot/services/auto_manager/` | `config` (тумблер), `rule_engine.select_executor`, `orchestrator` |

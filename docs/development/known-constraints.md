@@ -27,6 +27,6 @@
 
 - **SEC-07** — `HEALTH_METRICS_TOKEN` обязателен в проде для health-метрик
   (закрыт; см. deploy-чеклист). Без токена health-метрики недоступны.
-- **DEAD-14** — модуль AI-диспетчеризации (smart_dispatcher / assignment_optimizer
+- **DEAD-14** — ~~модуль AI-диспетчеризации (smart_dispatcher / assignment_optimizer
   и пр.) достижим, но для пилота одного ЖК overkill. Политика: **не удалять,
-  не инвестировать**; пересмотреть при росте нагрузки или жалобах.
+  не инвестировать**; пересмотреть при росте нагрузки или жалобах.~~ **Снято:** `assignment_optimizer`/`geo_optimizer` удалены (ARC-04), `smart_dispatcher` — BUG-148; заявки назначают `services/dispatch.py` и авто-менеджер.
