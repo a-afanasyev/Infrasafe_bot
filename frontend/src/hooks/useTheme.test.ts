@@ -7,7 +7,7 @@ import { useTheme } from './useTheme'
 describe('useTheme — FE-08', () => {
   beforeEach(() => {
     localStorage.clear()
-    document.body.classList.remove('light')
+    document.body.classList.remove('light', 'dark')
   })
 
   it('defaults to dark when no stored preference', () => {
@@ -36,5 +36,19 @@ describe('useTheme — FE-08', () => {
     expect(result.current.isDark).toBe(true)
     expect(document.body.classList.contains('light')).toBe(false)
     expect(localStorage.getItem('theme')).toBe('dark')
+  })
+
+  // `dark:`-варианты Tailwind включаются классом `dark`, а не настройкой
+  // системы: метки не должны получать «тёмные» цвета на светлой теме.
+  it('keeps the `dark` class in sync with the app theme', () => {
+    const { result } = renderHook(() => useTheme())
+    expect(document.body.classList.contains('dark')).toBe(true)
+
+    act(() => result.current.toggle())
+    expect(document.body.classList.contains('dark')).toBe(false)
+    expect(document.body.classList.contains('light')).toBe(true)
+
+    act(() => result.current.toggle())
+    expect(document.body.classList.contains('dark')).toBe(true)
   })
 })

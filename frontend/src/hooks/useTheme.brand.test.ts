@@ -25,6 +25,8 @@ describe('useTheme — light-only brand (PROFK)', () => {
     expect(result.current.isDark).toBe(false)
     expect(result.current.canToggle).toBe(false)
     expect(document.body.classList.contains('light')).toBe(true)
+    // светлый бренд не получает `dark:`-цвета, даже если система тёмная
+    expect(document.body.classList.contains('dark')).toBe(false)
   })
 
   it('toggle is a no-op and does not touch localStorage', async () => {

@@ -23,6 +23,8 @@ export function useTheme() {
   // manually — removing the duplicate and the missing-dep warning.
   useEffect(() => {
     document.body.classList.toggle('light', !isDark)
+    // включает варианты `dark:` — см. @custom-variant в index.css
+    document.body.classList.toggle('dark', isDark)
   }, [isDark])
 
   return { isDark, toggle, canToggle: !forced }

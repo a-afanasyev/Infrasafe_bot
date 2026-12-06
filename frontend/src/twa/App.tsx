@@ -178,6 +178,14 @@ function TWAContent() {
 export default function TWAApp() {
   const { colorScheme } = useTelegramSDK()
 
+  // Тему мини-приложения задаёт Telegram через обёртку ниже. Класс `dark` на
+  // body — тема ДАШБОРДА; main.tsx не ставит его в Telegram, но без подписанного
+  // initData (превью в браузере, недоступный telegram.org) isTWA() ложен, и
+  // обёртка снять класс с предка не может.
+  useEffect(() => {
+    document.body.classList.remove('dark')
+  }, [])
+
   return (
     <div className={colorScheme === 'dark' ? 'dark' : ''}>
       <QueryClientProvider client={queryClient}>

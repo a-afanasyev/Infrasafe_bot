@@ -1,5 +1,13 @@
 @import "tailwindcss";
 
+/* Варианты `dark:` следуют за темой ПРИЛОЖЕНИЯ, а не за настройкой системы.
+   По умолчанию Tailwind 4 включает `dark:` по prefers-color-scheme — при тёмной
+   системе и светлой теме дашборда (PROFK светлый всегда) метки получали
+   «тёмные» цвета: светлый текст на приглушённом фоне. Класс `dark` ставят
+   main.tsx и useTheme (дашборд, на body) и twa/App (мини-приложение, по теме
+   Telegram, на своей обёртке). */
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme {
   /* ── Background colors (dark defaults) ── */
   --color-bg-root: #060a10;
