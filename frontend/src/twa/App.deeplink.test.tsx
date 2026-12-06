@@ -43,4 +43,18 @@ describe('TWA deep-link to executor task card', () => {
     renderAt('/twa/exec/tasks/260925-001')
     expect(await screen.findByText('task-detail-stub')).toBeInTheDocument()
   })
+
+  // Класс `dark` на body — тема дашборда. Мини-приложение красится по теме
+  // Telegram через свою обёртку и снять класс с предка ей нечем.
+  it('drops the dashboard `dark` class from body (Telegram theme is light)', async () => {
+    server.use(
+      http.get('*/api/v2/profile', () =>
+        HttpResponse.json({ id: 1, telegram_id: 42, language: 'ru', roles: ['executor'], active_role: 'executor' }),
+      ),
+    )
+    document.body.classList.add('dark')
+    renderAt('/twa/exec/tasks/260925-001')
+    expect(await screen.findByText('task-detail-stub')).toBeInTheDocument()
+    expect(document.body.classList.contains('dark')).toBe(false)
+  })
 })
