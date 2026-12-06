@@ -11,7 +11,9 @@
 
 Адрес формы: область и район задаются `PASSPORT_REGION` и `PASSPORT_DISTRICT`. Организация в шапке файла — `MANAGEMENT_COMPANY_NAME`.
 
-До включения на площадке: заявить `/api/v2/passports` в edge-allowlist, выкатить медиа-сервис (категория `passport_photo`) раньше API, после `migrate` проверить права роли API на четыре таблицы.
+Состояние на 2026-12-05: модуль включён на обеих площадках с 2026-11-21 (флаги в `.env` хостов), префикс `/api/v2/passports` заявлен в edge-allowlist обеих площадок. В `deploy/frontend-flags/*.args` `VITE_PASSPORT_ENABLED` пуст: образ фронта, собранный из registry по этим файлам, раздел спрячет — перед такой сборкой проставить `true`.
+
+До включения на новой площадке: заявить `/api/v2/passports` в edge-allowlist, выкатить медиа-сервис (категория `passport_photo`) раньше API, после `migrate` проверить права роли API на четыре таблицы.
 
 ## Права
 

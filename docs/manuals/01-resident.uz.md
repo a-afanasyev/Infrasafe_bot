@@ -1,6 +1,6 @@
 # Yashovchi uchun qo'llanma
 
-> _Oxirgi tahrir: 2026-10-31_ · DOCX: `ProFK_Инструкция_жителя_v2.0.0_2026-10-31_uz.docx`
+> _Oxirgi tahrir: 2026-12-05_ · DOCX: `ProFK_Инструкция_жителя_v2.0.0_2026-12-05_uz.docx`
 >
 > 🇷🇺 На русском: [01-resident.md](01-resident.md)
 
@@ -28,7 +28,9 @@ Agar havolani oddiy brauzerda ochsangiz, ilova uni Telegram-bot orqali ochishni 
 
 ## Ro'yxatdan o'tish
 
-Ro'yxatdan o'tish bot chatida boshlanadi va boshqaruv kompaniyasining tekshiruvi bilan tugaydi. Xizmat ko'rsatish uchun arizalarni faqat tasdiqlangandan keyin berish mumkin.
+Ro'yxatdan o'tish bot chatida boshlanadi va boshqaruv kompaniyasining tekshiruvi bilan tugaydi. Xizmat ko'rsatish uchun arizalarni faqat tasdiqlangandan keyin berish mumkin. Tasdiqlash uchun ikki narsa majburiy: telefon raqamingiz va kvartira hujjati — mulk huquqi guvohnomasi (kadastr ko'chirmasi) yoki ijara shartnomasi.
+
+«🏠 Men rezidentman» tugmasini bosganingizdan keyin bot «Qanday ro'yxatdan o'tish» qisqa videosini yuboradi. Ikkala video — ro'yxatdan o'tish va ariza berish haqida — «ℹ️ Yordam» tugmasi orqali doim mavjud.
 
 ### 1-qadam. Bot chatida boshlang
 
@@ -60,11 +62,11 @@ Raqamni qo'lda kiritib bo'lmaydi: uni Telegram'ning o'zi «Kontaktni ulashish» 
 
 1. Uyni tanlang.
 2. Xonadonni tanlang. Raqamni qidiruv maydoniga kiritish mumkin.
-3. F.I.Sh., telefon va manzilni tekshiring va «Arizani yuborish» tugmasini bosing. Manzilni «Manzilni o'zgartirish» tugmasi bilan tuzatish mumkin.
+3. F.I.Sh., telefon va manzilni tekshiring, «Shaxsiy ma'lumotlarimni qayta ishlashga roziman» belgisini qo'ying va «Arizani yuborish» tugmasini bosing. Rozilik bo'lmasa ariza yuborilmaydi; qanday ma'lumotlar va nima uchun qayta ishlanishi «Qanday ma'lumotlar va nima uchun» havolasi ostida yozilgan. Manzilni «Manzilni o'zgartirish» tugmasi bilan tuzatish mumkin.
 
-Yuborilgandan keyin «Ariza yuborildi» ekrani paydo bo'ladi. Bu paytda bot hech narsa yozmaydi, bu odatiy holat. Agar forma 30 daqiqadan ko'proq ochiq turgan bo'lsa, u o'zi yangilanadi: «Arizani yuborish» tugmasini yana bir marta bosing.
+Yuborilgandan keyin «Ariza yuborildi» ekrani paydo bo'ladi, bot esa kvartira hujjatini yuklash tugmasini yuboradi — uni «Kvartira hujjati va hujjatlar so'rovi» bo'limida tasvirlanganidek yuklang. Agar forma 30 daqiqadan ko'proq ochiq turgan bo'lsa, u o'zi yangilanadi: «Arizani yuborish» tugmasini yana bir marta bosing.
 
-**Formasiz.** Kvartirani to'g'ridan-to'g'ri chatda ham tanlash mumkin: «🏠 Kvartira tanlash» tugmasi, so'ng hovli, bino, xonadon va tasdiqlash. Shundan so'ng bot darhol hujjatlarni yuklashni taklif qiladi, bu «Hujjatlar so'rovi» bo'limida tasvirlangan.
+**Formasiz.** Kvartirani to'g'ridan-to'g'ri chatda ham tanlash mumkin: «🏠 Kvartira tanlash» tugmasi, so'ng hovli, bino, xonadon va tasdiqlash. Shundan so'ng bot darhol hujjatlarni yuklashni taklif qiladi, bu «Kvartira hujjati va hujjatlar so'rovi» bo'limida tasvirlangan.
 
 ### 3-qadam. Tasdiqlashni kuting
 
@@ -73,11 +75,13 @@ Yuborilgandan keyin «Ariza yuborildi» ekrani paydo bo'ladi. Bu paytda bot hech
 1. Boshqaruv kompaniyasi arizani tekshirgach, bot «✅ Sizning arizangiz tasdiqlandi!» xabarini yuboradi. «🔄 Botni qayta ishga tushirish» tugmasini bosing, to'liq menyu paydo bo'ladi.
 2. Ilovani kiritish maydoni yonidagi «Ilova» tugmasi bilan oching.
 
-Ariza tekshiruvda ekan, menyuda «📝 Ariza yaratish» va «🚗 Kirish nazorati» tugmalari bo'lmaydi. Agar tekshiruv cho'zilib ketsa, boshqaruv kompaniyasiga murojaat qiling.
+Ariza tekshiruvda ekan, menyuda «📝 Ariza yaratish» va «🚗 Kirish nazorati» tugmalari bo'lmaydi. Agar tekshiruv cho'zilib ketsa, telefon raqamingizni yuborganingizni va kvartira hujjatini yuklaganingizni tekshiring: ularsiz boshqaruv kompaniyasi arizani tasdiqlay olmaydi. So'ng boshqaruv kompaniyasiga murojaat qiling.
 
-## Hujjatlar so'rovi
+Boshqaruv kompaniyasi qanday ma'lumotlarni va nima uchun qayta ishlashini bot `/privacy` buyrug'i orqali aytib beradi.
 
-Boshqaruv kompaniyasi shaxsingizni yoki kvartiraga bo'lgan huquqingizni tasdiqlovchi hujjatlarni so'rashi mumkin. Hujjatlar ilovaga emas, bot chatiga yuboriladi. Ularni faqat boshqaruv kompaniyasi ko'radi, qaror qabul qilingandan keyin esa ular o'chiriladi.
+## Kvartira hujjati va hujjatlar so'rovi
+
+Kvartira hujjati (mulk huquqi guvohnomasi, kadastr ko'chirmasi yoki ijara shartnomasi) har bir yashovchiga kerak: usiz ro'yxatdan o'tish tasdiqlanmaydi. Bot uni kvartira tanlangandan so'ng darhol yuklashni taklif qiladi. Bundan tashqari, boshqaruv kompaniyasi shaxsingizni yoki kvartiraga bo'lgan huquqingizni tasdiqlovchi boshqa hujjatlarni ham so'rashi mumkin. Hujjatlar ilovaga emas, bot chatiga yuboriladi. Ularni faqat boshqaruv kompaniyasi ko'radi, qaror qabul qilingandan keyin esa ular o'chiriladi.
 
 #### Hujjatlarni nima uchun so'raymiz
 
@@ -87,7 +91,7 @@ Telegram'i bor har qanday odam ro'yxatdan o'tishi mumkin, tizimdagi huquqlar esa
 - **Kirish va avtoturargoh.** Avtomobillar, ruxsatnomalar va avtoturargoh joylari faqat tasdiqlangan kvartiraga rasmiylashtiriladi. Tekshiruv begona odamlarning turar-joy majmuasi hududiga kirishiga yo'l qo'ymaydi.
 - **Mulkdor yoki ijarachi.** Mulk hujjati yoki ijara shartnomasi kvartirada qanday asosda yashashingizni ko'rsatadi.
 
-Hujjatlar hammadan emas, faqat qaror qabul qilish uchun ro'yxatdan o'tish ma'lumotlari yetarli bo'lmaganda so'raladi. Xabarda har doim qaysi hujjatlar kerakligi ko'rsatiladi.
+Agar hujjat qo'lingizda bo'lmasa, uni menejerga shaxsan ko'rsating: u hujjatni shaxsan tekshirganini belgilab qo'yishi mumkin. Boshqaruv kompaniyasi qo'shimcha hujjatlar so'raganda, xabarda har doim qaysilari kerakligi ko'rsatiladi.
 
 **Hujjatlarni qanday saqlaymiz:**
 
@@ -122,7 +126,7 @@ Hujjatlar hammadan emas, faqat qaror qabul qilish uchun ro'yxatdan o'tish ma'lum
 | «Hujjatlarning maksimal soni yuklandi» | Boshqaruv kompaniyasi qarorini kuting |
 | «Arizani qayta topshirish sutkada bir martadan ko'p mumkin emas» | Ertasi kuni takrorlang |
 
-Agar hozir yuboradigan narsa bo'lmasa, «⏭️ Hujjatlarni o'tkazib yuborish» tugmasini bosing. Yuklashga boshqaruv kompaniyasi xabaridagi o'sha «📤 Hujjatlarni yuklash» tugmasi orqali qaytish mumkin.
+Kvartira hujjatini yuklashni o'tkazib yuborib bo'lmaydi. Agar hozir yuboradigan narsa bo'lmasa, yuklashga keyinroq qayting: botga `/start` yuboring — u yuklash tugmasini yana taklif qiladi — yoki boshqaruv kompaniyasi xabaridagi «📤 Hujjatlarni yuklash» tugmasini bosing.
 
 ## Bosh sahifa va navigatsiya
 
@@ -130,7 +134,7 @@ Ekranning pastida oltita bo'lim bor. «Qabul» bo'limidagi raqam qaroringizni ku
 
 | Bo'lim | Unda nima bor |
 | --- | --- |
-| Bosh sahifa | Boshqaruv kompaniyasining e'lonlari va kontaktlari, ish vaqti |
+| Bosh sahifa | Yangiliklar va e'lonlar, yaqin orada bo'ladigan o'chirishlar va rejali ishlar, boshqaruv kompaniyasining kontaktlari, ish vaqti |
 | Arizalar | Arizalaringiz: «Faol» va «Arxiv» |
 | Yaratish | Yangi ariza berish |
 | Qabul | Qabul qilish yoki qaytarish kerak bo'lgan bajarilgan ishlar |
@@ -141,6 +145,10 @@ Ekranning pastida oltita bo'lim bor. «Qabul» bo'limidagi raqam qaroringizni ku
 
 *1 — e'lonlar va kontaktlar bilan bosh sahifa, 2 — «Arizalar» bo'limi.*
 
+**Yangiliklar va o'chirishlar.** Boshqaruv kompaniyasining e'lonlari hamda suv, isitish, elektr o'chirilishi haqidagi ma'lumotlar bosh sahifada ko'rsatiladi. Uyingizdagi shoshilinch o'chirish haqida bot chatga ham xabar yuboradi, ta'minot tiklanganda esa yana bir xabar keladi.
+
+**Uyimdagi tozalash.** Agar boshqaruv kompaniyasi tozalash haqidagi ma'lumotlarni e'lon qilsa, «Uyimdagi tozalash» bo'limida podyezdingiz bugun tozalangan-tozalanmagani va bugungi tozalash suratlari ko'rinadi. Podyezd iflos bo'lsa-yu, «tozalangan» deb belgilangan bo'lsa, bu haqda ariza orqali xabar bering.
+
 Ro'yxatni yangilash uchun uni pastga torting. Oldingi qadamga Telegram'ning yuqori burchakdagi «Orqaga» tugmasi bilan qaytish mumkin. Internet uzilsa, yuqorida «Tarmoqqa ulanish yo'q» chizig'i paydo bo'ladi.
 
 ## Ariza qanday beriladi
@@ -148,7 +156,7 @@ Ro'yxatni yangilash uchun uni pastga torting. Oldingi qadamga Telegram'ning yuqo
 «Yaratish» bo'limini oching va qadamlarni tartib bilan bajaring. Ilova ochiq ekan, to'ldirilmagan ariza saqlanib qoladi: boshqa bo'limga o'tib, qaytish mumkin.
 
 1. **Toifa.** Nima bo'lganini tanlang: santexnika, elektrika, lift, tozalash va hokazo.
-2. **Manzil.** Kvartira, uy yoki hovlini tanlang. Ro'yxatda faqat siz bog'langan manzillar bor. Kvartiradagi muammoni kvartiraga, podyezddagisini uyga, ko'chadagisini hovliga rasmiylashtiring.
+2. **Manzil.** Kvartira, uy yoki hovlini tanlang. Ro'yxatda faqat siz bog'langan manzillar bor. Kvartiradagi muammoni kvartiraga, podyezddagisini uyga, ko'chadagisini hovliga rasmiylashtiring. Agar hovlingizda yer osti avtoturargohi bo'lsa, ro'yxatda «<hovli>, yer osti avtoturargohi» bandi ham bo'ladi — avtoturargohdagi muammolar uchun.
 3. **Lift** (faqat «Lift» toifasi uchun, agar funksiya majmuangizda ulangan bo'lsa). Podyezd va liftni tanlang va u hozir ishlayaptimi, javob bering. Buning uchun oldingi qadamda hovli emas, uy yoki kvartirani tanlash kerak.
 4. **Tavsif.** Nima va qayerda sodir bo'lganini yozing. Ko'pi bilan 2000 belgi.
 5. **Rasm** (ixtiyoriy). Kamera yoki galereyadan 5 tagacha rasm qo'shing. Rasm ustaga kerakli asboblarni olishga yordam beradi.
@@ -183,7 +191,7 @@ Agar lift bo'yicha ishlar allaqachon olib borilayotgan bo'lsa, ilova «Ariza ker
 | Qaytarildi | Siz ishni qayta ishlashga qaytardingiz |
 | Bekor qilindi | Ariza bajarilmasdan yopildi |
 
-**Ariza kartochkasi.** Manzil, sana, rasmlaringiz va ijrochining foto-hisobotini ko'rish uchun arizani bosing. U yerda aniqlashtirish bo'yicha savol va bajarilganlik haqidagi hisobot ham ko'rinadi.
+**Ariza kartochkasi.** Manzil, sana, rasmlaringiz, «Ishdan oldingi suratlar» (ularni ijrochi ish boshlashdan oldin oladi) va ijrochining foto-hisobotini ko'rish uchun arizani bosing. Dispetcher siz uchun telefon orqali rasmiylashtirgan arizada «📞 Qo'ng'iroq bo'yicha qabul qilingan» belgisi turadi. U yerda aniqlashtirish bo'yicha savol va bajarilganlik haqidagi hisobot ham ko'rinadi.
 
 **Muloqot.** Kartochkaning pastida ariza bo'yicha xabar yozish mumkin. Shu orqali aniqlashtiruvchi savollarga javob berasiz va qachon uyda bo'lishingizni aytasiz.
 
@@ -207,7 +215,7 @@ Agar ishni boshqaruv kompaniyasi belgilagan muddatda qabul qilmasangiz yoki qayt
 
 Agar muammo yopilgandan keyin takrorlansa, yangi ariza bering. Menejer uni oldingisi bilan bog'lashi mumkin, unda kartochkada «Takroriy murojaat» belgisi paydo bo'ladi.
 
-**Oila arizalari.** Agar kvartiraga bir nechta yashovchi bog'langan bo'lsa, ularning barchasi kvartira bo'yicha arizalarni ko'radi va ishni qabul qila oladi. Ishni qayta ishlashga faqat arizani bergan kishi qaytara oladi.
+**Oila arizalari.** Agar kvartiraga bir nechta yashovchi bog'langan bo'lsa, ularning barchasi kvartira bo'yicha arizalarni — istalgan holatda va kim bergan bo'lishidan qat'i nazar, jumladan dispetcher qo'ng'iroq bo'yicha qabul qilganlarini ham — ko'radi, ular bo'yicha bildirishnomalar oladi va ishni qabul qila oladi. Ishni qayta ishlashga qaytarish, arizani bekor qilish yoki o'zgartirish faqat uni bergan kishining qo'lida. Uy va hovli bo'yicha arizalarni faqat ariza beruvchi ko'radi.
 
 **Arizani bekor qilish.** Faqat o'zingizning «Yangi» holatidagi arizangizni, u hali ishga olinmagan bo'lsa, bekor qilish mumkin. Bu bot chatida, «📋 Mening arizalarim» bo'limida qilinadi. Mini-ilovada bekor qilish tugmasi yo'q. Agar ijrochi allaqachon tayinlangan bo'lsa, bekor qilishni menejer bajaradi: unga ariza muloqotida yozing.
 
@@ -257,7 +265,9 @@ Asosiy amallarni bot chatidagi tugmalar bilan ham bajarish mumkin. Tasdiqlangand
 
 <img src="img/resident-bot/res-address-uz.png" alt="Manzilni tanlash" width="300"> <img src="img/resident-bot/res-confirm-uz.png" alt="Tekshirish va tasdiqlash" width="300">
 
-**Arizalarni kuzatish.** «📋 Mening arizalarim» arizalaringizni holat, toifa va davr bo'yicha filtrlar bilan ko'rsatadi.
+**Arizalarni kuzatish.** «📋 Mening arizalarim» arizalaringizni va kvartirangiz bo'yicha arizalarni holat, toifa va davr bo'yicha filtrlar bilan ko'rsatadi.
+
+**Botga shunchaki yozib bo'lmaydi.** Agar muammoni botga oddiy xabar bilan yozsangiz, ariza yaratilmaydi: bot arizani qanday berishni tushuntiradi va menyuni ko'rsatadi. «📝 Ariza yaratish» tugmasidan foydalaning.
 
 <img src="img/resident-bot/res-status-uz.png" alt="Botdagi arizalarim" width="300">
 
@@ -269,7 +279,8 @@ Agar uyning Telegram guruhi tizimga ulangan bo'lsa, unda qoidalar yozilgan xabar
 
 1. Guruhga nima bo'lganini yozing. Bot arizani taniydi va «Arizaga o‘xshaydi… Ariza yaratilsinmi?» deb so'raydi, «Ha», «Yo'q», «📍 Boshqa manzil» tugmalari bilan.
 2. Faqat xabar muallifi javob bera oladi, o'ylash uchun bir soat beriladi.
-3. Manzil profilingizdan olinadi. Bot guruhda kvartira raqamini ko'rsatmaydi.
+3. Manzil profilingizdan olinadi. Bot guruhda kvartira raqamini ko'rsatmaydi. Agar xabarda boshqa manzilni aytgan bo'lsangiz, bot arizani qaysi manzilga rasmiylashtirishni qayta so'raydi.
+4. Agar guruhda mavzular yoqilgan bo'lsa, bot arizalarni faqat bitta mavzudan qabul qilishi mumkin — u mahkamlangan xabarda ko'rsatilgan.
 
 Agar guruhda teg rejimi yoqilgan bo'lsa, bot faqat `#заявка`, `#ариза`, `#ariza` yoki `#zayavka` tegi bor xabarlarga javob beradi.
 
@@ -284,6 +295,8 @@ Agar guruhda teg rejimi yoqilgan bo'lsa, bot faqat `#заявка`, `#ариза
 | «Kontaktni ulashish uchun Telegramni yangilang» | Telegram'ni ilovalar do'konida yangilang va ro'yxatdan o'tishni qaytadan oching |
 | «Bot hali kontaktingizni olmadi» | Bir necha soniya kuting va «Yana tekshirish» tugmasini bosing |
 | Ariza yaratishda «Mavjud manzillar yo'q» | Kvartira hali tasdiqlanmagan. Menejerga murojaat qiling |
+| Ro'yxatdan o'tish uzoq vaqt tasdiqlanmayapti | Telefon raqamingizni yuborganingizni va kvartira hujjatini yuklaganingizni tekshiring; so'ng menejerga murojaat qiling |
+| Botga muammo haqida yozdingiz, lekin ariza yo'q | Oddiy xabar arizaga aylanmaydi. «📝 Ariza yaratish» tugmasini bosing |
 | «Manzil o'zgardi — qaytadan tanlang» | Manzillaringiz ro'yxati yangilandi. Manzilni yana tanlang, qolgani saqlangan |
 | «Fayl juda katta» | Qaytadan suratga oling yoki boshqa rasm tanlang |
 | «So'rovlar juda ko'p» | Bir daqiqa kuting va takrorlang |

@@ -1,6 +1,6 @@
 # Ijrochi uchun qo'llanma
 
-> _Oxirgi tahrir: 2026-10-31_ · DOCX: `ProFK_Инструкция_исполнителя_v2.0.0_2026-10-31_uz.docx`
+> _Oxirgi tahrir: 2026-12-05_ · DOCX: `ProFK_Инструкция_исполнителя_v2.0.0_2026-12-05_uz.docx`
 >
 > 🇷🇺 На русском: [03-executor.md](03-executor.md)
 
@@ -105,6 +105,31 @@ Ijrochining asosiy menyusi: «🔄 Smena», «📋 Mening smenalarim», «📋 M
 
 **Eslatma.** Soat 18:00 da va smena tugagandan keyin, agar ishdagi arizalaringiz qolgan bo'lsa, bot «🔔 Yopilmagan arizalar: N» deb eslatadi. Bitta ariza bo'yicha — kuniga bir martadan ko'p emas.
 
+## Suv va isitishni o'chirish (santexniklar uchun)
+
+Suv yoki isitishni yopdingizmi — bu haqda aholiga o'zingiz, bitta tugma bilan xabar bering. «Suvni o'chirdim» tugmasini faqat santexnik ko'radi, u faqat faol smenada ishlaydi; smenadan tashqarida ilova «Avval smenani boshlang» deb yozadi. Tugma mini-ilovada, oddiy va sodda rejimda bor. Bot chatida bunday tugma yo'q.
+
+1. Smena ekranida «Suvni o'chirdim» tugmasini bosing.
+2. Uchta savolga javob bering: «Nima o'chirildi?» (suv yoki isitish), «Qaysi uylarda?», «Qancha vaqtga?» (1 soat, 2 soat, 4 soat, kun oxirigacha, «Bilmayman»).
+3. «Aholiga xabar berilsinmi?» savolini tasdiqlang. Tanlangan uylar aholisi darhol Telegramda xabar oladi, menejerlar ham.
+4. Ta'minot tiklanganda «Suv yoqildi» yoki «Isitish yoqildi» tugmasini bosing va tasdiqlang. Aholi ikkinchi xabarni oladi.
+
+O'chirishni uni e'lon qilgan kishi (smenadan keyin ham) yoki smenadagi istalgan santexnik yopa oladi. Unutgan bo'lsangiz, bot eslatadi: «O'chirish muddati tugadi… Yoqildimi?» yoki «Smena tugadi, lekin o'chirish yopilmagan» — xabardagi «✅ Yoqildi» tugmasini bosing.
+
+| Nimani ko'ryapsiz | Bu nimani anglatadi |
+| --- | --- |
+| «Bu uy bo'yicha allaqachon e'lon qilingan» | Bu uy bo'yicha shunday o'chirish allaqachon ochiq, ikkinchi marta e'lon qilish shart emas |
+| «Faqat santexnik e'lon qiladi» | Sizda «santexnik» ixtisosligi yo'q — menejerga murojaat qiling |
+| «Bir soatda juda ko'p e'lon» | Bir soatda oltitadan ko'p e'lon mumkin emas; kuting yoki menejerga xabar bering |
+| «Faqat muallif yoki smenadagi santexnik yopa oladi» | Smenani boshlang yoki muallifdan so'rang |
+
+Elektr, gaz va internet o'chirilishini menejer e'lon qiladi.
+
+## Tozalash va qo'ng'iroq bo'yicha arizalar
+
+- **Farroshlarga.** Podyezdlarni tozalash topshiriqlari — mini-ilovaning «Tozalash» bo'limida. Ishlash va suratga olish tartibi alohida qo'llanmada: [cleaning-cleaner.uz.md](cleaning-cleaner.uz.md).
+- **Dispetcherlarga.** Agar sizga «Dispetcher» roli berilgan bo'lsa, bot menyusida «📞 Qo'ng'iroq bo'yicha ariza» tugmasi bor: qo'ng'iroq qiluvchining telefoni, ma'lumotnomadagi manzil, nima bo'lgani, tavsif, shoshilinchlik. Tizim yashovchini faqat to'liq telefon raqami bo'yicha qidiradi.
+
 ## Yakunlangandan keyin nima bo'ladi
 
 1. Ariza «Bajarildi» holatiga o'tadi va menejerga tekshiruvga ketadi.
@@ -120,7 +145,7 @@ Xodimlar ishchi guruh orqali yaratgan arizalar yashovchiga qabulga yuborilmaydi:
 | Yangi | Agar ariza guruhingiz pulida bo'lsa, olish |
 | Jarayonda | Xarid, materiallarni hisobdan chiqarish, yakunlash, muammo haqida xabar berish |
 | Xarid | Materiallar olinganda ishga qaytarish |
-| Aniqlashtirish | Yashovchining javobini kutish, keyin ishga qaytarish |
+| Aniqlashtirish | Yashovchining javobini kutish, keyin ishga qaytarish. Menejer bunday arizani sizga darhol tayinlashi mumkin — unda u «Jarayonda» holatida keladi |
 | Bajarildi | Menejer tekshiruvini kutish |
 | Qaytarildi | Menejer qarorini kutish |
 

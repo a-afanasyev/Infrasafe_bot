@@ -1,9 +1,11 @@
 # UK Management — модель данных
 
-> _Последнее редактирование: 2026-10-31_
+> _Последнее редактирование: 2026-12-05_
 
 **Назначение:** обзор доменов данных, ERD по доменам, ключевые связи и инварианты.
-**Источник истины:** SQLAlchemy-модели `uk_management_bot/database/models/*.py` + миграции `alembic/versions/` (история сжата в baseline PRC-05; **head = `028`**, `alembic/versions/0028_news_watch.py`).
+**Источник истины:** SQLAlchemy-модели `uk_management_bot/database/models/*.py` + миграции `alembic/versions/` (история сжата в baseline PRC-05; **head = `038`**: 019–028 — ниже в шапке, 029–038 — в §9).
+
+⚠️ Таблицы модулей, добавленных после 028 («Новости и уведомления», «Уборка», «Паспорт дома», владельцы лицевых счетов), в диаграммы ниже не влиты — их схема описана в документах модулей (§9).
 **Актуальные ER-диаграммы всех четырёх хранилищ** (основная БД + access-домен + `uk_media` + ресурсы) — [ARCHITECTURE_DIAGRAMS.md §3](ARCHITECTURE_DIAGRAMS.md).
 
 ⚠️ Изменения после 2026-07-06, ещё не влитые в диаграммы ниже:
@@ -109,7 +111,7 @@ erDiagram
 - Роль пользователя = jsonb-массив `users.roles` + текущая `users.active_role` (режим меню, прав не даёт). Права — действия каталога (`authz/catalog.py`) с переопределениями в `rbac_*`. **Колонки `users.role` нет** — удалена до baseline PRC-05, не использовать.
 - `users.status='blocked'` блокирует доступ к API (`get_current_user`, `api/dependencies.py`); `pending` не блокируется на уровне auth, отсекается действиями с `approved_only` (`require_action`).
 - `access_rights` (уровень подачи заявок) — **не путать с доменом access_control** (СКУД/шлагбаумы); это разные подсистемы с похожими именами.
-- Web-сессия: `refresh_tokens.token_hash` (SHA-256 значения), ротация при `/refresh`, каскадное удаление вместе с пользователем.
+- Web-сессия: `refresh_tokens.token_hash` (SHA-256 значения), ротация при `/refresh`, каскадное удаление вместе с пользователем. Смена пароля отзывает остальные сессии; просроченные и отозванные более 30 дней назад строки удаляет суточный цикл (`services/outbox_retention.purge_dead_refresh_tokens`, A13-06).
 - **Документы жителя** (миграция 026): новые лежат в media-service зашифрованными (AES-256-GCM, AAD = uuid:user:type), ключ — в строке `user_documents`; CHECK `ck_user_documents_storage_xor` — либо легаси `file_id`, либо полная тройка `media_id`+`encryption_key`+`document_uuid`. Документы живут, только пока проверка открыта (`verification_status` ∈ pending/requested, `deleted_at IS NULL`): любое закрытие проверки или удаление пользователя удаляет строки в той же транзакции (`services/document_purge`), страховка — триггер `trg_users_purge_closed_verification_documents`. Удаление строки = уничтожение ключа: документ недоступен в live-системе (ключ ещё живёт в WAL/бэкапах до их ротации).
 
 ---
@@ -463,7 +465,17 @@ erDiagram
 
 ## 9. Alembic
 
-- **Head:** `028` (история сжата: baseline `001` + seed `002` — PRC-05; список 019–028 — в шапке документа). CI-гейт дрейфа — `alembic upgrade head` + `alembic check`.
+- **Head:** `038` (история сжата: baseline `001` + seed `002` — PRC-05; 019–028 — в шапке документа). Миграции 029–038:
+
+  | Миграция | Что добавляет | Документ |
+  |---|---|---|
+  | 029, 031, 035 | `users`: когда запрошен номер, когда отправлено видео о регистрации, согласие на обработку ПДн | — |
+  | 032 | роль «Диспетчер» | [RBAC.md](RBAC.md) |
+  | 030 | владельцы лицевых счетов (Mening Uyim) в карточке жителя | — |
+  | 033 | «Новости и уведомления» | [NOTICES.md](NOTICES.md) |
+  | 034, 038 | «Уборка»; площади мест общего пользования (`cleaning_building_settings.areas`) | [CLEANING_MODULE.md](../CLEANING_MODULE.md) |
+  | 036 | «Паспорт дома» (четыре таблицы) | [PASSPORT_MODULE.md](../PASSPORT_MODULE.md) |
+  | 037 | `yards.has_underground_parking` | §5 |
 - Миграции применяет **только one-shot сервис `migrate`** под ролью-владельцем
   схемы (PR-7); api/access-api на старте делают read-only preflight
   (drift ⇒ отказ старта). Рутина — `.claude/skills/uk-deploy/SKILL.md`.

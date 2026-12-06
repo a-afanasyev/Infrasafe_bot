@@ -1,6 +1,6 @@
 # CLAUDE.md — UK Management System
 
-> _Последнее редактирование: 2026-10-12_
+> _Последнее редактирование: 2026-12-05_
 
 ## Scope
 
@@ -34,8 +34,8 @@
 - **Модуль «Лифты»** (`/api/v2/elevators`, миграции 017/018): DARK за `ELEVATORS_ENABLED` (бот+API, одинаково для обоих сервисов) и `VITE_ELEVATORS_ENABLED` (фронт, build-arg); префикс НЕ заявлен в edge-allowlist — заявить на обеих площадках ДО включения. Детали → `docs/ELEVATORS_MODULE.md`.
 - **ИИ-менеджер** (`mode="ai"` автоменеджера): DARK за `AI_MANAGER_ENABLED` (бот+API), общий `ANTHROPIC_API_KEY`; LLM только триаж текста, исполнитель — rule-engine; общий LLM-клиент `services/llm/`. Детали → `docs/tech/AI_MANAGER.md`.
 - **Мониторинг отключений** (`/api/v2/news-watch`, миграция 028, контейнер `uk-news-watcher` = Telethon-юзербот за профилем `news-watch`): DARK за `NEWS_WATCH_ENABLED` (api) и `VITE_NEWS_WATCH_ENABLED` (фронт, build-arg); префикс НЕ заявлен в edge-allowlist — заявить на обеих площадках ДО включения. Детали → `docs/tech/NEWS_WATCH.md`.
-- **Модуль «Уборка»** (`/api/v2/cleaning`, миграция 034): за `CLEANING_ENABLED` (бот+API) и `VITE_CLEANING_ENABLED` (фронт, build-arg), включён на обеих площадках с 2026-11-16; префикс заявлен в edge-allowlist обеих площадок; медиа-сервис выкатывать ДО API. Первый этаж снимается тремя точками. Детали → `docs/CLEANING_MODULE.md`, инструкции → `docs/manuals/cleaning-*.md`.
-- **Модуль «Паспорт дома»** (`/api/v2/passports`, миграция 036, форма №3824): DARK за `PASSPORT_ENABLED` (бот+API) и `VITE_PASSPORT_ENABLED` (фронт, build-arg); префикс НЕ заявлен в edge-allowlist — заявить на обеих площадках ДО включения; медиа-сервис выкатывать ДО API. Изменение схемы = `SCHEMA_VERSION`+1; после начала заполнения `alembic downgrade` не выполнять. Детали → `docs/PASSPORT_MODULE.md`, инструкции → `docs/manuals/passport-*.md`.
+- **Модуль «Уборка»** (`/api/v2/cleaning`, миграции 034/038): за `CLEANING_ENABLED` (бот+API) и `VITE_CLEANING_ENABLED` (фронт, build-arg), включён на обеих площадках с 2026-11-16; префикс заявлен в edge-allowlist обеих площадок; медиа-сервис выкатывать ДО API. Первый этаж снимается тремя точками; нагрузка уборщиц — этажи + м² МОП (площади грузит `dbops/cleaning_areas_import`). Детали → `docs/CLEANING_MODULE.md`, инструкции → `docs/manuals/cleaning-*.md`.
+- **Модуль «Паспорт дома»** (`/api/v2/passports`, миграция 036, форма №3824): за `PASSPORT_ENABLED` (бот+API) и `VITE_PASSPORT_ENABLED` (фронт, build-arg), включён на обеих площадках с 2026-11-21; префикс заявлен в edge-allowlist обеих площадок; ⚠️ в `deploy/frontend-flags/*.args` флаг пуст — сборка фронта из registry раздел спрячет; медиа-сервис выкатывать ДО API. Паспорт только на дом (паспорта двора нет). Изменение схемы = `SCHEMA_VERSION`+1; после начала заполнения `alembic downgrade` не выполнять. Детали → `docs/PASSPORT_MODULE.md`, инструкции → `docs/manuals/passport-*.md`.
 - **Не коммитить** без явной просьбы.
 - **Не пушить** без явной просьбы.
 - **Секреты** (`.env`, ключи, Doppler-токены) — никогда не коммитить, не выводить.

@@ -1,6 +1,6 @@
 # UK Management — техническая архитектура
 
-> _Последнее редактирование: 2026-10-31_
+> _Последнее редактирование: 2026-12-05_
 
 > Техническое описание системы: компоненты монорепо, развёртывание, потоки
 > данных, аутентификация и локализация. Продуктовый обзор — в
@@ -338,13 +338,21 @@ API отвечает единым 404) и build-флагом `VITE_ELEVATORS_ENA
   `api/auth/service.py`, NICE-082: сжато с 30 до 7, чтобы сузить
   окно украденного refresh-токена); TWA — 24 часа (`TWA_REFRESH_TOKEN_EXPIRE_HOURS`), т.к. Telegram
   WebView ненадёжно хранит cookie и TWA работает по Bearer в теле ответа.
+  Смена пароля отзывает остальные сессии пользователя (текущая остаётся);
+  просроченные и отозванные более 30 дней назад токены удаляет суточный цикл
+  (`services/outbox_retention.purge_dead_refresh_tokens`, A13-06).
+- **Данные входа Telegram**: `auth_date` не старше 300 с и не дальше 60 с в
+  будущем; `initData` без поля `user` отклоняется (A14-04, `api/auth/service.py`).
 - **Fail-closed**: весь auth-роутер закрывается при деградации rate-limit
   backend (`auth_ratelimit_guard` — зависимость всего `router`).
 - **Доступ**: только `user.status == "approved"`; иначе 403 (проверка в
   каждом входе: `login_telegram_widget`, `login_twa`, `login_password`,
   `verify_login_otp`).
 
-Прочие защиты API (`api/main.py`): security-заголовки на каждом ответе
+Прочие защиты API (`api/main.py`): ввод, отвергнутый драйвером БД (NUL-байт,
+число вне диапазона типа), превращается в 422 общим обработчиком
+(`api/db_error_handlers.py`, A14-03; остальные ошибки базы остаются 500),
+security-заголовки на каждом ответе
 (middleware `security_headers`), CORS по явному списку origin
 (`CORSMiddleware` с `allowed_origins` из `settings.CORS_ORIGINS`),
 интерактивная OpenAPI-документация отключена в прод (`_docs_kwargs`;

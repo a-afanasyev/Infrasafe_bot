@@ -1,6 +1,6 @@
 # Yo'laklarni tozalash — farrosh uchun qo'llanma
 
-> _Oxirgi tahrir: 2026-11-16._
+> _Oxirgi tahrir: 2026-12-05._
 
 Tozalashni surat bilan belgilaysiz. **Qavatni yuvdingizmi — qavatni suratga oling.** Surat qavat
 tozalanganligining belgisi hisoblanadi.
@@ -12,6 +12,7 @@ tozalanganligining belgisi hisoblanadi.
 - Botga chatda yuborilgan suratlar **qabul qilinmaydi**.
 - Birinchi qavatda — uchta surat: **«1-kirish»**, **«2-kirish»** va **«Lift oldi maydoni»**.
 - Keyingi har bir qavatda — bitta surat. Topshiriqda lift bo'lsa — lift kabinasining surati ham kerak.
+- Topshiriqda **«Avtoturargohga chiqish»**, **«Yong'in zinapoyasi»** yoki **«−1-qavat»** bo'lsa — ularning o'z tugmalari bor, ularni ham suratga oling.
 
 ## Tozalashni qanday ochish kerak
 

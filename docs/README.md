@@ -1,6 +1,6 @@
 # 📚 UK Management — документация
 
-> _Последнее редактирование: 2026-10-31_
+> _Последнее редактирование: 2026-12-05_
 
 Индекс. Актуальность каждого документа — в **[DOCUMENTATION_STATUS.md](DOCUMENTATION_STATUS.md)**
 (матрица 🟢/🟡/🔴/⚫).
@@ -38,12 +38,15 @@
 - [tech/RBAC.md](tech/RBAC.md) — права через действия каталога, админка «Роли и права», выкатка и откат
 - [tech/AI_MANAGER.md](tech/AI_MANAGER.md) — ИИ-менеджер (DARK за `AI_MANAGER_ENABLED`)
 - [tech/NEWS_WATCH.md](tech/NEWS_WATCH.md) — мониторинг отключений (DARK за `NEWS_WATCH_ENABLED`)
+- [tech/NOTICES.md](tech/NOTICES.md) — раздел «Новости и уведомления», рассылка, отключения
 - [tech/ARCHITECTURE_DIAGRAMS.md](tech/ARCHITECTURE_DIAGRAMS.md) — диаграммы (контейнеры, модули, ER)
 - [tech/PAYMENT_CONTROL.md](tech/PAYMENT_CONTROL.md) — контроль платежей
 - [tech/MEDIA_SERVICE.md](tech/MEDIA_SERVICE.md) — media-service: эндпоинты, потребители, ручной поиск фото через VPN
 - [tech/openapi.json](tech/openapi.json) — снапшот OpenAPI `/api/v2/*`
 - [MATERIALS_MODULE.md](MATERIALS_MODULE.md) — модуль «Склад материалов» (FIFO)
 - [ELEVATORS_MODULE.md](ELEVATORS_MODULE.md) — модуль «Лифты»
+- [CLEANING_MODULE.md](CLEANING_MODULE.md) — модуль «Уборка»: план, фото, нагрузка в этажах и м²
+- [PASSPORT_MODULE.md](PASSPORT_MODULE.md) — модуль «Паспорт дома» (форма №3824); соответствие полей — [PASSPORT_FORM_MAPPING.md](PASSPORT_FORM_MAPPING.md)
 - [ASSETS_MODULE.md](ASSETS_MODULE.md) — ТЗ модуля «Учёт ассетов» (не реализовано)
 - [access-control/TECHNICAL_SPEC.md](access-control/TECHNICAL_SPEC.md) — контроль доступа (ANPR/пропуска)
 
@@ -51,6 +54,7 @@
 DOCX для заказчика + текстовая часть в Markdown (житель, менеджер, исполнитель,
 обходчик, охрана, администраторы, общая справка и FAQ).
 - [guides/SHIFTS.md](guides/SHIFTS.md) — ревью смен с находками (на него ссылается код)
+- Инструкции по модулям там же: уборка (менеджер, уборщица RU/UZ), паспорт дома (менеджер, инженер), листовка жителя и видеоинструкции (`manuals/poster/`, `manuals/video/`)
 
 **Эксплуатация и разработка**
 - [../README.md](../README.md) — быстрый старт, миграции (`migrate`), тесты (`make test-ci`)

@@ -16,8 +16,10 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 VERSION = "v2.0.0"
-DATE = "2026-10-31"
-REFERENCE_DOC = HERE / f"ProFK_Инструкция_менеджера_УК_{VERSION}_{DATE}.docx"
+DATE = "2026-12-05"
+# DOCX менеджера ручной и обновляется отдельно — дата образца стилей своя.
+REFERENCE_DATE = "2026-10-31"
+REFERENCE_DOC = HERE / f"ProFK_Инструкция_менеджера_УК_{VERSION}_{REFERENCE_DATE}.docx"
 
 # md-источник → (имя DOCX без версии, язык pandoc)
 MANUALS: dict[str, tuple[str, str]] = {

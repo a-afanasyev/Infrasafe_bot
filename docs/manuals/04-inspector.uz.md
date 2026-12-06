@@ -1,6 +1,6 @@
 # Nazoratchi (aylanib chiquvchi) uchun qo'llanma
 
-> _Oxirgi tahrir: 2026-10-31_ · DOCX: `ProFK_Инструкция_обходчика_v2.0.0_2026-10-31_uz.docx`
+> _Oxirgi tahrir: 2026-12-05_ · DOCX: `ProFK_Инструкция_обходчика_v2.0.0_2026-12-05_uz.docx`
 >
 > 🇷🇺 На русском: [04-inspector.md](04-inspector.md)
 
