@@ -398,7 +398,6 @@ ASSIGNMENT: dict[str, dict] = {
     "A11-REV-01": A(pkg="AUD11-CODE", status="actionable", method="review-2026-11-07", services="media-service, api, access-api", note="ключи media-service со списком разрешённых категорий (кандидат из IDOR-ревью, в бэклог не попал)"),
     # Аудит #12 (2026-11-16, ПДн и безопасность). Закрыты: A12-04 (токены недействительны),
     # A12-06/07/08/11 (PR #749). A12-17 = HOST-11-02 в A11-EXT-01, отдельно не ведётся.
-    "A12-01": A(pkg="AUD12-PD", status="actionable", method="owner-decision-2026-12-08", services="compose, Doppler обеих площадок, api, bot", note="решение 2026-12-08: оператор «Pro Facility Kommunal»; MANAGEMENT_COMPANY_NAME пробросить в compose app+api, задать в Doppler обеих площадок"),
     "A12-02": A(pkg="AUD12-PD", status="deferred", method="owner-decision-2026-11-16", services="api, bot", note="понижен до P3: в ИИ-модель идёт только текст заявки с маскированными телефонами; остаток — назвать передачу в политике (A12-13)"),
     "A12-03": A(pkg="AUD12-PD", status="actionable", method="owner-decision-2026-12-08", services="api, bot, БД", note="P1, решение 2026-12-08: обезличивание профиля, заявки остаются; житель просит в боте, менеджер подтверждает"),
     "A12-09": A(pkg="AUD12-PD", status="actionable", method="owner-decision-2026-12-08", services="api, bot, media-service, Redis", note="решение 2026-12-08: заявки 5 лет, уведомления и события пропусков 1 год, диалоги бота 7 дней; первый выпуск в режиме подсчёта"),
