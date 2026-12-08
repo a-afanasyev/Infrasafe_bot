@@ -64,6 +64,8 @@ profk — `infrasafe-backup-metrics.timer` → node_exporter textfile
 
 ## Разовый дамп перед рискованной операцией
 
+Перед выкаткой с миграциями дамп снимает `scripts/deploy-host.sh` (A13-04): `~/db-backups/<база>_pre-<коммит>_<ревизия>_<время>.dump.age`, права 600, шифрование `age` тем же публичным ключом, что у копий пира (расшифровка — только ключом владельца, см. выше); дампы старше 30 дней сценарий удаляет сам. Руками — для прочих рискованных операций:
+
 ```bash
 # profk (main): под uk_admin, формат -Fc, файл в $HOME
 docker exec uk-postgres pg_dump -U uk_admin -Fc profk_management > ~/backups/pre-<что>.dump

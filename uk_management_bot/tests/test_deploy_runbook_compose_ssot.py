@@ -29,7 +29,9 @@ DEPLOY_DOCS = (
     REPO_ROOT / "docs" / "tech" / "ARCHITECTURE.md",
     REPO_ROOT / "docs" / "tech" / "ARCHITECTURE_DIAGRAMS.md",
     REPO_ROOT / "docker-compose.profk.yml",
+    REPO_ROOT / "scripts" / "deploy-host.sh",
 )
+DEPLOY_SCRIPT = REPO_ROOT / "scripts" / "deploy-host.sh"
 # dev-стек — не прод-площадка, в таблицу не входит.
 NON_PROD_OVERLAYS = {"docker-compose.dev.yml"}
 PROFK = "docker-compose.profk.yml"
@@ -114,6 +116,19 @@ def test_compose_variable_is_guarded(doc: Path):
         pytest.skip(f"{doc.name} не смонтирован")
     offenders = unguarded_compose_blocks(doc.read_text(encoding="utf-8"))
     assert not offenders, f"{doc.name}: блоки с $COMPOSE без guard: {offenders}"
+
+
+def test_deploy_script_compose_matches_site_table():
+    """scripts/deploy-host.sh (A13-04) несёт наборы `-f` литералами — они обязаны
+    совпадать с таблицей SKILL, иначе сценарий поднимет стек без overlay."""
+    import re
+
+    script = DEPLOY_SCRIPT.read_text(encoding="utf-8")
+    in_script = dict(re.findall(r'^\s*(infrasafe|profk)\)\s*\n[^\n]*\n\s*COMPOSE="([^"]+)"', script, re.M))
+    assert set(in_script) == {"infrasafe", "profk"}, f"в сценарии не найдены обе площадки: {in_script}"
+    for row in _site_table(SKILL.read_text(encoding="utf-8")):
+        cfg, compose = re.findall(r"`([^`]+)`", row)[:2]
+        assert in_script.get(cfg) == compose, f"{cfg}: сценарий {in_script.get(cfg)!r} ≠ SKILL {compose!r}"
 
 
 def test_gate_catches_synthetic_violation():
