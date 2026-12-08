@@ -11,7 +11,7 @@ pytest-cov==4.1.0
 # переформатирования нет.
 ruff==0.15.17
 mypy==1.7.1
-pre-commit==3.6.0
+pre-commit==4.7.0
 coverage==7.3.2
 aiosqlite==0.20.0
 # AUD5-PRAC-9 / AUD5-DEP-1 (2026-07-26): удалены `flake8==6.1.0` (полностью
