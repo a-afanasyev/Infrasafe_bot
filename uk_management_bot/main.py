@@ -1,4 +1,6 @@
 import asyncio
+from datetime import timedelta
+
 from aiogram import Bot, Dispatcher
 from aiogram.fsm.storage.memory import MemoryStorage
 from aiogram.types import ErrorEvent
@@ -450,7 +452,9 @@ async def main():
     if not settings.DEBUG and settings.REDIS_URL:
         try:
             from aiogram.fsm.storage.redis import RedisStorage
-            storage = RedisStorage.from_url(settings.REDIS_URL)
+            # A12-09: состояния диалогов живут не дольше FSM_TTL_DAYS (решение владельца — 7 дней).
+            fsm_ttl = timedelta(days=settings.FSM_TTL_DAYS)
+            storage = RedisStorage.from_url(settings.REDIS_URL, state_ttl=fsm_ttl, data_ttl=fsm_ttl)
             logger.info("FSM storage: Redis")
         except Exception as e:
             logger.warning(f"Redis FSM storage unavailable, falling back to MemoryStorage: {e}")

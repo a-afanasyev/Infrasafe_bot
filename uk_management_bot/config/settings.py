@@ -287,6 +287,12 @@ class Settings:
         # ARCH-114: request inventory reconciliation.
         self.INFRASAFE_REQUESTS_INVENTORY_URL = os.getenv("INFRASAFE_REQUESTS_INVENTORY_URL", "")
         self.RECONCILE_REQUESTS_ENABLED = os.getenv("RECONCILE_REQUESTS_ENABLED", "false").lower() == "true"
+        # A12-09 (решение владельца 2026-12-08): сроки хранения. Первый выпуск —
+        # режим подсчёта; удаление включается отдельным решением (RETENTION_DRY_RUN=false).
+        self.RETENTION_DRY_RUN = os.getenv("RETENTION_DRY_RUN", "true").lower() != "false"
+        self.RETENTION_NOTIFICATIONS_DAYS = int(os.getenv("RETENTION_NOTIFICATIONS_DAYS", "365"))
+        self.RETENTION_REQUESTS_YEARS = int(os.getenv("RETENTION_REQUESTS_YEARS", "5"))
+        self.FSM_TTL_DAYS = int(os.getenv("FSM_TTL_DAYS", "7"))
         # ARCH-114 (H-4): shared secret for the inventory endpoint's
         # service-token gate. Dormant by default — empty means no header.
         self.INFRASAFE_INVENTORY_TOKEN = os.getenv("INFRASAFE_INVENTORY_TOKEN", "")
