@@ -366,8 +366,8 @@ ASSIGNMENT: dict[str, dict] = {
     # A10-HOST-03 закрыт 2026-10-24 (daemon.json на 105, prune; диск 91→58 %).
     # A10-HOST-04 снят (wontfix) 2026-11-05: принятый риск: ротацию токена владелец отклонил 2026-10-24, история очищена.
     # A10-HOST-05 закрыт 2026-11-05: передано в бэклог InfraSafe 2026-11-05 (образы PG/WireGuard/Mosquitto/Alloy).
-    "A10-HOST-06": A(pkg="AUD10-HOST", status="actionable", method="verified-host-2026-11-09", services="хост profk", note="2026-11-09: устаревшая строка PermitRootLogin в основном sshd_config закомментирована (конфиг проверен, вход проверен). Остаток — сторонний ключ в authorized_keys: уточнить владельца у InfraSafe и удалить, если не нужен"),
-    "A10-HOST-07": A(pkg="AUD10-HOST", status="deferred", method="owner-decision-2026-11-05", services="compose, хосты", note="сужено 2026-11-05: payment-часть сделана; остаток — uk-internal на 105, в окно обслуживания 105"),
+    "A10-HOST-06": A(pkg="AUD10-HOST", status="no-pr", method="owner-decision-2026-12-08", services="хост profk", note="решение 2026-12-08: sudo с паролем как на 105, ключ из /root убрать; окно на хосте вместе с A13-02"),
+    # A10-HOST-07 закрыт 2026-11-07 (PR #714 + payment-часть этапа 2); оба хоста verified 2026-12-08.
     # A10-HOST-08 закрыт 2026-11-09: profk: 5 оставшихся .env.bak* уничтожены shred по «да» владельца (/opt/infrasafe ×2 к этому дню уже убраны), на хосте 0; 105: карантин ~/quarantine-a11-20261105 удалён.
     # A10-HOST-09 закрыт 2026-11-06: fail2ban на обоих: override journalmatch _SYSTEMD_UNIT=ssh.service (штатный фильтр Debian 12 искал sshd.service — 0 банов за всё время); profk проверен тестовым входом.
     # A10-HOST-10 закрыт 2026-11-05: передано в бэклог InfraSafe 2026-11-05 (живой nginx.profk.conf в репо, .bak, 404 на dotfiles).
@@ -390,11 +390,44 @@ ASSIGNMENT: dict[str, dict] = {
     # A10-INT-13 закрыт 2026-11-06: PR #705: ветка notes-append без проверки актора удалена.
     # A10-INT-14 закрыт 2026-11-06: PR #705 (сужено): выдача manager в боте уведомляет суперадминов, имена экранированы, тест.
     # Аудит #11 (2026-11-05, площадка infrasafe.uz). A11-CODE-01 закрыт PR фазы 2.
-    "A11-CODE-02": A(pkg="AUD11-CODE", status="actionable", method="review-2026-11-06", services="api", note="рассылка news-watch: постоянные ошибки доставки → done вместо failed"),
-    "A11-HOST-02": A(pkg="AUD11-HOST", status="no-pr", method="host-2026-11-05", services="хост 105", note="shred карантина ≥2026-11-06; решения по archive-adhoc, ~/pgsql, висячим томам"),
+    # A11-CODE-02 закрыт 2026-11-10 (PR #721); маркер в документе проставлен 2026-12-08.
+    "A11-HOST-02": A(pkg="AUD11-HOST", status="no-pr", method="verified-host-2026-12-08", services="хост 105", note="сужено 2026-12-08: карантина и висячих томов нет; остаток — решение по ~/pgsql и последнему файлу archive-adhoc"),
     "A11-EXT-01": A(pkg="AUD11-EXT", status="actionable", method="audit11-2026-11-05", services="InfraSafe compose/edge/app", note="внешнее репо; HOST-11-02 env postgres, N-04 origin, мелочи edge (фаза 4)"),
     "A11-DNS-01": A(pkg="AUD11-HOST", status="no-pr", method="ext-2026-11-05", services="DNS", note="www → Wix без серта при HSTS includeSubDomains; fountain/mail висячие"),
     "A11-DEC-01": A(pkg="AUD11-CODE", status="deferred", method="owner-decision-2026-11-07", services="api, InfraSafe", note="CODE-11-03/04/07 — риск принят; остаток — ротация TELEMETRY_HMAC_SECRET при ближайшей перепрошивке контроллеров"),
+    "A11-REV-01": A(pkg="AUD11-CODE", status="actionable", method="review-2026-11-07", services="media-service, api, access-api", note="ключи media-service со списком разрешённых категорий (кандидат из IDOR-ревью, в бэклог не попал)"),
+    # Аудит #12 (2026-11-16, ПДн и безопасность). Закрыты: A12-04 (токены недействительны),
+    # A12-06/07/08/11 (PR #749). A12-17 = HOST-11-02 в A11-EXT-01, отдельно не ведётся.
+    "A12-01": A(pkg="AUD12-PD", status="actionable", method="owner-decision-2026-12-08", services="compose, Doppler обеих площадок, api, bot", note="решение 2026-12-08: оператор «Pro Facility Kommunal»; MANAGEMENT_COMPANY_NAME пробросить в compose app+api, задать в Doppler обеих площадок"),
+    "A12-02": A(pkg="AUD12-PD", status="deferred", method="owner-decision-2026-11-16", services="api, bot", note="понижен до P3: в ИИ-модель идёт только текст заявки с маскированными телефонами; остаток — назвать передачу в политике (A12-13)"),
+    "A12-03": A(pkg="AUD12-PD", status="actionable", method="owner-decision-2026-12-08", services="api, bot, БД", note="P1, решение 2026-12-08: обезличивание профиля, заявки остаются; житель просит в боте, менеджер подтверждает"),
+    "A12-09": A(pkg="AUD12-PD", status="actionable", method="owner-decision-2026-12-08", services="api, bot, media-service, Redis", note="решение 2026-12-08: заявки 5 лет, уведомления и события пропусков 1 год, диалоги бота 7 дней; первый выпуск в режиме подсчёта"),
+    "A12-10": A(pkg="AUD12-EXT", status="actionable", method="audit12-2026-11-16", services="InfraSafe", note="внешнее репо: бессрочное хранение payload заявок UK в журнале интеграции"),
+    "A12-12": A(pkg="AUD12-PD", status="no-pr", method="audit12-2026-11-16", services="хосты, задание бэкапа", note="локальные копии БД не шифруются (копии у пира — шифруются)"),
+    "A12-13": A(pkg="AUD12-PD", status="no-pr", method="audit12-2026-11-16", services="—", note="документы по ПДн: политика, перечень баз, ответственный, регламент — владелец/юрист"),
+    "A12-14": A(pkg="AUD12-PD", status="no-pr", method="code-2026-12-05", services="group-intake-bot", note="смягчено PR #754 (приём из одной темы, режим тега); остаток — закреп-уведомление при запуске в группе жителей"),
+    "A12-16": A(pkg="AUD12-EXT", status="actionable", method="audit12-2026-11-16", services="InfraSafe", note="внешнее репо: администратор с известным паролем в dev-сиде"),
+    "A12-18": A(pkg="AUD12-CODE", status="actionable", method="verified-code-2026-12-08", services="CI", note="нет поиска секретов, сканирования образов и автообновления зависимостей"),
+    "A12-LEG-01": A(pkg="AUD12-PD", status="no-pr", method="audit12-2026-11-16", services="—", note="регистрация базы ПДн в Государственном реестре (уведомление через my.gov.uz) либо решение не регистрировать"),
+    "A12-P3-01": A(pkg="AUD12-CODE", status="actionable", method="verified-code-2026-12-08", services="api, bot, resource-accounting, media-service", note="низкие находки по коду пакетом: бюджеты ИИ, лимиты частоты, блокировка строки при модерации, окружение учёта ресурсов по умолчанию"),
+    "A12-P3-02": A(pkg="AUD12-CODE", status="actionable", method="verified-code-2026-12-08", services="документация", note="адреса прод-хостов, пользователь и порт SSH в публичных документах"),
+    "A12-P3-03": A(pkg="AUD12-EXT", status="actionable", method="audit12-2026-11-16", services="InfraSafe", note="внешнее репо: низкие находки пакетом"),
+    "A12-P3-04": A(pkg="AUD12-EXT", status="actionable", method="audit13-2026-11-25", services="InfraSafe edge, DNS", note="периметр: версия в ответе, 429 без Retry-After, 200 на любой путь, префиксы мимо allowlist, почтовое имя без сертификата"),
+    # Аудит #13 (2026-11-25, хосты и периметр). Закрыты: A13-01, A13-07; A13-05 — частично (остаток ведётся).
+    "A13-02": A(pkg="AUD13-HOST", status="no-pr", method="owner-decision-2026-12-08", services="хост profk", note="P1, решение 2026-12-08: личные ключи + sudo с паролем; окно на хосте с запасной сессией, sshd не трогать"),
+    "A13-03": A(pkg="AUD13-HOST", status="no-pr", method="owner-decision-2026-12-08", services="хост 105", note="решение 2026-12-08: проверить использование собственного ключа хоста и убрать запись"),
+    "A13-04": A(pkg="AUD13-CODE", status="actionable", method="verified-host-2026-12-08", services="сценарий выкатки, хосты", note="остаток: шаг «дамп 600 + шифрование + удаление старых» в процедуре выкатки; дамп выкатки 2026-12-05 создан с правами 644"),
+    "A13-05": A(pkg="AUD13-HOST", status="no-pr", method="audit13-2026-11-25", services="хосты, pg_hba двух экземпляров", note="остаток: запрет сетевого входа суперпользователя у БД InfraSafe и БД учёта ресурсов"),
+    "A13-06": A(pkg="AUD13-CODE", status="actionable", method="audit13-2026-11-25", services="api, БД", note="остаток: обезличивание удалённых пользователей — одним механизмом с A12-03"),
+    "A13-08": A(pkg="AUD13-CODE", status="actionable", method="audit13-2026-11-25", services="compose, settings", note="секреты сервисам без разделения; мешает общая eager-валидация settings"),
+    "A13-09": A(pkg="AUD13-HOST", status="no-pr", method="audit13-2026-11-25", services="хосты", note="остаток: копии authorized_keys на profk и старые файлы секретов на 105"),
+    "A13-11": A(pkg="AUD13-CODE", status="actionable", method="audit13-2026-11-25", services="compose", note="сервисы без cap_drop/no-new-privileges"),
+    "A13-12": A(pkg="AUD13-HOST", status="no-pr", method="audit13-2026-11-25", services="хосты, стек наблюдения", note="устаревшие образы наблюдения; версии PostgreSQL площадок расходятся"),
+    "A13-13": A(pkg="AUD13-HOST", status="no-pr", method="verified-host-2026-12-08", services="хосты", note="ожидающие обновления пакетов; auditd не запущен"),
+    "A13-14": A(pkg="AUD13-HOST", status="no-pr", method="audit13-2026-11-25", services="хост 105", note="права на файлы секретов стороннего стека"),
+    "A13-15": A(pkg="AUD13-HOST", status="decision", method="owner-decision-2026-12-08", services="прод-БД profk", note="решение 2026-12-08: сначала показать владельцу список тестовых учёток (роль, статус, заявки)"),
+    "A13-16": A(pkg="AUD13-CODE", status="actionable", method="verified-code-2026-12-08", services="frontend", note="i18next 25 → 26 (уязвимость средней серьёзности)"),
+    "A13-18": A(pkg="AUD13-EXT", status="actionable", method="audit13-2026-11-25", services="InfraSafe edge, api", note="внешнее репо (A13-18/19): X-Forwarded-For и телефоны в журнале доступа"),
     # A10-INT-15 закрыт 2026-11-05: тест есть: test_registration_applicant.py::test_applicant_privileged_pending_rejected_403.
     # A9-P3-32 закрыт 2026-09-23 (PR #621).
     # A9-P3-31 закрыт 2026-09-23 (PR #626).
