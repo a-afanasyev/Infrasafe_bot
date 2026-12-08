@@ -406,7 +406,6 @@ ASSIGNMENT: dict[str, dict] = {
     "A12-13": A(pkg="AUD12-PD", status="no-pr", method="audit12-2026-11-16", services="—", note="документы по ПДн: политика, перечень баз, ответственный, регламент — владелец/юрист"),
     "A12-14": A(pkg="AUD12-PD", status="no-pr", method="code-2026-12-05", services="group-intake-bot", note="смягчено PR #754 (приём из одной темы, режим тега); остаток — закреп-уведомление при запуске в группе жителей"),
     "A12-16": A(pkg="AUD12-EXT", status="actionable", method="audit12-2026-11-16", services="InfraSafe", note="внешнее репо: администратор с известным паролем в dev-сиде"),
-    "A12-18": A(pkg="AUD12-CODE", status="actionable", method="verified-code-2026-12-08", services="CI", note="нет поиска секретов, сканирования образов и автообновления зависимостей"),
     "A12-LEG-01": A(pkg="AUD12-PD", status="no-pr", method="audit12-2026-11-16", services="—", note="регистрация базы ПДн в Государственном реестре (уведомление через my.gov.uz) либо решение не регистрировать"),
     "A12-P3-01": A(pkg="AUD12-CODE", status="actionable", method="verified-code-2026-12-08", services="api, bot, resource-accounting, media-service", note="низкие находки по коду пакетом: бюджеты ИИ, лимиты частоты, блокировка строки при модерации, окружение учёта ресурсов по умолчанию"),
     "A12-P3-02": A(pkg="AUD12-CODE", status="actionable", method="verified-code-2026-12-08", services="документация", note="адреса прод-хостов, пользователь и порт SSH в публичных документах"),

@@ -19,15 +19,15 @@
 ## Агрегаты
 
 - пунктов всего (с Priority): **655**
-- закрыто маркером: **620**
-- открыто маркером: **35**
+- закрыто маркером: **621**
+- открыто маркером: **34**
 
-  - `actionable` — **17**
+  - `actionable` — **16**
   - `decision` — **1**
   - `no-pr` — **14**
   - `deferred` — **3**
 
-Из них actionable по приоритету: P1=1, P2=7, P3=9.
+Из них actionable по приоритету: P1=1, P2=6, P3=9.
 
 Значения `status`:
 
@@ -56,7 +56,6 @@
 | `A11-EXT-01` | P2 | actionable | audit11-2026-11-05 | AUD11-EXT | — | InfraSafe compose/edge/app | — | внешнее репо; HOST-11-02 env postgres, N-04 origin, мелочи edge (фаза 4) |
 | `A11-DNS-01` | P3 | no-pr | ext-2026-11-05 | AUD11-HOST | — | DNS | — | www → Wix без серта при HSTS includeSubDomains; fountain/mail висячие |
 | `A11-HOST-02` | P3 | no-pr | verified-host-2026-12-08 | AUD11-HOST | — | хост 105 | — | сужено 2026-12-08: карантина и висячих томов нет; остаток — решение по ~/pgsql и последнему файлу archive-adhoc |
-| `A12-18` | P2 | actionable | verified-code-2026-12-08 | AUD12-CODE | — | CI | — | нет поиска секретов, сканирования образов и автообновления зависимостей |
 | `A12-P3-01` | P3 | actionable | verified-code-2026-12-08 | AUD12-CODE | — | api, bot, resource-accounting, media-service | — | низкие находки по коду пакетом: бюджеты ИИ, лимиты частоты, блокировка строки при модерации, окружение учёта ресурсов по умолчанию |
 | `A12-P3-02` | P3 | actionable | verified-code-2026-12-08 | AUD12-CODE | — | документация | — | адреса прод-хостов, пользователь и порт SSH в публичных документах |
 | `A12-10` | P2 | actionable | audit12-2026-11-16 | AUD12-EXT | — | InfraSafe | — | внешнее репо: бессрочное хранение payload заявок UK в журнале интеграции |
