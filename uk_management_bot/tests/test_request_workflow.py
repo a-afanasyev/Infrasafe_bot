@@ -846,9 +846,15 @@ class TestActionTableInvariants:
         assert set(PAYLOAD_SCHEMAS) == set(Action)
 
     def test_no_transitions_out_of_terminal(self):
+        # Единственное исключение — ADMIN_RESTORE: суперадмин возвращает
+        # ОТМЕНЁННУЮ заявку в работу (решение владельца 2026-11-23). Из
+        # «Принято» выхода нет по-прежнему.
         for action, spec in ACTION_TABLE.items():
-            assert not (spec.from_statuses & {REQUEST_STATUS_APPROVED,
-                                              REQUEST_STATUS_CANCELLED}), action
+            terminal = {REQUEST_STATUS_APPROVED, REQUEST_STATUS_CANCELLED}
+            if action is Action.ADMIN_RESTORE:
+                assert spec.from_statuses == {REQUEST_STATUS_CANCELLED}
+                continue
+            assert not (spec.from_statuses & terminal), action
 
     def test_returned_handled_only_by_manager_actions(self):
         handlers = {a for a, s in ACTION_TABLE.items()
@@ -1156,3 +1162,58 @@ def test_system_clarify_resume_only_from_clarification_and_only_ai_manager():
                    principal=PrincipalRef(kind="system", user_id=None, source="ai_manager",
                                           system_actor="ai_manager"))
     assert _patch_fields(result)["status"] == (Op.SET, REQUEST_STATUS_NEW)
+
+
+# ===========================================================================
+# ADMIN_RESTORE: суперадмин возвращает отменённую заявку в работу (2026-11-23)
+# ===========================================================================
+
+SUPERADMIN = ActorContext(
+    kind="user", user_id=MANAGER_ID, system_actor=None,
+    roles=frozenset({"manager"}), active_role="manager", is_superadmin=True)
+
+
+def test_admin_restore_plans_like_manager_assign():
+    result = _plan(_snap(REQUEST_STATUS_CANCELLED, executor=EXECUTOR_ID),
+                   Action.ADMIN_RESTORE, SUPERADMIN, payload={"executor_id": 77})
+    fields = _patch_fields(result)
+    assert fields["status"] == (Op.SET, REQUEST_STATUS_IN_PROGRESS)
+    assert fields["executor_id"] == (Op.SET, 77)
+    assert fields["assignment_type"] == (Op.SET, "individual")
+    assert [d.kind for d in result.domain_ops] == ["create_assignment"]
+    notify = [e for e in result.events if e.kind == "notify"]
+    assert notify and notify[0].data["action"] == "admin_restore"
+
+
+def test_admin_restore_to_previous_executor_is_allowed():
+    """Вернуть тому же исполнителю — обычный случай, не «повтор назначения»."""
+    result = _plan(_snap(REQUEST_STATUS_CANCELLED, executor=EXECUTOR_ID),
+                   Action.ADMIN_RESTORE, SUPERADMIN, payload={"executor_id": EXECUTOR_ID})
+    assert _patch_fields(result)["executor_id"] == (Op.SET, EXECUTOR_ID)
+
+
+def test_admin_restore_requires_executor():
+    with pytest.raises(PayloadInvalid):
+        _plan(_snap(REQUEST_STATUS_CANCELLED), Action.ADMIN_RESTORE, SUPERADMIN, payload={})
+
+
+def test_admin_restore_is_superadmin_only():
+    snap = _snap(REQUEST_STATUS_CANCELLED, executor=EXECUTOR_ID)
+    assert Action.ADMIN_RESTORE in allowed_actions(snap, SUPERADMIN)
+    assert Action.ADMIN_RESTORE not in allowed_actions(snap, MANAGER)
+    with pytest.raises(NotAuthorized):
+        _plan(snap, Action.ADMIN_RESTORE, MANAGER, payload={"executor_id": EXECUTOR_ID})
+
+
+@pytest.mark.parametrize("status", [REQUEST_STATUS_NEW, REQUEST_STATUS_IN_PROGRESS, REQUEST_STATUS_APPROVED])
+def test_admin_restore_only_from_cancelled(status):
+    assert Action.ADMIN_RESTORE not in allowed_actions(_snap(status, executor=EXECUTOR_ID), SUPERADMIN)
+
+
+def test_status_intent_from_cancelled_resolves_to_admin_restore():
+    """Дашборд шлёт PATCH {status: «В работе», executor_id} — движок сам выбирает действие."""
+    snap = _snap(REQUEST_STATUS_CANCELLED, executor=EXECUTOR_ID)
+    intent = LegacyStatusIntent("cmd-1", REQUEST_STATUS_IN_PROGRESS, {"executor_id": 77})
+    assert resolve_command(snap, SUPERADMIN, intent).action is Action.ADMIN_RESTORE
+    with pytest.raises(InvalidTransition):
+        resolve_command(snap, MANAGER, intent)

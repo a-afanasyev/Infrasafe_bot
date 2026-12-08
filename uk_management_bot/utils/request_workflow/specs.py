@@ -29,6 +29,7 @@ from .guards import (
     _is_assigned_executor,
     _engineer_can_assign,
     _is_manager,
+    _is_superadmin,
     _owner_can_return,
     _system_can_promote,
 )
@@ -180,6 +181,10 @@ ACTION_TABLE: Mapping[Action, ActionSpec] = {
         frozenset({REQUEST_STATUS_COMPLETED, STATUS_RETURNED}),
         REQUEST_STATUS_APPROVED,
         lambda s, a: a.kind == "system" or _is_manager(a), RepeatPolicy.REJECT),
+    # Единственный выход из «Отменена» (конечный статус) — суперадмин.
+    Action.ADMIN_RESTORE: ActionSpec(
+        frozenset({REQUEST_STATUS_CANCELLED}), REQUEST_STATUS_IN_PROGRESS,
+        lambda s, a: _is_superadmin(a), RepeatPolicy.REJECT),
     Action.CANCEL: ActionSpec(
         frozenset(set(CANON_STATUSES) - TERMINAL_STATUSES),
         REQUEST_STATUS_CANCELLED,

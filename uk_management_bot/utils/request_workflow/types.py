@@ -158,6 +158,12 @@ class Action(str, Enum):
     # ИИ-менеджер: житель ответил на вопрос ИИ → «Уточнение»→«Новая» (повторный
     # триаж по ответу, затем штатная диспетчеризация). system_only.
     SYSTEM_CLARIFY_RESUME = "system_clarify_resume"
+    # Суперадмин возвращает ОТМЕНЁННУЮ заявку в работу (решение владельца
+    # 2026-11-23): «Отменена» → «В работе» с исполнителем — patch и назначение
+    # как у MANAGER_ASSIGN. Отдельное действие, а не «Отменена» в from у
+    # MANAGER_ASSIGN: тот from_statuses читают кнопки бота и смена категории —
+    # у отменённых заявок появились бы кнопки «Назначить» для любого менеджера.
+    ADMIN_RESTORE = "admin_restore"
     EXECUTOR_COMPLETE = "executor_complete"
     # Менеджер завершает работу за исполнителя (В работе/Закуп/Уточнение →
     # Выполнена). Продуктовое решение 2026-06-10: менеджерский shortcut-аналог
@@ -227,6 +233,9 @@ class ActorContext:
     # Специализации исполнителя (canonical-ключи: plumber/electric/...). Нужны
     # для EXECUTOR_CLAIM: взять можно только заявку своей группы-специализации.
     specializations: frozenset[str] = frozenset()
+    # Суперадмин — telegram_id в ADMIN_USER_IDS (authz.is_superadmin). Не роль:
+    # в `roles` его нет, поэтому гарды суперадминских действий читают этот флаг.
+    is_superadmin: bool = False
 
 
 @dataclass(frozen=True)

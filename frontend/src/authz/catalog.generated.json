@@ -461,6 +461,12 @@
       "superadmin_only": false,
       "title": "Видеть любую заявку: карточка и список без ограничения «свои/назначенные»"
     },
+    "requests.restore_cancelled": {
+      "roles": [],
+      "approved_only": false,
+      "superadmin_only": true,
+      "title": "Вернуть отменённую заявку в работу (только суперадмин)"
+    },
     "requests.stats": {
       "roles": [
         "engineer",

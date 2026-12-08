@@ -33,6 +33,7 @@ logger = logging.getLogger(__name__)
 _ANNOUNCE: dict[Action, str] = {
     Action.SYSTEM_DISPATCH_ASSIGN: "assigned",
     Action.MANAGER_ASSIGN: "assigned",
+    Action.ADMIN_RESTORE: "assigned",
     Action.SYSTEM_REASSIGN: "assigned",
     Action.SYSTEM_AUTO_PROMOTE: "assigned",
     Action.EXECUTOR_COMPLETE: "executed",

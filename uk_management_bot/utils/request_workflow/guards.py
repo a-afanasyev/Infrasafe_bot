@@ -56,6 +56,10 @@ SYSTEM_CAPABILITIES: Mapping[str, frozenset[Action]] = {
 }
 
 
+def _is_superadmin(actor: ActorContext) -> bool:
+    return actor.kind == "user" and actor.is_superadmin
+
+
 def _is_manager(actor: ActorContext) -> bool:
     return _actor_may(actor, "management.decide")
 

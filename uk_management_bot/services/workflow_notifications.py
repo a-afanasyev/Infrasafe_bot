@@ -86,6 +86,12 @@ _NOTIFY_MATRIX: dict[Action, object] = {
         ((EXECUTOR,), "notifications.workflow.assigned_executor"),
         ((APPLICANT,), "notifications.workflow.assigned"),
     ),
+    # Возврат отменённой заявки в работу: для исполнителя и жителя это то же
+    # самое, что назначение — наряд исполнителю, «работы начались» жителю.
+    Action.ADMIN_RESTORE: (
+        ((EXECUTOR,), "notifications.workflow.assigned_executor"),
+        ((APPLICANT,), "notifications.workflow.assigned"),
+    ),
     # То же для АВТО-назначения дежурному при создании заявки. До инварианта
     # «В работе ⟺ есть исполнитель» диспетчер назначал ГРУППУ, и заявку видели
     # все дежурные в «Свободных» — уведомлять было некого. Теперь он назначает

@@ -102,6 +102,28 @@ describe('RequestDetailModal — manager urgency editor gating (TASK 17)', () =>
   })
 })
 
+describe('RequestDetailModal — «Вернуть в работу» у отменённой заявки (только суперадмин)', () => {
+  it('суперадмин видит кнопку у отменённой заявки', async () => {
+    mockHasRole.mockReturnValue(true)
+    mockHasAnyRole.mockImplementation((action: string) => action === 'requests.restore_cancelled')
+    await renderModal(makeRequest({ status: 'Отменена' }))
+    expect(screen.getByRole('button', { name: 'Вернуть в работу' })).toBeInTheDocument()
+  })
+
+  it('обычный менеджер кнопки не видит', async () => {
+    mockHasRole.mockReturnValue(true)
+    await renderModal(makeRequest({ status: 'Отменена' }))
+    expect(screen.queryByRole('button', { name: 'Вернуть в работу' })).not.toBeInTheDocument()
+  })
+
+  it('у неотменённой заявки кнопки нет даже у суперадмина', async () => {
+    mockHasRole.mockReturnValue(true)
+    mockHasAnyRole.mockImplementation((action: string) => action === 'requests.restore_cancelled')
+    await renderModal(makeRequest({ status: 'Принято' }))
+    expect(screen.queryByRole('button', { name: 'Вернуть в работу' })).not.toBeInTheDocument()
+  })
+})
+
 describe('RequestDetailModal — status dropdown «В работе» executor gating (FE-129)', () => {
   // Bug: выбор «В работе» из статус-дропдауна для заявки из «Закуп» без
   // исполнителя открывал модалку выбора исполнителя и слал executor_id →

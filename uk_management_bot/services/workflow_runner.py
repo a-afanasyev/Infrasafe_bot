@@ -52,7 +52,7 @@ from uk_management_bot.utils.shifts import (
     is_on_shift_now_async,
     is_on_shift_now_sync,
 )
-from uk_management_bot.authz import has_action_roles
+from uk_management_bot.authz import has_action_roles, is_superadmin
 from uk_management_bot.utils.categories import is_engineering_category
 from uk_management_bot.utils.specializations import parse_specializations
 from uk_management_bot.utils.request_workflow import (
@@ -95,6 +95,7 @@ class AssigneeUnavailable(PayloadInvalid):
 #: дождётся конца транзакции назначения, а не проскочит между проверкой и записью.
 _ASSIGNING_ACTIONS = frozenset({
     Action.MANAGER_ASSIGN, Action.SYSTEM_DISPATCH_ASSIGN, Action.SYSTEM_AUTO_PROMOTE,
+    Action.ADMIN_RESTORE,
 })
 
 
@@ -271,6 +272,7 @@ def _load_actor_context_sync(db: Session, principal: PrincipalRef) -> ActorConte
         active_role=get_active_role(user),
         approved_apartment_ids=get_approved_apartment_ids(db, user.id),
         specializations=frozenset(parse_specializations(user)),
+        is_superadmin=is_superadmin(user),
     )
 
 
@@ -473,6 +475,7 @@ async def _load_actor_context_async(db: AsyncSession,
         active_role=get_active_role(user),
         approved_apartment_ids=frozenset(r[0] for r in rows),
         specializations=frozenset(parse_specializations(user)),
+        is_superadmin=is_superadmin(user),
     )
 
 
