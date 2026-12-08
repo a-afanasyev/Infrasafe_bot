@@ -123,7 +123,7 @@ doppler run --project uk-management --config <cfg> -- \
 Важно про откат миграций:
 - Alembic-миграции **не откатываются автоматически** откатом кода. Прод-схема останется на `head` предыдущего деплоя.
 - Откат схемы (`alembic downgrade`) выполнять только вручную и только при подтверждённой необходимости — многие миграции необратимы/содержат backfill. Downgrade — тем же one-shot сервисом `migrate` под `uk_migrator` (runtime-роли api DDL не имеют, см. §4):
-  `doppler run --project uk-management --config <cfg> -- docker compose $COMPOSE run --rm --no-deps migrate python -m alembic downgrade <rev>`.
+  `doppler run --project uk-management --config <cfg> -- docker compose $COMPOSE run --rm --no-deps --entrypoint python migrate -m alembic downgrade <rev>`. `--entrypoint` обязателен: штатный `entrypoint-migrate.sh` аргументы не читает и без него выполнил бы `upgrade head`. Образ `migrate` — НОВОЙ версии (старый не знает ревизий, которые откатываете); `scripts/deploy-host.sh` печатает готовую команду в лог выкатки.
 - Деструктивные git-операции (`reset --hard`, `force push`) — только с явным подтверждением владельца.
 
 ### Откат media_service/migrations/0001_publication_lock.sql
