@@ -743,9 +743,16 @@ async def cmd_help(message: Message, language: str = "ru"):
 
 @router.message(Command("privacy"))
 async def cmd_privacy(message: Message, language: str = "ru"):
-    """Текст об обработке персональных данных (на него ссылается уведомление о согласии)."""
+    """Текст об обработке персональных данных (на него ссылается уведомление о согласии).
+
+    A12-03: под текстом — кнопка «Удалить мои данные»; кому она доступна,
+    решает сервис запросов (только жители, без открытых заявок).
+    """
+    from uk_management_bot.handlers.data_deletion import ask_keyboard
+
     company = settings.MANAGEMENT_COMPANY_NAME or get_text("pd_consent.company_default", language=language)
-    await message.answer(get_text("pd_consent.policy", language=language, company=html.escape(company)), parse_mode="HTML")
+    await message.answer(get_text("pd_consent.policy", language=language, company=html.escape(company)),
+                         parse_mode="HTML", reply_markup=ask_keyboard(language))
 
 
 @router.message(F.text.in_(CANCEL_TEXTS))

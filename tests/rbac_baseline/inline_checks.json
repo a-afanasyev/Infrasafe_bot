@@ -114,6 +114,9 @@
   "uk_management_bot/keyboards/user_management.py::get_user_actions_keyboard": [
    "executor"
   ],
+  "uk_management_bot/services/anonymization.py::is_resident_only": [
+   "applicant"
+  ],
   "uk_management_bot/services/auth_service.py::process_invite_join_sync": [
    "applicant",
    "executor"

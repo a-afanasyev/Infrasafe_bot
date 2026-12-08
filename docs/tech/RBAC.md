@@ -327,6 +327,7 @@ flowchart LR
 | `requests.restore_cancelled` | суперадмин |  | Вернуть отменённую заявку в работу (только суперадмин) |
 | `requests.stats` | `engineer`, `manager` |  | Статистика заявок |
 | `requests.update` | `applicant`, `executor`, `manager` |  | Редактировать заявку (бизнес-проверки внутри) |
+| `residents.anonymize` | `manager` |  | Жители: подтвердить или отклонить запрос на удаление данных |
 | `residents.manage` | `manager` |  | Жители: список, карточка, модерация, документы |
 | `resources.admin` | `admin`, `system_admin` |  | Учёт ресурсов: роль администратора у сервиса (иначе — оператор) |
 | `resources.launch` | `admin`, `manager`, `system_admin` |  | Вход в учёт ресурсов |

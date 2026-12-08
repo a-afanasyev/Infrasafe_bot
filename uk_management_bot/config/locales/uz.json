@@ -3055,5 +3055,23 @@
     "err_generic": "Bajarilmadi. Qayta urinib ko'ring.",
     "remind_overdue": "⏰ O'chirish muddati tugadi: {title}\nYoqildimi?",
     "remind_shift_end": "Smena tugadi, lekin o'chirish yopilmagan: {title}\nYoqildimi?"
+  },
+  "data_deletion": {
+    "button": "🗑 Ma'lumotlarimni o'chirish",
+    "confirm": "Shaxsiy ma'lumotlaringiz o'chirilsinmi?\n\nF.I.Sh., telefon, hujjatlar va xonadonga bog'lanish o'chiriladi; botga va boshqaruv paneliga kirish to'xtatiladi. Arizalaringiz tarixda ismingizsiz qoladi.\n\nSo'rovni boshqaruv kompaniyasi 3 kun ichida ko'rib chiqadi.",
+    "confirm_yes": "Ha, o'chirish",
+    "confirm_no": "Bekor qilish",
+    "created": "✅ Ma'lumotlarni o'chirish so'rovi qabul qilindi. Boshqaruv kompaniyasi uni 3 kun ichida ko'rib chiqadi va natijasini xabar qiladi.",
+    "cancelled": "Yaxshi, hech narsa o'chirilmaydi.",
+    "refused": {
+      "staff": "Bot orqali ma'lumotlarni o'chirish faqat aholi uchun. Xodimlar — boshqaruv kompaniyasi orqali.",
+      "open_requests": "Sizda yopilmagan arizalar bor. Ular bajarilishini kuting yoki ularni bekor qiling, so'ng so'rovni takrorlang.",
+      "already_pending": "Ma'lumotlarni o'chirish so'rovi allaqachon yuborilgan va ko'rib chiqilishini kutmoqda.",
+      "already_deleted": "Ma'lumotlaringiz allaqachon o'chirilgan.",
+      "not_registered": "Siz ro'yxatdan o'tmagansiz — o'chiradigan narsa yo'q."
+    },
+    "done": "Shaxsiy ma'lumotlaringiz so'rovingizga ko'ra o'chirildi. Xizmatdan yana foydalanmoqchi bo'lsangiz — qaytadan ro'yxatdan o'ting.",
+    "rejected": "Ma'lumotlarni o'chirish so'rovi rad etildi. Sabab: {reason}\n\nSavollar bo'lsa — boshqaruv kompaniyasiga murojaat qiling.",
+    "manager_new": "🗑 Aholi {name} o'z ma'lumotlarini o'chirishni so'ramoqda. So'rovni boshqaruv panelida ko'rib chiqing: «Aholi» → «O'chirish so'rovlari» (muddat — 3 kun)."
   }
 }

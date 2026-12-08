@@ -53,6 +53,8 @@ from .request_assignment import RequestAssignment
 from .monitored_group import MonitoredGroup
 from .news_item import NewsItem, NewsWatchConfig
 from .notice import Notice
+# A12-03: запросы жителей на удаление своих данных
+from .data_deletion_request import DataDeletionRequest
 
 # Лифты: реестр, журнал статусов, график ТО/освидетельствований + singleton-конфиг
 from .elevator import Elevator, ElevatorStatusEvent, ElevatorMaintenanceOccurrence
@@ -87,6 +89,7 @@ from .account_owner import AccountOwner
 
 __all__ = [
     'User',
+    'DataDeletionRequest',
     'Request',
     'Shift',
     'ShiftTemplate',

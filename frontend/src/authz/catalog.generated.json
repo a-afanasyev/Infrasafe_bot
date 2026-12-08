@@ -486,6 +486,14 @@
       "superadmin_only": false,
       "title": "Редактировать заявку (бизнес-проверки внутри)"
     },
+    "residents.anonymize": {
+      "roles": [
+        "manager"
+      ],
+      "approved_only": false,
+      "superadmin_only": false,
+      "title": "Жители: подтвердить или отклонить запрос на удаление данных"
+    },
     "residents.manage": {
       "roles": [
         "manager"
