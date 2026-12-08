@@ -1251,6 +1251,62 @@ jobs:
             echo "$out" | grep -qi "permission denied" || { echo "::error::unexpected failure ($role): $out"; exit 1; }
           done
 
+  # A12-18: поиск секретов в ДИФФЕ (PR — base..head, push — before..after). Не по
+  # всей истории: старые секреты в ней — принятый риск (A12-05/A12-15, ротированы).
+  # gitleaks — бинарник релиза с проверкой sha256 (как pinned-образы/actions).
+  secrets-scan:
+    name: secrets-scan (gitleaks, diff)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      GITLEAKS_VERSION: "8.30.1"
+      GITLEAKS_SHA256: "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+      - name: Install gitleaks (pinned, sha256)
+        run: |
+          set -euo pipefail
+          f="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -sSfL --retry 3 -o "$RUNNER_TEMP/$f" \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/$f"
+          echo "${GITLEAKS_SHA256}  $RUNNER_TEMP/$f" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/$f" -C "$RUNNER_TEMP" gitleaks
+          sudo install "$RUNNER_TEMP/gitleaks" /usr/local/bin/gitleaks
+      # Самопроверка: гейт, который не ловит секрет, молча ничего не проверяет.
+      # Токен генерируется здесь же — в репозиторий поддельный секрет не попадает.
+      - name: Self-test (synthetic secret must be caught)
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/leak-selftest"; git init -q "$d"
+          printf 'token = "ghp_%s"\n' "$(head -c 64 /dev/urandom | base64 | tr -dc A-Za-z0-9 | head -c 36)" > "$d/config.py"
+          git -C "$d" add config.py
+          git -C "$d" -c user.name=ci -c user.email=ci@example.invalid commit -q -m selftest
+          if gitleaks git --no-banner --redact "$d" >/dev/null 2>&1; then
+            echo "::error::gitleaks не поймал синтетический токен — гейт не работает"; exit 1
+          fi
+          echo "self-test ok: синтетический токен пойман"
+      - name: Scan diff
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          BEFORE: ${{ github.event.before }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" = pull_request ]; then
+            range="$PR_BASE..$PR_HEAD"
+          elif [ -n "$BEFORE" ] && [ "$BEFORE" != 0000000000000000000000000000000000000000 ]; then
+            range="$BEFORE..$SHA"
+          else
+            range="-1 $SHA"
+          fi
+          echo "диапазон: $range"
+          gitleaks git --no-banner --redact --log-opts="$range" .
+
   images-build:
     name: images-build (docker)
     runs-on: ubuntu-latest
@@ -1490,10 +1546,64 @@ jobs:
   # `imagetools create` копирует манифест в registry — прод получает побайтно
   # тот образ, что собрал images-build. Тег main — только для ручного dry-run
   # (`docker pull …:main`), деплой всегда по sha-<full>.
+  # A12-18: сканирование образов перед promote. На push в main — кандидаты ci-<sha>:
+  # CRITICAL с готовым исправлением (--ignore-unfixed) роняет job, и images-promote
+  # (needs) не ставит прод-тег. На PR образы не публикуются — сканируем текущие
+  # прод-образы :main ТОЛЬКО отчётом (видно до мержа, PR не блокирует).
+  # Исключения — .trivyignore в корне, каждое с причиной и сроком.
+  images-scan:
+    name: images-scan (trivy, CRITICAL)
+    needs: images-build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
+    env:
+      REGISTRY: ghcr.io/a-afanasyev
+      IMAGES: >-
+        uk-bot uk-api uk-access-api uk-media-service uk-resource-api
+        uk-frontend-profk uk-frontend-infrasafe uk-payment-control uk-news-watcher
+      TRIVY_VERSION: "0.76.2"
+      TRIVY_SHA256: "bc0fc726e017b8927a62b2d3531d7a84ee01769daf5c99ed866dced54089fdbf"
+      ENFORCE: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+      TAG: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/main') && format('ci-{0}', github.sha) || 'main' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Install trivy (pinned, sha256)
+        run: |
+          set -euo pipefail
+          f="trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
+          curl -sSfL --retry 3 -o "$RUNNER_TEMP/$f" \
+            "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/$f"
+          echo "${TRIVY_SHA256}  $RUNNER_TEMP/$f" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/$f" -C "$RUNNER_TEMP" trivy
+          sudo install "$RUNNER_TEMP/trivy" /usr/local/bin/trivy
+      - name: Scan images
+        env:
+          TRIVY_USERNAME: ${{ github.actor }}
+          TRIVY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -uo pipefail
+          failed=""
+          for img in $IMAGES; do
+            echo "::group::$img:$TAG"
+            trivy image --quiet --no-progress --scanners vuln --severity CRITICAL \
+              --ignore-unfixed --exit-code 1 "$REGISTRY/$img:$TAG" || failed="$failed $img"
+            echo "::endgroup::"
+          done
+          if [ -z "$failed" ]; then echo "CRITICAL (с исправлением) нет"; exit 0; fi
+          if [ "$ENFORCE" = true ]; then
+            echo "::error::CRITICAL в:$failed — promote не выполняется (обновить пакет/базу или .trivyignore с причиной)"
+            exit 1
+          fi
+          echo "::warning::прод-образы :main с CRITICAL:$failed — на push в main promote будет заблокирован"
+
   images-promote:
     name: images-promote (ci-<sha> → sha-<sha>)
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs:
+      - secrets-scan
+      - images-scan
       - lint
       - mypy
       - bandit

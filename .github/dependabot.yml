@@ -1,0 +1,32 @@
+# A12-18: автообновление зависимостей. Раз в неделю, минорные и патчи — одним PR
+# на экосистему/каталог; мажорные — отдельными (их проверяют вручную, как i18next 26).
+version: 2
+updates:
+  - package-ecosystem: pip
+    directories:
+      - "/"
+      - "/media_service"
+      - "/resource-accounting/backend"
+      - "/payment_control"
+      - "/news_watcher"
+    schedule: { interval: weekly, day: monday }
+    open-pull-requests-limit: 5
+    groups:
+      pip-minor-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: npm
+    directory: "/frontend"
+    schedule: { interval: weekly, day: monday }
+    open-pull-requests-limit: 5
+    groups:
+      npm-minor-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule: { interval: weekly, day: monday }
+    open-pull-requests-limit: 3
+    groups:
+      actions:
+        patterns: ["*"]
