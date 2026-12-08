@@ -1,25 +1,25 @@
 # FastAPI и основные зависимости
-fastapi>=0.104.0
-uvicorn[standard]>=0.24.0
-pydantic>=2.4.0
-pydantic-settings>=2.0.0
+fastapi>=0.165.2
+uvicorn[standard]>=0.55.0
+pydantic>=2.14.4
+pydantic-settings>=2.16.4
 
 # База данных
-sqlalchemy>=2.0.0
-psycopg2-binary>=2.9.0
+sqlalchemy>=2.1.10
+psycopg2-binary>=2.9.13
 
 # Telegram Bot API
-aiogram>=3.0.0
+aiogram>=3.34.0
 
 # HTTP клиент
-httpx>=0.25.0
+httpx>=0.29.0
 
 # Валидация и обработка файлов
 # AUD5-PRAC-2: пин 0.0.20 нёс 6 CVE (PYSEC-2026-1852/3036/3037/3038/3039/3040) —
 # все в парсере multipart, то есть ровно на горячем пути этого сервиса (приём
 # загрузок). Корневой requirements.txt был бампнут ещё в REG-03, media остался
 # позади, потому что его вообще никто не сканировал.
-python-multipart>=0.0.32
+python-multipart>=0.0.34
 pillow>=11.0.0
 
 # Тестирование — НЕ здесь (A9-P2-19): pytest/pytest-asyncio жили в рантайм-локе
