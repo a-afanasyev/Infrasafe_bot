@@ -2356,7 +2356,34 @@
       "property_document_required": "Tasdiqlab bo'lmaydi: aholi kvartira hujjatini (mulk huquqi yoki ijara shartnomasi) yuklamagan. Hujjatni shaxsan ko'rgan bo'lsangiz, yuzma-yuz tekshiruvni belgilang."
     },
     "propertyDocMissing": "Aholi kvartira hujjatini (mulk huquqi yoki ijara shartnomasi) yuklamagan.",
-    "inPersonChecked": "Hujjat yuzma-yuz tekshirildi"
+    "inPersonChecked": "Hujjat yuzma-yuz tekshirildi",
+    "deletion": {
+      "title_one": "Ma'lumotlarni o'chirish so'rovi ({{count}})",
+      "title_other": "Ma'lumotlarni o'chirish so'rovlari ({{count}})",
+      "hint": "Aholi botda o'z ma'lumotlarini o'chirishni so'radi. 3 kun ichida javob berish kerak. Tasdiqlash profilni qaytarib bo'lmas darajada anonimlashtiradi; arizalar «O'chirilgan aholi» muallifi bilan qoladi.",
+      "requestedAt": "so'rov sanasi {{date}}",
+      "dueAt": "{{date}} gacha javob berish",
+      "openRequests_one": "Yopilmagan ariza bor ({{count}}) — avval uni yopish yoki bekor qilish kerak",
+      "openRequests_other": "Yopilmagan arizalar bor ({{count}}) — avval ularni yopish yoki bekor qilish kerak",
+      "approve": "Ma'lumotlarni o'chirish",
+      "reject": "Rad etish",
+      "approveTitle": "Aholi ma'lumotlari o'chirilsinmi?",
+      "approveText": "«{{name}}» profili anonimlashtiriladi: F.I.Sh., telefon, hujjatlar, xonadonlarga bog'lanishlar va kirish o'chiriladi. Amalni qaytarib bo'lmaydi. Aholiga xabar yuboriladi.",
+      "rejectTitle": "O'chirish so'rovini rad etish",
+      "rejectText": "Aholiga rad etish sababi bilan xabar yuboriladi.",
+      "reasonLabel": "Sabab",
+      "toast": {
+        "approved": "Aholi ma'lumotlari o'chirildi",
+        "rejected": "So'rov rad etildi",
+        "failed": "Amalni bajarib bo'lmadi"
+      },
+      "errors": {
+        "open_requests": "Aholida yopilmagan arizalar bor",
+        "staff": "Foydalanuvchida xodim rollari bor",
+        "already_deleted": "Foydalanuvchi allaqachon o'chirilgan",
+        "not_pending": "So'rov allaqachon ko'rib chiqilgan"
+      }
+    }
   },
   "addressModals": {
     "addYard": "Hovli qo'shish",
@@ -4569,6 +4596,7 @@
       "requests.stats": "Arizalar statistikasi",
       "requests.update": "Arizani tahrirlash (biznes tekshiruvlari ichida)",
       "residents.manage": "Aholi: ro'yxat, kartochka, moderatsiya, hujjatlar",
+      "residents.anonymize": "Aholi: ma'lumotlarni o'chirish so'rovini tasdiqlash yoki rad etish",
       "resources.admin": "Resurs hisobi: xizmatda administrator roli (aks holda — operator)",
       "resources.launch": "Resurs hisobiga kirish",
       "resources.meter_entry": "Mini App orqali hisoblagich ko'rsatkichlarini kiritish",

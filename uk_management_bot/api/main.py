@@ -45,6 +45,7 @@ from uk_management_bot.api.requests.pool_router import router as requests_pool_r
 from uk_management_bot.api.requests.handover import router as requests_handover_router
 from uk_management_bot.api.addresses.router import router as addresses_router
 from uk_management_bot.api.residents.router import router as residents_router
+from uk_management_bot.api.residents.deletion import router as residents_deletion_router
 from uk_management_bot.api.public.router import router as public_router
 from uk_management_bot.api.board_config.router import router as board_config_router
 from uk_management_bot.api.work_reports.router import router as work_reports_router
@@ -222,6 +223,9 @@ app.include_router(ws_router, prefix="/ws/v2", tags=["websocket"])
 app.include_router(rbac_router, prefix="/api/v2/shifts", tags=["rbac"])
 app.include_router(shifts_router, prefix="/api/v2/shifts", tags=["shifts"])
 app.include_router(addresses_router, prefix="/api/v2/addresses", tags=["addresses"])
+# A12-03: ДО агрегатора «Жителей» — иначе его GET /{resident_id} перехватит путь (422).
+app.include_router(residents_deletion_router, prefix="/api/v2/residents/deletion-requests",
+                   tags=["residents"])
 app.include_router(residents_router, prefix="/api/v2/residents", tags=["residents"])
 app.include_router(executor_shifts_router, prefix="/api/v2/executor/shifts", tags=["executor-shifts"])
 app.include_router(public_router, prefix="/api/v2/public", tags=["public"])

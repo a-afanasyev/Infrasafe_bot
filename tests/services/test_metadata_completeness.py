@@ -83,6 +83,7 @@ _EXPECTED_TABLES = frozenset({
     "news_items",
     "news_watch_config",
     "notices",
+    "data_deletion_requests",  # A12-03: запросы жителей на удаление данных (alembic 040)
     "notifications",
     "parking_spot_assignments",
     "parking_spots",

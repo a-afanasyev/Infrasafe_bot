@@ -424,7 +424,6 @@ ASSIGNMENT: dict[str, dict] = {
     "A13-13": A(pkg="AUD13-HOST", status="no-pr", method="verified-host-2026-12-08", services="хосты", note="ожидающие обновления пакетов; auditd не запущен"),
     "A13-14": A(pkg="AUD13-HOST", status="no-pr", method="audit13-2026-11-25", services="хост 105", note="права на файлы секретов стороннего стека"),
     "A13-15": A(pkg="AUD13-HOST", status="decision", method="owner-decision-2026-12-08", services="прод-БД profk", note="решение 2026-12-08: сначала показать владельцу список тестовых учёток (роль, статус, заявки)"),
-    "A13-16": A(pkg="AUD13-CODE", status="actionable", method="verified-code-2026-12-08", services="frontend", note="i18next 25 → 26 (уязвимость средней серьёзности)"),
     "A13-18": A(pkg="AUD13-EXT", status="actionable", method="audit13-2026-11-25", services="InfraSafe edge, api", note="внешнее репо (A13-18/19): X-Forwarded-For и телефоны в журнале доступа"),
     # A10-INT-15 закрыт 2026-11-05: тест есть: test_registration_applicant.py::test_applicant_privileged_pending_rejected_403.
     # A9-P3-32 закрыт 2026-09-23 (PR #621).

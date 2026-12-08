@@ -6,6 +6,7 @@ import type { ResidentFilters } from '../hooks/useResidents'
 import { useYards, useAllBuildings, useAllApartments } from '../hooks/useAddresses'
 import ResidentCard from '../components/residents/ResidentCard'
 import ResidentTable from '../components/residents/ResidentTable'
+import DeletionRequestsPanel from '../components/residents/DeletionRequestsPanel'
 import EmptyState from '../components/shared/EmptyState'
 import TopbarSearch from '../components/shared/TopbarSearch'
 import LoadingSpinner from '../components/shared/LoadingSpinner'
@@ -138,6 +139,8 @@ export default function ResidentsPage() {
 
   return (
     <div className="p-5 px-6 flex flex-col gap-5">
+      {/* A12-03: запросы жителей на удаление данных — только с правом и только если есть */}
+      <DeletionRequestsPanel />
       {/* Stats bar */}
       {/* На телефоне 4 плитки в ряд обрезали числа и подписи — 2 в ряд до lg. */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
