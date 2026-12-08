@@ -56,6 +56,9 @@ RUN python -c "from alembic.config import Config; from alembic.script import Scr
 
 
 FROM python:3.11-slim@sha256:cdbd05fb6f457ca275ff51ce00d93d865ca0b6a25f5ffb08262d94f6835771e5 AS runtime
+# A12-18: исправления безопасности ОС поверх закреплённого digest — иначе images-scan
+# (CRITICAL с готовым исправлением) блокирует promote.
+RUN apt-get update && apt-get upgrade -y --no-install-recommends && rm -rf /var/lib/apt/lists/*
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
