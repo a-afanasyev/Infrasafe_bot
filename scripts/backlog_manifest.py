@@ -414,7 +414,6 @@ ASSIGNMENT: dict[str, dict] = {
     # Аудит #13 (2026-11-25, хосты и периметр). Закрыты: A13-01, A13-07; A13-05 — частично (остаток ведётся).
     "A13-02": A(pkg="AUD13-HOST", status="no-pr", method="owner-decision-2026-12-08", services="хост profk", note="P1, решение 2026-12-08: личные ключи + sudo с паролем; окно на хосте с запасной сессией, sshd не трогать"),
     "A13-03": A(pkg="AUD13-HOST", status="no-pr", method="owner-decision-2026-12-08", services="хост 105", note="решение 2026-12-08: проверить использование собственного ключа хоста и убрать запись"),
-    "A13-04": A(pkg="AUD13-CODE", status="actionable", method="verified-host-2026-12-08", services="сценарий выкатки, хосты", note="остаток: шаг «дамп 600 + шифрование + удаление старых» в процедуре выкатки; дамп выкатки 2026-12-05 создан с правами 644"),
     "A13-05": A(pkg="AUD13-HOST", status="no-pr", method="audit13-2026-11-25", services="хосты, pg_hba двух экземпляров", note="остаток: запрет сетевого входа суперпользователя у БД InfraSafe и БД учёта ресурсов"),
     "A13-06": A(pkg="AUD13-CODE", status="actionable", method="audit13-2026-11-25", services="api, БД", note="остаток: обезличивание удалённых пользователей — одним механизмом с A12-03"),
     "A13-08": A(pkg="AUD13-CODE", status="actionable", method="audit13-2026-11-25", services="compose, settings", note="секреты сервисам без разделения; мешает общая eager-валидация settings"),
