@@ -57,6 +57,8 @@ PAYLOAD_SCHEMAS: Mapping[Action, PayloadSchema] = {
         required={"executor_id": int}),
     Action.MANAGER_ASSIGN: PayloadSchema(
         required={"executor_id": int}),
+    Action.ADMIN_RESTORE: PayloadSchema(
+        required={"executor_id": int}),
     Action.SYSTEM_REASSIGN: PayloadSchema(
         required={"executor_id": int}),
     # `group` проверяется по канону в `plan_transition`, а не только на непустоту:

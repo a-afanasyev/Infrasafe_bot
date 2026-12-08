@@ -36,7 +36,10 @@ def test_superadmin_bypass_is_explicit_and_narrow():
     Новое действие с ключом `rbac.*` обход не получает случайно, а расширение
     списка — осознанная правка этого теста.
     """
-    assert {k for k, a in ACTIONS.items() if a.superadmin_bypass} == {"rbac.view", "rbac.manage"}
+    # requests.restore_cancelled — возврат отменённой заявки в работу, только
+    # суперадмин (решение владельца 2026-11-23).
+    assert {k for k, a in ACTIONS.items() if a.superadmin_bypass} == {
+        "rbac.view", "rbac.manage", "requests.restore_cancelled"}
     assert all(a.superadmin_bypass for a in ACTIONS.values() if a.superadmin_only)
 
 

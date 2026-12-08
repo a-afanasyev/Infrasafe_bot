@@ -69,7 +69,7 @@ def _build_patch(action: Action, to_canon: str, actor: ActorContext,
     ops: list[tuple[str, Op, object]] = [
         ("status", Op.SET, _storage_status(to_canon)),
     ]
-    if action in (Action.SYSTEM_DISPATCH_ASSIGN, Action.MANAGER_ASSIGN,
+    if action in (Action.SYSTEM_DISPATCH_ASSIGN, Action.MANAGER_ASSIGN, Action.ADMIN_RESTORE,
                   Action.SYSTEM_REASSIGN, Action.ASSIGN_GROUP):
         # Ветки взаимоисключающие по построению: у ASSIGN_GROUP в схеме только
         # `group`, у двух других — только `executor_id`, всё остальное схема
@@ -186,7 +186,7 @@ def _build_domain_ops(action: Action, snap: WorkflowSnapshot,
     if action == Action.SYSTEM_AUTO_PROMOTE:
         return (DomainOp("promote_group_assignment",
                          {"executor_id": payload["executor_id"]}),)
-    if action in (Action.SYSTEM_DISPATCH_ASSIGN, Action.MANAGER_ASSIGN,
+    if action in (Action.SYSTEM_DISPATCH_ASSIGN, Action.MANAGER_ASSIGN, Action.ADMIN_RESTORE,
                   Action.SYSTEM_REASSIGN, Action.ASSIGN_GROUP):
         # PR2c: строку RequestAssignment создаём только при фактическом
         # назначении исполнителя/группы (см. _build_patch). FEAT-группы:
@@ -606,7 +606,7 @@ def resolve_command(snap: WorkflowSnapshot, actor: ActorContext,
         Action.MANAGER_PURCHASE: 1,
         Action.MANAGER_COMPLETE: 1,
         Action.CLARIFY_REQUEST: 1, Action.CLARIFY_RESOLVED: 1,
-        Action.MANAGER_FORCE_ACCEPT: 2, Action.CANCEL: 2,
+        Action.MANAGER_FORCE_ACCEPT: 2, Action.CANCEL: 2, Action.ADMIN_RESTORE: 2,
     }
     candidates.sort(key=lambda a: _PRIORITY.get(a, 9))
     return ActionCommand(intent.command_id, candidates[0], intent.payload)

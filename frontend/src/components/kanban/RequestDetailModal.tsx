@@ -28,6 +28,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { Label } from '@/components/ui/label'
 import TransitionModal, { type TransitionData } from './TransitionModal'
 import ReassignExecutorModal from './ReassignExecutorModal'
+import RestoreCancelledModal from './RestoreCancelledModal'
 import { REASSIGNABLE_STATUSES } from './transitions'
 import RequestMaterialsBlock from '../materials/RequestMaterialsBlock'
 import RequestMedia from './RequestMedia'
@@ -68,6 +69,7 @@ export default function RequestDetailModal({ requestNumber, onClose, onOpenRelat
   const [remindStatus, setRemindStatus] = useState<'idle' | 'sending' | 'sent' | 'error'>('idle')
   const [pendingTargetStatus, setPendingTargetStatus] = useState<string | null>(null)
   const [reassignOpen, setReassignOpen] = useState(false)
+  const [restoreOpen, setRestoreOpen] = useState(false)
   // Итог смены категории (см. CategoryWarning). Кнопка назначения — только
   // там, где канон пускает MANAGER_ASSIGN (флаг с сервера). Баннер гаснет при
   // успешном (пере)назначении и при no_op (live-QA 2026-09-03).
@@ -119,6 +121,8 @@ export default function RequestDetailModal({ requestNumber, onClose, onOpenRelat
   // Канон MANAGER_ASSIGN пускает смену исполнителя только из этих статусов —
   // список берётся из общего места, а не объявляется здесь второй раз.
   const canReassign = canManagerDecide && REASSIGNABLE_STATUSES.has(request?.status ?? '')
+  // Выход из «Отменена» — только суперадмин (канон ADMIN_RESTORE, 2026-11-23).
+  const canRestore = useCan('requests.restore_cancelled') && request?.status === 'Отменена'
 
   const { updateRequest, changeCategory, forceAccept, remindApplicant, postComment } = useRequestMutations(
     requestNumber,
@@ -251,6 +255,15 @@ export default function RequestDetailModal({ requestNumber, onClose, onOpenRelat
 
               {/* Badges */}
               <div className="flex gap-1.5 flex-wrap items-center">
+                {canRestore && (
+                  <button
+                    type="button"
+                    onClick={() => setRestoreOpen(true)}
+                    className="order-last text-xs font-semibold px-2.5 py-1 rounded-full bg-accent text-white hover:opacity-90"
+                  >
+                    {t('kanban.restoreButton')}
+                  </button>
+                )}
                 <StatusDropdown
                   status={request.status}
                   statusStyle={statusStyle}
@@ -655,6 +668,15 @@ export default function RequestDetailModal({ requestNumber, onClose, onOpenRelat
         category={request?.category ?? null}
         onConfirm={handleTransitionConfirm}
         onCancel={() => setPendingTargetStatus(null)}
+      />
+    )}
+
+    {restoreOpen && request && (
+      <RestoreCancelledModal
+        requestNumber={requestNumber}
+        category={request.category ?? null}
+        previousExecutorId={request.executor_id ?? null}
+        onClose={() => setRestoreOpen(false)}
       />
     )}
 
