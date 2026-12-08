@@ -81,6 +81,10 @@ services:
       - PASSPORT_ENABLED=${PASSPORT_ENABLED:-false}
       - PASSPORT_REGION=${PASSPORT_REGION:-}
       - PASSPORT_DISTRICT=${PASSPORT_DISTRICT:-}
+      # A12-01: наименование оператора ПДн в тексте согласия (бот: /privacy и запрос
+      # согласия; api: форма регистрации) и организация в шапке паспорта дома.
+      # Несекретное; пусто = общее слово из локали.
+      - MANAGEMENT_COMPANY_NAME=${MANAGEMENT_COMPANY_NAME:-}
       # A9-P2-4: команда бота /admin (любой аккаунт + общий ADMIN_PASSWORD → manager).
       # Выключена по умолчанию; в Doppler и .env прода НЕ задаётся. Включается разово
       # для заведения первого менеджера — см. .claude/skills/uk-deploy/SKILL.md.
@@ -281,6 +285,10 @@ services:
       - PASSPORT_ENABLED=${PASSPORT_ENABLED:-false}
       - PASSPORT_REGION=${PASSPORT_REGION:-}
       - PASSPORT_DISTRICT=${PASSPORT_DISTRICT:-}
+      # A12-01: наименование оператора ПДн в тексте согласия (бот: /privacy и запрос
+      # согласия; api: форма регистрации) и организация в шапке паспорта дома.
+      # Несекретное; пусто = общее слово из локали.
+      - MANAGEMENT_COMPANY_NAME=${MANAGEMENT_COMPANY_NAME:-}
       # ARCH-106 (Doppler cutover, Phase 1) — обязательные (см. app для объяснения :?):
       - BOT_TOKEN=${BOT_TOKEN:?BOT_TOKEN is required — set it in Doppler (project uk-management)}
       - ADMIN_PASSWORD=${ADMIN_PASSWORD:?ADMIN_PASSWORD is required — set it in Doppler (project uk-management)}
