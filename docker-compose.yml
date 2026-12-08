@@ -85,6 +85,10 @@ services:
       # согласия; api: форма регистрации) и организация в шапке паспорта дома.
       # Несекретное; пусто = общее слово из локали.
       - MANAGEMENT_COMPANY_NAME=${MANAGEMENT_COMPANY_NAME:-}
+      # A12-09: сроки хранения. Очистка (api) по умолчанию только считает;
+      # удаление — RETENTION_DRY_RUN=false отдельным решением владельца.
+      - RETENTION_DRY_RUN=${RETENTION_DRY_RUN:-true}
+      - FSM_TTL_DAYS=${FSM_TTL_DAYS:-7}
       # A9-P2-4: команда бота /admin (любой аккаунт + общий ADMIN_PASSWORD → manager).
       # Выключена по умолчанию; в Doppler и .env прода НЕ задаётся. Включается разово
       # для заведения первого менеджера — см. .claude/skills/uk-deploy/SKILL.md.
@@ -289,6 +293,10 @@ services:
       # согласия; api: форма регистрации) и организация в шапке паспорта дома.
       # Несекретное; пусто = общее слово из локали.
       - MANAGEMENT_COMPANY_NAME=${MANAGEMENT_COMPANY_NAME:-}
+      # A12-09: сроки хранения. Очистка (api) по умолчанию только считает;
+      # удаление — RETENTION_DRY_RUN=false отдельным решением владельца.
+      - RETENTION_DRY_RUN=${RETENTION_DRY_RUN:-true}
+      - FSM_TTL_DAYS=${FSM_TTL_DAYS:-7}
       # ARCH-106 (Doppler cutover, Phase 1) — обязательные (см. app для объяснения :?):
       - BOT_TOKEN=${BOT_TOKEN:?BOT_TOKEN is required — set it in Doppler (project uk-management)}
       - ADMIN_PASSWORD=${ADMIN_PASSWORD:?ADMIN_PASSWORD is required — set it in Doppler (project uk-management)}

@@ -100,6 +100,13 @@ async def lifespan(app: FastAPI):
                 result = await purge_old_sent_outbox()
                 _logger.info("Outbox retention cycle: %s", result)
                 _logger.info("Refresh-token retention cycle: %s", await purge_dead_refresh_tokens())
+                # A12-09: сроки хранения (по умолчанию — только подсчёт в лог).
+                from uk_management_bot.services.data_retention import run_retention
+                await run_retention(
+                    dry_run=settings.RETENTION_DRY_RUN,
+                    notifications_days=settings.RETENTION_NOTIFICATIONS_DAYS,
+                    requests_years=settings.RETENTION_REQUESTS_YEARS,
+                )
             except Exception:
                 _logger.exception("Outbox retention error")
             await asyncio.sleep(86400)  # 24 hours
