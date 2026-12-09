@@ -203,6 +203,12 @@ def _build_domain_ops(action: Action, snap: WorkflowSnapshot,
         if payload.get("executor_id") is not None or payload.get("group") is not None:
             return (DomainOp("create_assignment", dict(payload)),)
         return ()
+    if action in (Action.EXECUTOR_COMPLETE, Action.MANAGER_COMPLETE):
+        # Черновик материалов закрывается вместе со сменой статуса: проведённое
+        # списание применяется, «нет в справочнике» уходит в разбор, а
+        # непроведённый материал из справочника — отказ (design 2.1).
+        return (DomainOp("close_material_draft", {"posting_id": payload.get("posting_id"),
+                                                  "no_visit": payload.get("no_visit_reason") is not None}),)
     return ()
 
 

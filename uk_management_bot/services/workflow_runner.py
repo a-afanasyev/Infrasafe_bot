@@ -421,6 +421,15 @@ def _apply_domain_op_sync(db: Session, req: Request, dop, actor: ActorContext) -
             created_by=created_by,
             status="active",
         ))
+    elif dop.kind == "close_material_draft":
+        from uk_management_bot.services.request_materials import close
+        if actor.kind == "user":
+            author_id = actor.user_id
+        else:
+            from uk_management_bot.utils.system_user import get_system_user_id_sync
+            author_id = get_system_user_id_sync(db)
+        close.apply_sync(db, req.request_number, dop.data.get("posting_id"), author_id,
+                         no_visit=bool(dop.data.get("no_visit")))
 
 
 def run_command_sync(session_factory, request_number: str,
@@ -610,6 +619,15 @@ async def _apply_domain_op_async(db: AsyncSession, req: Request, dop,
             created_by=created_by,
             status="active",
         ))
+    elif dop.kind == "close_material_draft":
+        from uk_management_bot.services.request_materials import close
+        if actor.kind == "user":
+            author_id = actor.user_id
+        else:
+            from uk_management_bot.utils.system_user import get_system_user_id_async
+            author_id = await get_system_user_id_async(db)
+        await close.apply_async(db, req.request_number, dop.data.get("posting_id"), author_id,
+                                no_visit=bool(dop.data.get("no_visit")))
 
 
 async def executor_in_claim_pool_async(session_factory, request_number: str,

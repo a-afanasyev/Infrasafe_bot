@@ -82,13 +82,15 @@ PAYLOAD_SCHEMAS: Mapping[Action, PayloadSchema] = {
     Action.EXECUTOR_RESUME: PayloadSchema(),
     Action.EXECUTOR_CLAIM: PayloadSchema(),
     Action.SYSTEM_AUTO_PROMOTE: PayloadSchema(required={"executor_id": int}),
+    # posting_id — проведённое списание материалов («Материалы v2», design 2.1):
+    # раннер применяет его в транзакции смены статуса (DomainOp close_material_draft).
     Action.EXECUTOR_COMPLETE: PayloadSchema(
-        optional={"completion_report": str, "completion_media": list}),
+        optional={"completion_report": str, "completion_media": list, "posting_id": str}),
     # no_visit_reason (И4): «решено без выезда» — только у менеджерской команды;
     # мастер с этим полем получит отказ схемы. Причина обязана нести текст.
     Action.MANAGER_COMPLETE: PayloadSchema(
         optional={"completion_report": str, "completion_media": list,
-                  "no_visit_reason": str},
+                  "no_visit_reason": str, "posting_id": str},
         non_empty=frozenset({"no_visit_reason"})),
     Action.MANAGER_CONFIRM: PayloadSchema(
         optional={"confirmation_notes": str}),

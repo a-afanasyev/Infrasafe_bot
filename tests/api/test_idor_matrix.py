@@ -369,6 +369,12 @@ IDOR_COVERAGE: dict[tuple[str, str], str] = {
         "tests/api/test_request_complete_with_photo.py::test_not_my_request_is_403_without_upload",
     ("POST", "/api/v2/requests/{request_number}/before-photo"):
         "tests/api/test_request_before_photo.py::test_not_my_request_is_403",
+    ("GET", "/api/v2/requests/{request_number}/materials"):
+        "tests/api/test_request_materials.py::test_foreign_applicant_cannot_read_materials",
+    ("POST", "/api/v2/requests/{request_number}/materials"):
+        "tests/api/test_request_materials.py::test_foreign_request_and_mode",
+    ("DELETE", "/api/v2/requests/{request_number}/materials/{line_id}"):
+        "tests/api/test_request_materials.py::test_foreign_executor_cannot_delete_line",
     ("DELETE", "/api/v2/requests/{request_number}/photos/{media_id}"):
         "tests/api/test_request_photos.py::test_foreign_executor_has_no_access",
     ("PUT", "/api/v2/requests/{request_number}/photos/{media_id}"):
@@ -427,6 +433,10 @@ STAFF_WIDE_ACTIONS = frozenset({
     # A12-03: менеджер решает по запросу на удаление данных любого жителя
     # площадки (как residents.manage) — владельца у запроса для менеджера нет.
     "residents.anonymize",
+    # Учёт материалов: книги одной площадки (склад, справочники, документы) —
+    # владельца-жителя у них нет; «за чей счёт» решает менеджер по любой заявке.
+    "accounting.panel", "accounting.stock.read", "accounting.catalog.manage", "accounting.receipts.post",
+    "accounting.issues.object", "accounting.issues.reverse", "requests.cost_bearer.set",
 })
 
 

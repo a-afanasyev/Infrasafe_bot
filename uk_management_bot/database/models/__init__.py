@@ -41,6 +41,7 @@ from .feedback import Feedback
 
 # Складской учёт материалов (закупки и движение матсредств)
 from .material import Material, MaterialReceipt, MaterialIssue, MaterialIssueAllocation
+from .request_material import MaterialPosting, RequestMaterialLine
 
 # Визуальные отчёты о выполненных работах (публичная лента «до/после»)
 from .work_report import WorkReport
@@ -89,6 +90,8 @@ from .account_owner import AccountOwner
 
 __all__ = [
     'User',
+    'MaterialPosting',
+    'RequestMaterialLine',
     'DataDeletionRequest',
     'Request',
     'Shift',

@@ -174,6 +174,9 @@ class Request(Base):
     # «Решено без выезда» (И4, alembic 041): причина менеджера; NULL — обычное
     # выполнение. Пишет только канон (MANAGER_COMPLETE с no_visit_reason).
     no_visit_reason = Column(Text, nullable=True)
+    # За чей счёт материалы (Р46): uk / resident / contractor_warranty. Ставит
+    # менеджер (`requests.cost_bearer.set`); уходит в операции сервиса учёта.
+    cost_bearer = Column(String(30), nullable=False, default="uk", server_default="uk")
     # ARCH-010: версия статуса для детерминированного event_id
     # (request.status_changed); бампается только при фактической смене статуса.
     status_version = Column(Integer, nullable=False, server_default="0", default=0)

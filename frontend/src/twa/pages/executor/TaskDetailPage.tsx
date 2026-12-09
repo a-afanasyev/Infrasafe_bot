@@ -11,6 +11,7 @@ import { notifyError } from '../../utils/errors'
 import StatusBadge from '../../components/StatusBadge'
 import MediaGallery from '../../components/MediaGallery'
 import BeforePhotoButton from '../../components/BeforePhotoButton'
+import MaterialsCard from '../../components/MaterialsCard'
 import CommentThread from '../../components/CommentThread'
 import { useTelegramSDK } from '../../hooks/useTelegramSDK'
 import { ArrowLeft, MapPin, Calendar } from 'lucide-react'
@@ -205,6 +206,11 @@ export default function TaskDetailPage() {
             onLightboxChange={setLightboxClose}
           />
           <BeforePhotoButton requestNumber={number} status={request.status} />
+          <MaterialsCard
+            requestNumber={number}
+            status={request.status}
+            canEdit={hasAction(profile?.actions, 'requests.materials.own')}
+          />
           <MediaGallery
             requestNumber={number}
             kind="completion"

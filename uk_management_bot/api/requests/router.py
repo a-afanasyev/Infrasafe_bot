@@ -688,10 +688,16 @@ async def update_request(
                 target_status=target_status,
                 payload=_build_workflow_payload(target_status, updates),
             )
+        from uk_management_bot.services.request_materials import posting as materials_posting
         try:
+            if target_status == C.REQUEST_STATUS_EXECUTED and isinstance(command, LegacyStatusIntent):
+                command = await materials_posting.with_posting(
+                    AsyncSessionLocal, request_number, principal, command, user)
             outcome = await run_command_async(
                 AsyncSessionLocal, request_number, principal, command
             )
+        except materials_posting.PostingRefused as exc:
+            raise HTTPException(status_code=exc.http_status, detail=exc.public_detail())
         except RequestNotFound:
             raise HTTPException(status_code=404, detail="Request not found")
         except NoActiveShift:

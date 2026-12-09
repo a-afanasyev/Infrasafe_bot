@@ -1,8 +1,14 @@
 import { toast } from 'sonner'
 import { getI18n } from 'react-i18next'
 import axios from 'axios'
-import { apiErrorDetail, apiErrorStatus } from '../../utils/errorMessage'
+import { apiErrorCode, apiErrorDetail, apiErrorStatus } from '../../utils/errorMessage'
 import { photosRequiredMessage } from '../../utils/photosRequired'
+
+const MATERIAL_ERROR_CODES = new Set([
+  'insufficient_stock', 'posting_in_progress', 'accounting_unavailable', 'materials_not_posted',
+  'accounting_not_live', 'integer_qty_required', 'invalid_qty', 'invalid_status', 'too_many_lines',
+  'material_not_found', 'warehouse_locked', 'period_closed',
+])
 
 // Текст по умолчанию — на текущем языке (инстанс, зарегистрированный initReactI18next).
 function genericErrorText(): string {
@@ -41,8 +47,11 @@ export function getErrorMessage(err: unknown, fallback = genericErrorText()): st
   // каких фото не хватает, и уже переведён.
   const photos = photosRequiredMessage(err)
   if (photos) return photos
-  const key = statusErrorKey(err)
   const i18n = getI18n()
+  // «Материалы v2»: отказы проведения и черновика — понятный текст по коду.
+  const code = apiErrorCode(err) ?? apiErrorDetail(err)
+  if (code && MATERIAL_ERROR_CODES.has(code) && i18n?.isInitialized) return i18n.t(`twa.exec.materials.errors.${code}`)
+  const key = statusErrorKey(err)
   if (key && i18n?.isInitialized) return i18n.t(key)
   return fallback
 }

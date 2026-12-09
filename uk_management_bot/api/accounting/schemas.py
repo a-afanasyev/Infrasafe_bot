@@ -1,19 +1,25 @@
-"""Схемы ответов учёта материалов. Два набора: с ценами и без (R4).
+"""Схемы прокси учёта материалов. Два набора: с ценами и без (R4).
 
 Правило: модель с суффиксом `Public` — то, что можно отдать исполнителю и
 жителю; денежных полей в ней нет. Исполнительские эндпоинты собирают ответ
 ТОЛЬКО из `*Public`-моделей — `response_model` отрежет всё лишнее, даже если
 сервис пришлёт цены. Гейт: tests/api/test_accounting_proxy.py.
+
+Входные модели повторяют границы сервиса: лишнее отсекается здесь, до сети.
 """
 from __future__ import annotations
 
+from datetime import date
 from decimal import Decimal
-from typing import Literal
+from typing import Annotated, Literal, Optional
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field
 
 #: Подстроки имён полей, по которым поле считается денежным.
 MONEY_FIELD_MARKERS = ("price", "amount", "cost", "total", "sum")
+
+Id = Annotated[int, Field(gt=0, lt=2**31)]
+MediaIds = Annotated[list[Id], Field(default_factory=list, max_length=20)]
 
 
 class AccountingStatusOut(BaseModel):
@@ -24,8 +30,68 @@ class AccountingStatusOut(BaseModel):
 class MaterialPublic(BaseModel):
     """Позиция каталога для мастера: название, единица, свободный остаток."""
 
+    model_config = ConfigDict(from_attributes=True)
     id: int
     name: str
     unit: str
     is_integer: bool
     free_qty: Decimal
+
+
+class CategoryIn(BaseModel):
+    name: str = Field(min_length=1, max_length=200)
+    account_code: str = Field(default="1010", pattern=r"^\d{4}$")
+
+
+class MaterialIn(BaseModel):
+    name: str = Field(min_length=1, max_length=300)
+    name_uz: Optional[str] = Field(default=None, max_length=300)
+    sku: Optional[str] = Field(default=None, max_length=100)
+    category_id: Id
+    unit: str = Field(min_length=1, max_length=30)
+    purchase_unit: Optional[str] = Field(default=None, max_length=30)
+    purchase_factor: Decimal = Field(default=Decimal("1"), gt=0, le=Decimal("999999.999"))
+    is_integer: bool = False
+    min_stock: Optional[Decimal] = Field(default=None, ge=0, le=Decimal("999999999.999"))
+    is_active: bool = True
+
+
+class SupplierIn(BaseModel):
+    name: str = Field(min_length=1, max_length=200)
+    inn: Optional[str] = Field(default=None, pattern=r"^\d{9,14}$")
+    contacts: Optional[str] = Field(default=None, max_length=2000)
+    is_active: bool = True
+
+
+class ReceiptLineIn(BaseModel):
+    material_id: Id
+    qty: Decimal = Field(gt=0, le=Decimal("999999.999"))
+    amount: Decimal = Field(ge=0, le=Decimal("999999999999.99"))
+
+
+class ReceiptIn(BaseModel):
+    supplier_id: Optional[Id] = None
+    doc_number: Optional[str] = Field(default=None, max_length=100)
+    doc_date: date
+    attachment_media_ids: MediaIds
+    lines: list[ReceiptLineIn] = Field(min_length=1, max_length=200)
+
+
+class ReasonIn(BaseModel):
+    reason: str = Field(min_length=3, max_length=500)
+
+
+class ObjectIssueLineIn(BaseModel):
+    material_id: Id
+    qty: Decimal = Field(gt=0, le=Decimal("999999.999"))
+
+
+class ObjectIssueIn(BaseModel):
+    object_kind: Literal["building", "yard", "general"]
+    building_name: Optional[str] = Field(default=None, max_length=200)
+    yard_name: Optional[str] = Field(default=None, max_length=200)
+    reason: str = Field(min_length=3, max_length=2000)
+    op_date: Optional[date] = None
+    photo_media_ids: MediaIds
+    no_photo_reason: Optional[str] = Field(default=None, max_length=2000)
+    lines: list[ObjectIssueLineIn] = Field(min_length=1, max_length=100)

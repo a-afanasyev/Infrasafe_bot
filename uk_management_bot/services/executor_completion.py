@@ -37,6 +37,8 @@ import httpx
 
 from uk_management_bot.integrations import get_media_client
 from uk_management_bot.services import completion_idempotency as idem
+from uk_management_bot.services.request_materials import posting as materials_posting
+from uk_management_bot.services.request_materials.close import MaterialsNotPosted
 from uk_management_bot.services.request_media_markers import extract_media_id
 from uk_management_bot.services.workflow_runner import (
     CommandOutcome,
@@ -126,11 +128,21 @@ def parse_idempotency_key(raw: Optional[str]) -> str:
         raise CompletionRefused("invalid_idempotency_key", 422) from None
 
 
-def _command(request_number: str, key: str) -> ActionCommand:
+def _command(request_number: str, key: str, posting_id: Optional[str] = None) -> ActionCommand:
     # Текст отчёта не нужен (решение владельца); completion_media не пишем —
-    # SSOT фотоотчёта media-service.
+    # SSOT фотоотчёта media-service. posting_id — проведённые материалы.
     return ActionCommand(command_id=f"api:{request_number}:complete:{key}",
-                         action=Action.EXECUTOR_COMPLETE, payload={})
+                         action=Action.EXECUTOR_COMPLETE,
+                         payload={"posting_id": posting_id} if posting_id else {})
+
+
+async def _post_materials(session_factory, request_number: str, executor_id: int) -> Optional[str]:
+    """Материалы заявки → сервис учёта до смены статуса (design 2.1, шаги 1–4)."""
+    try:
+        actor = await materials_posting.actor_of(session_factory, executor_id)
+        return await materials_posting.post_for_completion(session_factory, request_number, actor)
+    except materials_posting.PostingRefused as exc:
+        raise CompletionRefused(exc.code, exc.http_status) from None
 
 
 def _completed_by(snapshot, executor_id: int) -> bool:
@@ -149,6 +161,8 @@ def _refusal(error: WorkflowError, snapshot, actor) -> CompletionRefused:
         return CompletionRefused(str(error), 422)
     if isinstance(error, PhotoFactsUnavailable):
         return CompletionRefused("media_unavailable", 503)
+    if isinstance(error, MaterialsNotPosted):
+        return CompletionRefused("materials_not_posted", 409)
     if isinstance(error, (InvalidTransition, RepeatRejected, RepeatConflict)):
         return CompletionRefused("invalid_status", 409)
     return CompletionRefused("workflow_error", 422)
@@ -255,6 +269,9 @@ async def complete_with_photo(session_factory, request_number: str, executor_id:
             media_id = await upload_executor_photo(request_number, executor_id, photo_bytes, mime)
             await idem.save(executor_id, request_number, key, idem.STATE_UPLOADED, media_id)
 
+        posting_id = await _post_materials(session_factory, request_number, executor_id)
+        if posting_id:
+            command = _command(request_number, key, posting_id)
         outcome = await _transition(session_factory, request_number, principal, command, executor_id)
         await idem.save(executor_id, request_number, key, idem.STATE_DONE, media_id)
         return CompletionResult(request_number, media_id, outcome)

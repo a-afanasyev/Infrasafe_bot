@@ -1,0 +1,278 @@
+"""«Материалы v2», PR 2.3: черновик мастера, протокол проведения, применение в раннере.
+
+Сервис учёта заглушён: подменяется `service_request` в модулях ядра.
+"""
+import uuid
+from datetime import datetime, timedelta, timezone
+
+import pytest
+import pytest_asyncio
+from fastapi import HTTPException
+from sqlalchemy import select
+
+import uk_management_bot.api.accounting.router as accounting_router
+import uk_management_bot.api.requests.materials as materials_router
+import uk_management_bot.services.request_materials.lines as lines_module
+import uk_management_bot.services.request_materials.posting as posting_module
+from uk_management_bot.api.dependencies import get_current_user
+from uk_management_bot.api.main import app
+from uk_management_bot.config.settings import settings
+from uk_management_bot.database.models.request import Request
+from uk_management_bot.database.models.request_comment import RequestComment
+from uk_management_bot.database.models.request_material import MaterialPosting, RequestMaterialLine
+from uk_management_bot.database.models.user import User
+from uk_management_bot.services.workflow_runner import run_command_async
+from uk_management_bot.utils import constants as C
+from uk_management_bot.utils.request_workflow import Action, ActionCommand, PrincipalRef, WorkflowError
+
+pytestmark = pytest.mark.asyncio
+NUMBER, OTHER_NUMBER = "261210-070", "261210-071"
+EXECUTOR_ID, OTHER_ID = 71, 72
+CATALOG = [{"id": 5, "name": "Кабель", "unit": "м", "is_integer": False},
+           {"id": 6, "name": "Лампа", "unit": "шт", "is_integer": True}]
+
+
+class FakeService:
+    """Сервис учёта: каталог, склад, проведение; запоминает вызовы."""
+
+    def __init__(self):
+        self.calls, self.posted, self.reversed = [], {}, []
+        self.refuse: dict | None = None
+        self.down = False
+
+    async def __call__(self, method, path, user, **kwargs):
+        self.calls.append((method, path, kwargs.get("json")))
+        if self.down:
+            raise HTTPException(503, "accounting_unavailable")
+        if path == "/materials":
+            return CATALOG
+        if path == "/stock":
+            return [{"material_id": 5, "qty": "100.000", "amount": "100.00"}]
+        if path == "/issues/post":
+            if self.refuse:
+                raise HTTPException(409, self.refuse)
+            body = kwargs["json"]
+            result = {"issues": [{"line_id": line["line_id"], "issue_id": 900 + i, "material_id": line["material_id"],
+                                  "qty": line["qty"], "total_cost": "1.00"} for i, line in enumerate(body["lines"])]}
+            self.posted[body["posting_id"]] = result
+            return result
+        if path.startswith("/issues/") and path.endswith("/reverse"):
+            self.reversed.append(int(path.split("/")[2]))
+            return {"id": 1}
+        if path.startswith("/issues/postings/"):
+            key = path.rsplit("/", 1)[1]
+            if key not in self.posted:
+                raise HTTPException(404, {"code": "posting_not_found"})
+            return self.posted[key]
+        raise AssertionError(path)
+
+
+@pytest_asyncio.fixture
+async def world(db_session, db_session_factory, manager_user, monkeypatch):
+    for uid in (EXECUTOR_ID, OTHER_ID):
+        db_session.add(User(id=uid, telegram_id=81000 + uid, first_name=f"Мастер{uid}",
+                            roles='["executor"]', active_role="executor", status="approved"))
+    for number, executor in ((NUMBER, EXECUTOR_ID), (OTHER_NUMBER, OTHER_ID)):
+        db_session.add(Request(request_number=number, user_id=manager_user.id, category="plumbing",
+                               description="течёт", status=C.REQUEST_STATUS_IN_PROGRESS, urgency="low",
+                               executor_id=executor, assignment_type="individual"))
+    await db_session.commit()
+    service = FakeService()
+    for module in (lines_module, posting_module):
+        monkeypatch.setattr(module, "service_request", service)
+    for module in (materials_router, accounting_router):
+        monkeypatch.setattr(module, "AsyncSessionLocal", db_session_factory)
+    monkeypatch.setattr(settings, "ACCOUNTING_MODE", "live")
+    monkeypatch.setattr(settings, "PHOTO_RULES_ENABLED", False)
+    return service
+
+
+async def _act_as(db_session, uid):
+    user = await db_session.get(User, uid)
+    app.dependency_overrides[get_current_user] = lambda: user
+    return user
+
+
+def _add(client, payload, number=NUMBER):
+    return client.post(f"/api/v2/requests/{number}/materials", json=payload)
+
+
+async def test_executor_drafts_lines_without_prices(client, world, db_session):
+    await _act_as(db_session, EXECUTOR_ID)
+    added = await _add(client, {"material_id": 5, "qty": "2.5"})
+    assert added.status_code == 201, added.text
+    assert added.json()["material_name"] == "Кабель" and added.json()["state"] == "draft"
+    text = await _add(client, {"name": "Хомут из старых запасов", "qty": "3"})
+    assert text.json()["material_id"] is None
+    assert (await _add(client, {"material_id": 6, "qty": "1.5"})).json()["detail"] == "integer_qty_required"
+    listed = (await client.get(f"/api/v2/requests/{NUMBER}/materials")).json()
+    assert len(listed) == 2
+    assert not any(marker in key for item in listed for key in item for marker in ("price", "cost", "amount"))
+    removed = await client.delete(f"/api/v2/requests/{NUMBER}/materials/{text.json()['line_id']}")
+    assert removed.status_code == 204
+
+
+async def test_foreign_request_and_mode(client, world, db_session, monkeypatch):
+    await _act_as(db_session, EXECUTOR_ID)
+    assert (await _add(client, {"material_id": 5, "qty": "1"}, OTHER_NUMBER)).status_code == 404
+    assert (await _add(client, {"material_id": 5, "qty": "1", "name": "x"})).status_code == 422
+    monkeypatch.setattr(settings, "ACCOUNTING_MODE", "prepare")
+    assert (await _add(client, {"material_id": 5, "qty": "1"})).json()["detail"] == "accounting_not_live"
+
+
+async def test_foreign_applicant_cannot_read_materials(client, world, db_session, manager_user):
+    await _act_as(db_session, EXECUTOR_ID)
+    await _add(client, {"material_id": 5, "qty": "1"})
+    db_session.add(User(id=73, telegram_id=81073, first_name="Житель", roles='["applicant"]',
+                        active_role="applicant", status="approved"))
+    await db_session.commit()
+    await _act_as(db_session, 73)
+    assert (await client.get(f"/api/v2/requests/{NUMBER}/materials")).status_code == 403
+    await _act_as(db_session, EXECUTOR_ID)
+    assert len((await client.get(f"/api/v2/requests/{NUMBER}/materials")).json()) == 1
+
+
+async def test_foreign_executor_cannot_delete_line(client, world, db_session):
+    await _act_as(db_session, EXECUTOR_ID)
+    line_id = (await _add(client, {"material_id": 5, "qty": "1"})).json()["line_id"]
+    await _act_as(db_session, OTHER_ID)
+    assert (await client.delete(f"/api/v2/requests/{NUMBER}/materials/{line_id}")).status_code == 404
+    # чужая строка под номером своей заявки — тоже 404
+    assert (await client.delete(f"/api/v2/requests/{OTHER_NUMBER}/materials/{line_id}")).status_code == 404
+    await _act_as(db_session, EXECUTOR_ID)
+    assert (await client.delete(f"/api/v2/requests/{NUMBER}/materials/{line_id}")).status_code == 204
+
+
+async def test_catalog_free_qty_subtracts_other_drafts(client, world, db_session):
+    await _act_as(db_session, OTHER_ID)
+    await _add(client, {"material_id": 5, "qty": "30"}, OTHER_NUMBER)
+    await _act_as(db_session, EXECUTOR_ID)
+    catalog = (await client.get("/api/v2/accounting/catalog", params={"request_number": NUMBER})).json()
+    assert {item["id"]: item["free_qty"] for item in catalog} == {5: "70.000", 6: "0"}
+    assert set(catalog[0]) == {"id", "name", "unit", "is_integer", "free_qty"}
+
+
+async def _complete(db_session_factory, posting_id=None):
+    payload = {"posting_id": posting_id} if posting_id else {}
+    command = ActionCommand(command_id=f"t:{uuid.uuid4()}", action=Action.EXECUTOR_COMPLETE, payload=payload)
+    principal = PrincipalRef(kind="user", user_id=EXECUTOR_ID, source="api")
+    return await run_command_async(db_session_factory, NUMBER, principal, command)
+
+
+async def test_posting_then_runner_applies_lines_and_comment(client, world, db_session, db_session_factory):
+    await _act_as(db_session, EXECUTOR_ID)
+    await _add(client, {"material_id": 5, "qty": "2"})
+    await _add(client, {"name": "Хомут", "qty": "1"})
+    actor = await db_session.get(User, EXECUTOR_ID)
+
+    posting_id = await posting_module.post_for_completion(db_session_factory, NUMBER, actor)
+    assert (await _add(client, {"material_id": 5, "qty": "1"})).json()["detail"] == "posting_in_progress"
+    assert await posting_module.post_for_completion(db_session_factory, NUMBER, actor) == posting_id
+    assert [c[1] for c in world.calls].count("/issues/post") == 1  # повтор не шлёт второй раз
+    body = next(c[2] for c in world.calls if c[1] == "/issues/post")
+    assert body["request_number"] == NUMBER and body["executor_name"] == f"Мастер{EXECUTOR_ID}"
+
+    await _complete(db_session_factory, posting_id)
+    async with db_session_factory() as db:
+        states = {line.material_name: (line.state, line.issue_id)
+                  for line in (await db.execute(select(RequestMaterialLine))).scalars()}
+        assert states == {"Кабель": ("posted", 900), "Хомут": ("unresolved", None)}
+        assert (await db.get(MaterialPosting, posting_id)).state == "applied"
+        comment = (await db.execute(select(RequestComment).where(
+            RequestComment.comment_type == "material"))).scalar_one()
+        assert comment.comment_text == "Материалы: Кабель — 2 м"
+        assert (await db.get(Request, NUMBER)).status == C.REQUEST_STATUS_EXECUTED
+
+
+async def test_completion_without_posting_is_refused_when_catalog_draft_exists(client, world, db_session,
+                                                                              db_session_factory):
+    await _act_as(db_session, EXECUTOR_ID)
+    await _add(client, {"material_id": 5, "qty": "2"})
+    with pytest.raises(WorkflowError, match="materials_not_posted"):
+        await _complete(db_session_factory)
+    async with db_session_factory() as db:
+        assert (await db.get(Request, NUMBER)).status == C.REQUEST_STATUS_IN_PROGRESS
+
+
+async def test_service_refusal_returns_lines_to_draft(client, world, db_session, db_session_factory):
+    await _act_as(db_session, EXECUTOR_ID)
+    await _add(client, {"material_id": 5, "qty": "2"})
+    actor = await db_session.get(User, EXECUTOR_ID)
+    world.refuse = {"code": "insufficient_stock", "message": "не хватает", "available": "1"}
+    with pytest.raises(posting_module.PostingRefused) as refused:
+        await posting_module.post_for_completion(db_session_factory, NUMBER, actor)
+    assert refused.value.code == "insufficient_stock" and refused.value.detail["available"] == "1"
+    async with db_session_factory() as db:
+        assert (await db.execute(select(RequestMaterialLine.state))).scalar_one() == "draft"
+        assert (await db.execute(select(MaterialPosting.state))).scalar_one() == "failed"
+
+
+async def test_service_down_keeps_prepared_and_reconcile_settles_it(client, world, db_session, db_session_factory):
+    await _act_as(db_session, EXECUTOR_ID)
+    await _add(client, {"material_id": 5, "qty": "2"})
+    actor = await db_session.get(User, EXECUTOR_ID)
+    world.down = True
+    with pytest.raises(posting_module.PostingRefused, match="accounting_unavailable"):
+        await posting_module.post_for_completion(db_session_factory, NUMBER, actor)
+    world.down = False
+    later = datetime.now(timezone.utc) + timedelta(minutes=20)
+    assert await posting_module.reconcile_stale(db_session_factory, now=later) == 1
+    async with db_session_factory() as db:
+        assert (await db.execute(select(MaterialPosting.state))).scalar_one() == "failed"
+        assert (await db.execute(select(RequestMaterialLine.state))).scalar_one() == "draft"
+
+
+async def test_cost_bearer_is_manager_only(client, world, db_session, manager_user):
+    app.dependency_overrides[get_current_user] = lambda: manager_user
+    ok = await client.put(f"/api/v2/requests/{NUMBER}/cost-bearer", json={"cost_bearer": "resident"})
+    assert ok.status_code == 200 and ok.json() == {"cost_bearer": "resident"}
+    await _act_as(db_session, EXECUTOR_ID)
+    denied = await client.put(f"/api/v2/requests/{NUMBER}/cost-bearer", json={"cost_bearer": "uk"})
+    assert denied.status_code == 403
+
+
+async def test_fresh_send_is_not_touched_by_reconcile(client, world, db_session, db_session_factory):
+    await _act_as(db_session, EXECUTOR_ID)
+    await _add(client, {"material_id": 5, "qty": "2"})
+    actor = await db_session.get(User, EXECUTOR_ID)
+    world.down = True
+    with pytest.raises(posting_module.PostingRefused):
+        await posting_module.post_for_completion(db_session_factory, NUMBER, actor)
+    world.down = False
+    soon = datetime.now(timezone.utc) + timedelta(minutes=5)
+    assert await posting_module.reconcile_stale(db_session_factory, now=soon) == 0
+
+
+async def test_posted_but_never_completed_is_reversed(client, world, db_session, db_session_factory):
+    await _act_as(db_session, EXECUTOR_ID)
+    await _add(client, {"material_id": 5, "qty": "2"})
+    actor = await db_session.get(User, EXECUTOR_ID)
+    posting_id = await posting_module.post_for_completion(db_session_factory, NUMBER, actor)
+    # переход не случился (менеджер вернул заявку) — через 30 мин списание сторнируется
+    later = datetime.now(timezone.utc) + timedelta(minutes=40)
+    assert await posting_module.reconcile_stale(db_session_factory, now=later) == 1
+    assert world.reversed == [900]
+    async with db_session_factory() as db:
+        assert (await db.get(MaterialPosting, posting_id)).state == "reversed"
+        line = (await db.execute(select(RequestMaterialLine))).scalar_one()
+        assert (line.state, line.posting_id) == ("draft", None)
+    # заявку снова можно закрыть: новый ключ, новое списание
+    assert await posting_module.post_for_completion(db_session_factory, NUMBER, actor) not in (None, posting_id)
+
+
+async def test_applied_posting_is_not_reversed(client, world, db_session, db_session_factory):
+    await _act_as(db_session, EXECUTOR_ID)
+    await _add(client, {"material_id": 5, "qty": "2"})
+    actor = await db_session.get(User, EXECUTOR_ID)
+    posting_id = await posting_module.post_for_completion(db_session_factory, NUMBER, actor)
+    await _complete(db_session_factory, posting_id)
+    later = datetime.now(timezone.utc) + timedelta(minutes=40)
+    assert await posting_module.reconcile_stale(db_session_factory, now=later) == 0
+    assert world.reversed == []
+
+
+def test_public_detail_drops_everything_but_whitelist():
+    exc = posting_module.PostingRefused("insufficient_stock", 409,
+                                        {"code": "insufficient_stock", "available": "1", "amount": "999.00",
+                                         "message": "цена 10"})
+    assert exc.public_detail() == {"code": "insufficient_stock", "available": "1"}

@@ -337,7 +337,8 @@ class DomainOp:
     """Операция по связанной таблице — применяется адаптером в той же tx."""
     kind: Literal["create_rating", "cancel_active_assignments",
                   "create_assignment", "claim_group_assignment",
-                  "promote_group_assignment", "add_comment"]
+                  "promote_group_assignment", "add_comment",
+                  "close_material_draft"]
     data: Mapping[str, object] = field(default_factory=dict)
 
 

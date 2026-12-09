@@ -3589,6 +3589,34 @@
         "uploaded": "Ishdan oldingi surat yuklandi: {{count}}",
         "failed": "Ishdan oldingi surat yuklanmadi: {{count}}",
         "count": "Ishdan oldingi suratlar: {{count}} / {{max}}"
+      },
+      "materials": {
+        "title": "Materiallar",
+        "pick": "Materialni tanlang",
+        "name": "Material nomi",
+        "qty": "Miqdori",
+        "add": "Qo'shish",
+        "remove": "Olib tashlash",
+        "notInCatalog": "ma'lumotnomada yo'q",
+        "posted": "hisobdan chiqarildi",
+        "free": "bo'sh {{qty}} {{unit}}",
+        "hint": "«Tayyor» bosilganda ombordan hisobdan chiqariladi. Material ro'yxatda bo'lmasa — «ma'lumotnomada yo'q».",
+        "addFailed": "Materialni qo'shib bo'lmadi",
+        "removeFailed": "Materialni olib tashlab bo'lmadi",
+        "errors": {
+          "insufficient_stock": "Omborda material yetarli emas — miqdorni kamaytiring yoki omborchidan aniqlang",
+          "posting_in_progress": "Materiallar hisobdan chiqarilmoqda — bir daqiqa kuting",
+          "accounting_unavailable": "Materiallar hisobi mavjud emas — keyinroq urinib ko'ring",
+          "materials_not_posted": "Materiallar hisobdan chiqarilmadi — «Tayyor»ni yana bosing",
+          "accounting_not_live": "Materiallar hisobi hali yoqilmagan",
+          "integer_qty_required": "Bu material donalab hisoblanadi — butun son kiriting",
+          "invalid_qty": "Noto'g'ri miqdor",
+          "invalid_status": "Materiallar faqat «Ishda» yoki «Xarid» holatidagi arizada o'zgartiriladi",
+          "too_many_lines": "Material qatorlari juda ko'p",
+          "material_not_found": "Material ma'lumotnomada topilmadi",
+          "warehouse_locked": "Ombor inventarizatsiya uchun yopiq — keyinroq urinib ko'ring",
+          "period_closed": "Hisobda oy yopilgan — buxgalterga murojaat qiling"
+        }
       }
     },
     "timeline": {
