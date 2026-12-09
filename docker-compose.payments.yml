@@ -39,6 +39,7 @@ services:
   payment-migrate:
     logging: *default-logging
     security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
     build:
       context: .
       dockerfile: payment_control/Dockerfile

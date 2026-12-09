@@ -407,7 +407,6 @@ ASSIGNMENT: dict[str, dict] = {
     "A12-16": A(pkg="AUD12-EXT", status="actionable", method="audit12-2026-11-16", services="InfraSafe", note="внешнее репо: администратор с известным паролем в dev-сиде"),
     "A12-LEG-01": A(pkg="AUD12-PD", status="no-pr", method="audit12-2026-11-16", services="—", note="регистрация базы ПДн в Государственном реестре (уведомление через my.gov.uz) либо решение не регистрировать"),
     "A12-P3-01": A(pkg="AUD12-CODE", status="actionable", method="verified-code-2026-12-08", services="api, bot, resource-accounting, media-service", note="низкие находки по коду пакетом: бюджеты ИИ, лимиты частоты, блокировка строки при модерации, окружение учёта ресурсов по умолчанию"),
-    "A12-P3-02": A(pkg="AUD12-CODE", status="actionable", method="verified-code-2026-12-08", services="документация", note="адреса прод-хостов, пользователь и порт SSH в публичных документах"),
     "A12-P3-03": A(pkg="AUD12-EXT", status="actionable", method="audit12-2026-11-16", services="InfraSafe", note="внешнее репо: низкие находки пакетом"),
     "A12-P3-04": A(pkg="AUD12-EXT", status="actionable", method="audit13-2026-11-25", services="InfraSafe edge, DNS", note="периметр: версия в ответе, 429 без Retry-After, 200 на любой путь, префиксы мимо allowlist, почтовое имя без сертификата"),
     # Аудит #13 (2026-11-25, хосты и периметр). Закрыты: A13-01, A13-07; A13-05 — частично (остаток ведётся).
