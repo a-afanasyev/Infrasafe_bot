@@ -236,7 +236,7 @@ InfraSafe сохраняет как есть.
 
 ### Phase 1: Deploy UK changes
 ```bash
-ssh -p 32323 infrasafe@95.46.96.105
+ssh infrasafe105
 cd ~/uk
 git pull origin main                      # подтянуть PR-A/B/C/D
 docker compose build api                   # ребилд api (frontend не тронут)
@@ -249,7 +249,7 @@ docker compose logs --tail=20 api          # ожидаем:
 
 ### Phase 2: Deploy InfraSafe changes (CR-1 / CR-2)
 ```bash
-ssh -p 32323 infrasafe@95.46.96.105
+ssh infrasafe105
 cd ~/infrasafe
 git pull origin main                       # подтянуть CR-1/CR-2
 docker compose -f docker-compose.unified.yml up -d --force-recreate app
@@ -263,7 +263,7 @@ docker compose -f docker-compose.unified.yml logs --tail=20 app
 
 ```bash
 # 1. Settings sanity
-ssh -p 32323 infrasafe@95.46.96.105 "docker exec uk-management-api python -c \"
+ssh infrasafe105 "docker exec uk-management-api python -c \"
 from uk_management_bot.config.settings import settings
 print('ENABLED:', settings.INFRASAFE_WEBHOOK_ENABLED)
 print('PUBSUB has password:', '@' in settings.REDIS_PUBSUB_URL_RESOLVED)
@@ -275,12 +275,12 @@ curl -sk https://infrasafe.uz/uk/api/health/outbox
 # expect: {"enabled":true,"pending":0,"oldest_pending_age_sec":0,"failed_last_24h":0}
 
 # 3. Cycle log
-ssh -p 32323 infrasafe@95.46.96.105 "docker logs --since 60s uk-management-api 2>&1 | grep 'process_outbox cycle'"
+ssh infrasafe105 "docker logs --since 60s uk-management-api 2>&1 | grep 'process_outbox cycle'"
 # expect: 0-6 строк (пустые циклы могут не логироваться, это норма)
 
 # 4. End-to-end: создать building в UK Dashboard /uk/dashboard/addresses
 #    Затем через ≤15s:
-ssh -p 32323 infrasafe@95.46.96.105 "docker exec infrasafe-postgres-1 psql -U infrasafe_app -d infrasafe -c \"
+ssh infrasafe105 "docker exec infrasafe-postgres-1 psql -U infrasafe_app -d infrasafe -c \"
   SELECT building_id, name, external_id FROM buildings WHERE external_id IS NOT NULL ORDER BY building_id DESC LIMIT 3;
 \""
 # expect: новое здание
@@ -288,37 +288,37 @@ ssh -p 32323 infrasafe@95.46.96.105 "docker exec infrasafe-postgres-1 psql -U in
 # 5. external_id deterministic (CR-2)
 # Создать 2 building с одинаковым UK id (теоретически невозможно но проверим что external_id не random)
 # Просто: создать building, посмотреть в обоих БД external_id, должны совпадать
-ssh -p 32323 infrasafe@95.46.96.105 "docker exec uk-postgres psql -U uk_bot -d uk_management -c \"SELECT id FROM buildings ORDER BY id DESC LIMIT 1;\""
+ssh infrasafe105 "docker exec uk-postgres psql -U uk_bot -d uk_management -c \"SELECT id FROM buildings ORDER BY id DESC LIMIT 1;\""
 # Скажем id=5. Тогда:
-ssh -p 32323 infrasafe@95.46.96.105 "docker exec uk-management-api python -c \"
+ssh infrasafe105 "docker exec uk-management-api python -c \"
 import uuid
 print(uuid.uuid5(uuid.NAMESPACE_URL, 'uk-building-5'))  # или namespace из CR-2
 \""
 # Сравнить с external_id в InfraSafe:
-ssh -p 32323 infrasafe@95.46.96.105 "docker exec infrasafe-postgres-1 psql -U infrasafe_app -d infrasafe -c \"
+ssh infrasafe105 "docker exec infrasafe-postgres-1 psql -U infrasafe_app -d infrasafe -c \"
   SELECT external_id FROM buildings WHERE name LIKE '%последнее%' OR building_id = (SELECT MAX(building_id) FROM buildings);
 \""
 # expect: совпадают (если CR-2 правильно работает)
 
 # 6. Нет duplicate webhook отправок
-ssh -p 32323 infrasafe@95.46.96.105 "docker exec infrasafe-postgres-1 psql -U infrasafe_app -d infrasafe -c \"
+ssh infrasafe105 "docker exec infrasafe-postgres-1 psql -U infrasafe_app -d infrasafe -c \"
   SELECT entity_id, COUNT(*) FROM integration_log WHERE direction='from_uk' GROUP BY entity_id HAVING COUNT(*) > 1;
 \""
 # expect: 0 rows
 
 # 7. Нет Redis auth errors в логах
-ssh -p 32323 infrasafe@95.46.96.105 "docker logs --since 5m uk-management-api 2>&1 | grep -i 'redis.*auth'"
+ssh infrasafe105 "docker logs --since 5m uk-management-api 2>&1 | grep -i 'redis.*auth'"
 # expect: пусто
 
 # 8. Reconciliation запустился (через 5 минут после старта api)
-ssh -p 32323 infrasafe@95.46.96.105 "docker logs --since 10m uk-management-api 2>&1 | grep reconcile"
+ssh infrasafe105 "docker logs --since 10m uk-management-api 2>&1 | grep reconcile"
 # expect: "Reconciliation loop started" сразу + (через ≥5min) "reconcile_buildings cycle: {...}"
 ```
 
 ### Phase 4: Rollback plan (на случай если что-то пошло не так)
 ```bash
 # UK rollback
-ssh -p 32323 infrasafe@95.46.96.105
+ssh infrasafe105
 cd ~/uk
 git reset --hard <previous-main-sha>       # подсмотреть SHA до merge через git log
 docker compose build api && docker compose up -d --force-recreate api
