@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 from typing import Optional
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 
 from uk_management_bot.config.settings import settings
 from uk_management_bot.database.models.request import Request
@@ -143,9 +143,12 @@ async def catalog_for_executor(session_factory, user, request_number: Optional[s
     items = await service_request("GET", "/materials", user, params={"active_only": "true"})
     stock = {row["material_id"]: Decimal(row["qty"]) for row in await service_request("GET", "/stock", user)}
     async with session_factory() as db:
+        # Черновик отменённой/закрытой заявки остаток не держит (иначе занижен навсегда).
         query = (select(RequestMaterialLine.material_id, func.sum(RequestMaterialLine.qty))
+                 .join(Request, Request.request_number == RequestMaterialLine.request_number)
                  .where(RequestMaterialLine.state.in_(LINE_OPEN_STATES),
-                        RequestMaterialLine.material_id.is_not(None))
+                        RequestMaterialLine.material_id.is_not(None),
+                        or_(RequestMaterialLine.state != "draft", Request.status.in_(EDITABLE_STATUSES)))
                  .group_by(RequestMaterialLine.material_id))
         own = request_number and await db.scalar(select(Request.request_number).where(
             Request.request_number == request_number, Request.executor_id == user.id))

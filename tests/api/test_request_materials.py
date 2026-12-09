@@ -158,6 +158,12 @@ async def test_catalog_free_qty_subtracts_other_drafts(client, world, db_session
     catalog = (await client.get("/api/v2/accounting/catalog", params={"request_number": NUMBER})).json()
     assert {item["id"]: item["free_qty"] for item in catalog} == {5: "70.000", 6: "0"}
     assert set(catalog[0]) == {"id", "name", "unit", "is_integer", "free_qty"}
+    # заявку отменили с черновиком — остаток больше не держится
+    other = await db_session.get(Request, OTHER_NUMBER)
+    other.status = C.REQUEST_STATUS_CANCELLED
+    await db_session.commit()
+    catalog = (await client.get("/api/v2/accounting/catalog", params={"request_number": NUMBER})).json()
+    assert {item["id"]: item["free_qty"] for item in catalog}[5] == "100.000"
 
 
 async def _complete(db_session_factory, posting_id=None):
@@ -190,6 +196,14 @@ async def test_posting_then_runner_applies_lines_and_comment(client, world, db_s
             RequestComment.comment_type == "material"))).scalar_one()
         assert comment.comment_text == "Материалы: Кабель — 2 м"
         assert (await db.get(Request, NUMBER)).status == C.REQUEST_STATUS_EXECUTED
+    # после списания плательщик зафиксирован в документах учёта
+    manager = User(id=7000, telegram_id=97000, first_name="М", roles='["manager"]', active_role="manager",
+                   status="approved")
+    db_session.add(manager)
+    await db_session.commit()
+    app.dependency_overrides[get_current_user] = lambda: manager
+    locked = await client.put(f"/api/v2/requests/{NUMBER}/cost-bearer", json={"cost_bearer": "resident"})
+    assert locked.status_code == 409 and locked.json()["detail"] == "cost_bearer_locked"
 
 
 async def test_completion_without_posting_is_refused_when_catalog_draft_exists(client, world, db_session,
@@ -256,6 +270,8 @@ async def test_posted_but_never_completed_is_reversed(client, world, db_session,
     await _add(client, {"material_id": 5, "qty": "2"})
     actor = await db_session.get(User, EXECUTOR_ID)
     posting_id = await posting_module.post_for_completion(db_session_factory, NUMBER, actor)
+    async with db_session_factory() as db:
+        old_line_id = (await db.execute(select(RequestMaterialLine.line_id))).scalar_one()
     # переход не случился (менеджер вернул заявку) — через 30 мин списание сторнируется
     later = datetime.now(timezone.utc) + timedelta(minutes=40)
     assert await posting_module.reconcile_stale(db_session_factory, now=later) == 1
@@ -264,6 +280,8 @@ async def test_posted_but_never_completed_is_reversed(client, world, db_session,
         assert (await db.get(MaterialPosting, posting_id)).state == "reversed"
         line = (await db.execute(select(RequestMaterialLine))).scalar_one()
         assert (line.state, line.posting_id) == ("draft", None)
+        # сервис держит source_line_id сторнированного списания: повтор — с новым id
+        assert line.line_id != old_line_id
     # заявку снова можно закрыть: новый ключ, новое списание
     assert await posting_module.post_for_completion(db_session_factory, NUMBER, actor) not in (None, posting_id)
 

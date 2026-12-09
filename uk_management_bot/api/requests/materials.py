@@ -21,7 +21,9 @@ from uk_management_bot.api.rate_limit import limiter
 from uk_management_bot.authz import can
 from uk_management_bot.config.settings import settings
 from uk_management_bot.database.models.request import Request as RequestModel
-from uk_management_bot.database.models.request_material import POSTING_OPEN_STATES, MaterialPosting
+from uk_management_bot.database.models.request_material import (
+    POSTING_OPEN_STATES, MaterialPosting, RequestMaterialLine,
+)
 from uk_management_bot.database.models.user import User
 from uk_management_bot.database.session import AsyncSessionLocal
 from uk_management_bot.services.request_materials import lines as materials
@@ -135,6 +137,12 @@ async def set_cost_bearer(request_number: str, body: CostBearerIn, db: AsyncSess
         MaterialPosting.state.in_(POSTING_OPEN_STATES)).limit(1))).first()
     if open_posting is not None:
         raise HTTPException(status_code=409, detail="posting_in_progress")
+    # После списания плательщик уже в документах сервиса — смена разъехала бы учёт и карточку.
+    posted = (await db.execute(select(RequestMaterialLine.line_id).where(
+        RequestMaterialLine.request_number == request_number,
+        RequestMaterialLine.state == "posted").limit(1))).first()
+    if posted is not None and body.cost_bearer != request.cost_bearer:
+        raise HTTPException(status_code=409, detail="cost_bearer_locked")
     request.cost_bearer = body.cost_bearer
     await db.commit()
     return CostBearerOut(cost_bearer=request.cost_bearer)

@@ -141,10 +141,18 @@ async def prepare(session_factory, request_number: str, actor_id: int) -> Option
             return Prepared(posting.posting_id, _body(posting))
 
 
-async def _release_lines(db, posting_id: str) -> None:
-    await db.execute(update(RequestMaterialLine).where(RequestMaterialLine.posting_id == posting_id,
-                                                       RequestMaterialLine.state == "posting")
-                     .values(state="draft", posting_id=None))
+async def _release_lines(db, posting_id: str, *, renew_ids: bool = False) -> None:
+    """Строки проведения — обратно в черновик. После сторно (`renew_ids`) — с новыми
+    line_id: сервис держит `source_line_id` сторнированного списания занятым, и
+    повторное проведение тех же id получило бы `line_already_posted`."""
+    where = (RequestMaterialLine.posting_id == posting_id, RequestMaterialLine.state == "posting")
+    if not renew_ids:
+        await db.execute(update(RequestMaterialLine).where(*where).values(state="draft", posting_id=None))
+        return
+    old_ids = (await db.execute(select(RequestMaterialLine.line_id).where(*where))).scalars().all()
+    for old_id in old_ids:
+        await db.execute(update(RequestMaterialLine).where(RequestMaterialLine.line_id == old_id)
+                         .values(line_id=str(uuid.uuid4()), state="draft", posting_id=None))
 
 
 async def _fail(session_factory, posting_id: str, error: str) -> None:
@@ -267,7 +275,7 @@ async def _reverse(session_factory, posting_id: str) -> None:
                                                                   MaterialPosting.state == "reversing")
                                     .values(state="reversed", error="reversed: request not completed"))
             if done.rowcount == 1:
-                await _release_lines(db, posting_id)
+                await _release_lines(db, posting_id, renew_ids=True)
     logger.warning("materials posting %s: заявка не закрылась — списание сторнировано", posting_id)
 
 
