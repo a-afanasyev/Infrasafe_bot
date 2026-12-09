@@ -129,7 +129,7 @@ const requestBase = (n: string) => `/api/v2/requests/${encodeURIComponent(n)}`
 
 export const useRequestMaterialLines = (requestNumber: string, enabled: boolean) =>
   useQuery({
-    queryKey: ['request-materials', requestNumber],
+    queryKey: ['accounting-request-lines', requestNumber],
     queryFn: () => apiClient.get<RequestMaterialLine[]>(`${requestBase(requestNumber)}/materials`).then((r) => r.data),
     enabled,
   })
@@ -162,7 +162,7 @@ export function useReverseIssue(requestNumber: string, onDone: () => void) {
       onDone()
       toast.success(t('accounting.reversed'))
       void queryClient.invalidateQueries({ queryKey: ['accounting'] })
-      void queryClient.invalidateQueries({ queryKey: ['request-materials', requestNumber] })
+      void queryClient.invalidateQueries({ queryKey: ['accounting-request-lines', requestNumber] })
     },
     onError: (err) => toast.error(accountingError(err, t('accounting.errors.generic'))),
   })
