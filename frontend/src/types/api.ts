@@ -412,15 +412,20 @@ export interface OwnerCheck {
   status: 'found' | 'no_account' | 'not_in_list'
   account_number: string | null
   owner_name: string | null
+  /** Номер жителя, если совпал с телефоном владельца счёта по Mening Uyim. */
+  phone_match?: string | null
 }
 
 export interface AccountOwnersSummary {
   total: number
   linked: number
   imported_at: string | null
+  phones_total?: number
+  phones_linked?: number
 }
 
 export interface AccountOwnersImportResult {
+  kind?: 'owners' | 'phones'
   total: number
   skipped: number
   linked: number

@@ -168,7 +168,7 @@ async def get_resident(
                 requested_at=ua.requested_at,
                 reviewed_at=ua.reviewed_at,
                 admin_comment=ua.admin_comment,
-                owner_check=account_owners.owner_check(owners.get(apt.id)).__dict__,
+                owner_check=account_owners.owner_check(owners.get(apt.id), resident.phone).__dict__,
             )
             for ua, apt, bld, yard in apartment_rows
         ],

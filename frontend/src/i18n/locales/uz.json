@@ -4882,13 +4882,16 @@
   "ownerCheck": {
     "found": "Mening Uyim (hisob {{account}}): egasi {{owner}}",
     "no_account": "Mening Uyim: xonadonning shaxsiy hisobi ko‘rsatilmagan",
-    "not_in_list": "Mening Uyim: {{account}} hisobi egalar ro‘yxatida yo‘q"
+    "not_in_list": "Mening Uyim: {{account}} hisobi egalar ro‘yxatida yo‘q",
+    "phoneMatch": "✅ Telegram raqami egasining telefoniga mos: {{phone}}"
   },
   "accountOwners": {
     "summary": "Hisob egalari (Mening Uyim): {{total}}, xonadonlarga mos: {{linked}} · {{date}}",
     "empty": "Mening Uyim hisob egalari yuklanmagan — F.I.Sh. solishtirilmaydi",
-    "upload": "Hisob egalarini yuklash (CSV)",
+    "upload": "Hisob egalari yoki telefonlarini yuklash (CSV)",
     "imported": "Yuklangan egalar: {{total}}, xonadonlarga mos: {{linked}}, o‘tkazib yuborilgan qatorlar: {{skipped}}",
+    "phonesSummary": "egalar telefonlari: {{total}} hisob, xonadonlarga mos: {{linked}}",
+    "phonesImported": "Egalar telefonlari yuklandi: {{total}} hisob, xonadonlarga mos: {{linked}}, o‘tkazib yuborilgan qatorlar: {{skipped}}",
     "importFailed": "Hisob egalarini yuklab bo‘lmadi"
   }
 }

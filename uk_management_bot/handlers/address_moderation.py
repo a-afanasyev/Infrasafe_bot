@@ -155,12 +155,17 @@ def _load_request_details(db, user_apartment_id: int) -> Optional[_RequestDetail
     if not user_apartment:
         return None
 
-    from uk_management_bot.database.models import AccountOwner
+    from sqlalchemy import select
+
+    from uk_management_bot.database.models import AccountOwner, AccountOwnerPhone
 
     user = user_apartment.user
     apartment = user_apartment.apartment
     building = apartment.building
     owner = db.get(AccountOwner, apartment.account_number) if apartment.account_number else None
+    owner_phones = frozenset(db.execute(
+        select(AccountOwnerPhone.phone).where(AccountOwnerPhone.account_number == apartment.account_number)
+    ).scalars()) if apartment.account_number else frozenset()
     return _RequestDetails(
         status=user_apartment.status,
         first_name=user.first_name,
@@ -173,7 +178,9 @@ def _load_request_details(db, user_apartment_id: int) -> Optional[_RequestDetail
         yard_name=building.yard.name if building and building.yard else None,
         requested_at=user_apartment.requested_at,
         is_owner=user_apartment.is_owner,
-        owner_check=owner_check((apartment.account_number, owner.owner_name if owner else None)),
+        owner_check=owner_check(
+            (apartment.account_number, owner.owner_name if owner else None, owner_phones), user.phone,
+        ),
     )
 
 
@@ -359,6 +366,10 @@ async def show_moderation_details(callback: CallbackQuery, state: FSMContext, la
                 owner=html.escape(details.owner_check.owner_name or ""),
                 account=html.escape(details.owner_check.account_number or ""),
             )
+            if details.owner_check.phone_match:
+                apartment_info += "\n" + get_text(
+                    "address_moderation.handlers.owner_check.phone_match", language=lang,
+                ).format(phone=html.escape(details.owner_check.phone_match))
 
         # Дополнительная информация
         requested_date = details.requested_at.strftime('%d.%m.%Y %H:%M') if details.requested_at else get_text("address_moderation.handlers.unknown", language=lang)

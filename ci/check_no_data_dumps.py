@@ -32,7 +32,7 @@ import zlib
 from pathlib import Path
 
 PII_TABLES = (
-    "users", "user_documents", "user_verifications", "account_owners",
+    "users", "user_documents", "user_verifications", "account_owners", "account_owner_phones",
     "user_apartments", "requests", "audit_logs",
 )
 MAX_BYTES = 64 * 1024 * 1024

@@ -42,7 +42,7 @@ async def list_pending(
             is_owner=ua.is_owner,
             is_primary=ua.is_primary,
             requested_at=ua.requested_at,
-            owner_check=account_owners.owner_check(owners.get(ua.apartment_id)).__dict__,
+            owner_check=account_owners.owner_check(owners.get(ua.apartment_id), phone).__dict__,
         ))
     return out
 
@@ -66,7 +66,7 @@ async def _build_moderation_response(db, ua) -> ModerationItemOut:
         is_owner=ua.is_owner,
         is_primary=ua.is_primary,
         requested_at=ua.requested_at,
-        owner_check=account_owners.owner_check(owners.get(ua.apartment_id)).__dict__,
+        owner_check=account_owners.owner_check(owners.get(ua.apartment_id), user_phone).__dict__,
     )
 
 
