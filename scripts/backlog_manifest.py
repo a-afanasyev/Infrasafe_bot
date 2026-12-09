@@ -414,7 +414,7 @@ ASSIGNMENT: dict[str, dict] = {
     "A13-02": A(pkg="AUD13-HOST", status="no-pr", method="owner-decision-2026-12-08", services="хост profk", note="P1, решение 2026-12-08: личные ключи + sudo с паролем; окно на хосте с запасной сессией, sshd не трогать"),
     "A13-03": A(pkg="AUD13-HOST", status="no-pr", method="owner-decision-2026-12-08", services="хост 105", note="решение 2026-12-08: проверить использование собственного ключа хоста и убрать запись"),
     "A13-05": A(pkg="AUD13-HOST", status="no-pr", method="audit13-2026-11-25", services="хосты, pg_hba двух экземпляров", note="остаток: запрет сетевого входа суперпользователя у БД InfraSafe и БД учёта ресурсов"),
-    "A13-06": A(pkg="AUD13-CODE", status="actionable", method="audit13-2026-11-25", services="api, БД", note="остаток: обезличивание удалённых пользователей — одним механизмом с A12-03"),
+    "A13-06": A(pkg="AUD13-CODE", status="deferred", method="owner-decision-2026-12-09", services="api, БД", note="механизм есть (PR #775, dbops.anonymize_deleted); решение 2026-12-09: уже удалённых пока не трогать (105: 3, profk: 9)"),
     "A13-08": A(pkg="AUD13-CODE", status="actionable", method="audit13-2026-11-25", services="compose, settings", note="секреты сервисам без разделения; мешает общая eager-валидация settings"),
     "A13-09": A(pkg="AUD13-HOST", status="no-pr", method="audit13-2026-11-25", services="хосты", note="остаток: копии authorized_keys на profk и старые файлы секретов на 105"),
     "A13-11": A(pkg="AUD13-CODE", status="actionable", method="audit13-2026-11-25", services="compose", note="сервисы без cap_drop/no-new-privileges"),
