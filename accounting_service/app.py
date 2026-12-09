@@ -5,24 +5,18 @@
 не ходит, сервис ядро не вызывает.
 """
 import os
-import secrets
 from contextlib import asynccontextmanager
-from dataclasses import dataclass
-from urllib.parse import unquote
 
-from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi import Depends, FastAPI, HTTPException
 from sqlalchemy import create_engine, inspect
+from sqlalchemy.orm import Session
 
+from accounting_service.api import actor, router
 from accounting_service.database import database_url as configured_database_url
 from accounting_service.models import Base
+from accounting_service.ops.common import Actor, ensure_defaults, launch_date
 
 TOKEN_MIN_LENGTH = 32
-
-
-@dataclass(frozen=True)
-class Actor:
-    id: str
-    name: str
 
 
 def create_app(database_url=None, service_token=None, *, initialize=False):
@@ -30,6 +24,7 @@ def create_app(database_url=None, service_token=None, *, initialize=False):
     token = service_token or os.environ.get("ACCOUNTING_SERVICE_TOKEN", "")
     if len(token) < TOKEN_MIN_LENGTH:
         raise RuntimeError(f"ACCOUNTING_SERVICE_TOKEN must contain at least {TOKEN_MIN_LENGTH} characters")
+    launch_date()  # кривое ACCOUNTING_LAUNCH_DATE — отказ старта, а не 500 на каждой операции
     engine = create_engine(url, pool_pre_ping=True)
     if initialize:  # только изолированные тесты; деплой — через accounting-migrate
         Base.metadata.create_all(engine)
@@ -42,6 +37,8 @@ def create_app(database_url=None, service_token=None, *, initialize=False):
         try:
             if not migrated():
                 raise RuntimeError("Run accounting migrations before starting the service")
+            with Session(engine) as db, db.begin():
+                ensure_defaults(db)
             yield
         finally:
             engine.dispose()
@@ -49,16 +46,7 @@ def create_app(database_url=None, service_token=None, *, initialize=False):
     app = FastAPI(title="Materials Accounting", docs_url=None, redoc_url=None, openapi_url=None,
                   lifespan=lifespan)
     app.state.engine = engine
-
-    def actor(x_service_token: str = Header(default=""), x_actor_id: str = Header(default=""),
-              x_actor_name: str = Header(default="")) -> Actor:
-        if not secrets.compare_digest(x_service_token.encode(), token.encode()):
-            raise HTTPException(401, "Unauthorized service")
-        if not x_actor_id.isdigit() or len(x_actor_id) > 64:
-            raise HTTPException(400, "Actor required")
-        # Снапшот ФИО уходит в журнал: управляющие символы из %0A/%00 — вон.
-        name = "".join(ch for ch in unquote(x_actor_name) if ch.isprintable()).strip()[:200]
-        return Actor(id=x_actor_id, name=name or f"user {x_actor_id}")
+    app.state.service_token = token
 
     @app.middleware("http")
     async def headers(request, call_next):
@@ -75,7 +63,9 @@ def create_app(database_url=None, service_token=None, *, initialize=False):
 
     @app.get("/v1/status")
     def status(who: Actor = Depends(actor)):
-        """Проверка связи и токена для прокси ядра; операции — с этапа 2."""
+        """Проверка связи и токена для прокси ядра."""
         return {"status": "ok", "actor_id": who.id}
+
+    app.include_router(router)
 
     return app

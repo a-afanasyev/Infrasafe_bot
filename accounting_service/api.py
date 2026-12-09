@@ -1,0 +1,272 @@
+"""HTTP-маршруты сервиса учёта (`/v1`). Права проверяет ядро; здесь — токен,
+автор, транзакция на запрос и перевод `OpError` в ответ с машинной причиной."""
+import secrets
+import uuid
+from collections.abc import Iterator
+from datetime import date
+from decimal import Decimal
+from typing import Annotated, Literal
+from urllib.parse import unquote
+
+from fastapi import APIRouter, Depends, Header, HTTPException, Path, Query, Request
+from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy.orm import Session
+
+from accounting_service.models import Material, MaterialCategory, Supplier
+from accounting_service.ops import catalog, issues, receipts
+from accounting_service.ops.common import Actor, OpError
+
+Name = Field(min_length=1, max_length=300)
+ShortName = Field(min_length=1, max_length=200)
+# Границы int4: иначе огромный id даёт DataError и 500 вместо 404/422.
+Id = Annotated[int, Field(gt=0, lt=2**31)]
+PathId = Annotated[int, Path(gt=0, lt=2**31)]
+Text = Field(default=None, max_length=2000)
+
+
+def actor(request: Request, x_service_token: str = Header(default=""), x_actor_id: str = Header(default=""),
+          x_actor_name: str = Header(default="")) -> Actor:
+    token: str = request.app.state.service_token
+    if not secrets.compare_digest(x_service_token.encode(), token.encode()):
+        raise HTTPException(401, "Unauthorized service")
+    if not (x_actor_id.isascii() and x_actor_id.isdigit()) or len(x_actor_id) > 64:
+        raise HTTPException(400, "Actor required")
+    # Снапшот ФИО уходит в журнал: управляющие символы из %0A/%00 — вон.
+    name = "".join(ch for ch in unquote(x_actor_name) if ch.isprintable()).strip()[:200]
+    return Actor(id=x_actor_id, name=name or f"user {x_actor_id}")
+
+
+def session(request: Request) -> Iterator[Session]:
+    """Транзакция на запрос: коммит при успехе, откат при любой ошибке."""
+    with Session(request.app.state.engine, expire_on_commit=False) as db:
+        try:
+            yield db
+            db.commit()
+        except OpError as exc:
+            db.rollback()
+            raise HTTPException(exc.status, exc.detail()) from None
+        except Exception:
+            db.rollback()
+            raise
+
+
+# scope="function": коммит и перевод отказа в ответ — ДО отправки ответа. По
+# умолчанию код после yield идёт уже после ответа: клиент получил бы 200 при
+# упавшем коммите.
+DB = Depends(session, scope="function")
+router = APIRouter(prefix="/v1", dependencies=[Depends(actor)])
+
+
+class Out(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+
+class CategoryIn(BaseModel):
+    name: str = ShortName
+    account_code: str = Field(default="1010", pattern=r"^\d{4}$")
+
+
+class CategoryOut(Out):
+    id: int
+    name: str
+    account_code: str
+
+
+class MaterialIn(BaseModel):
+    name: str = Name
+    name_uz: str | None = Field(default=None, max_length=300)
+    sku: str | None = Field(default=None, max_length=100)
+    category_id: Id
+    unit: str = Field(min_length=1, max_length=30)
+    purchase_unit: str | None = Field(default=None, max_length=30)
+    purchase_factor: Decimal = Decimal("1")
+    is_integer: bool = False
+    min_stock: Decimal | None = None
+    is_active: bool = True
+
+
+class MaterialOut(Out):
+    id: int
+    name: str
+    name_uz: str | None
+    sku: str | None
+    category_id: int
+    unit: str
+    purchase_unit: str
+    purchase_factor: Decimal
+    is_integer: bool
+    min_stock: Decimal | None
+    is_active: bool
+
+
+class SupplierIn(BaseModel):
+    name: str = ShortName
+    inn: str | None = Field(default=None, pattern=r"^\d{9,14}$")
+    contacts: str | None = Text
+    is_active: bool = True
+
+
+class SupplierOut(Out):
+    id: int
+    name: str
+    inn: str | None
+    contacts: str | None
+    is_active: bool
+
+
+class StockRow(BaseModel):
+    material_id: int
+    qty: Decimal
+    amount: Decimal
+
+
+class ReceiptLineIn(BaseModel):
+    material_id: Id
+    qty: Decimal  # в единицах закупки
+    amount: Decimal  # сумма строки с НДС (Р15)
+
+
+class ReceiptIn(BaseModel):
+    supplier_id: Id | None = None
+    doc_number: str | None = Field(default=None, max_length=100)
+    doc_date: date
+    warehouse_id: Id | None = None
+    attachment_media_ids: list[Id] = Field(default_factory=list, max_length=20)
+    lines: list[ReceiptLineIn] = Field(max_length=receipts.MAX_LINES)
+
+
+class ReceiptOut(Out):
+    id: int
+    doc_date: date
+    doc_number: str | None
+    supplier_id: int | None
+    reversal_of_doc_id: int | None
+
+
+class ReasonIn(BaseModel):
+    reason: str = Field(min_length=3, max_length=500)
+
+
+class IssueLineIn(BaseModel):
+    line_id: uuid.UUID
+    material_id: Id
+    qty: Decimal
+
+
+class PostingIn(BaseModel):
+    posting_id: uuid.UUID
+    doc_type: Literal["request", "object", "waste"]
+    op_date: date
+    warehouse_id: Id | None = None
+    lines: list[IssueLineIn] = Field(max_length=issues.MAX_LINES)
+    request_number: str | None = Field(default=None, max_length=20)
+    yard_name: str | None = Field(default=None, max_length=200)
+    building_name: str | None = Field(default=None, max_length=200)
+    apartment: str | None = Field(default=None, max_length=50)
+    executor_id: str | None = Field(default=None, max_length=64)
+    executor_name: str | None = Field(default=None, max_length=200)
+    object_kind: Literal["building", "yard", "general"] | None = None
+    reason: str | None = Text
+    cost_bearer: Literal["uk", "resident", "contractor_warranty"] = "uk"
+    photo_media_ids: list[Id] = Field(default_factory=list, max_length=20)
+    no_photo_reason: str | None = Text
+
+
+class IssueOut(Out):
+    id: int
+    doc_type: str
+    op_date: date
+    material_id: int
+    material_name: str
+    unit: str
+    qty: Decimal
+    total_cost: Decimal
+    request_number: str | None
+    source_line_id: uuid.UUID | None
+    reversal_of_issue_id: int | None
+    cost_bearer: str
+    actor_name: str
+
+
+@router.get("/categories", response_model=list[CategoryOut])
+def list_categories(db: Session = DB):
+    return catalog.list_rows(db, MaterialCategory)
+
+
+@router.post("/categories", response_model=CategoryOut)
+def create_category(body: CategoryIn, who: Actor = Depends(actor), db: Session = DB):
+    return catalog.save_category(db, who, body.model_dump())
+
+
+@router.put("/categories/{row_id}", response_model=CategoryOut)
+def update_category(row_id: PathId, body: CategoryIn, who: Actor = Depends(actor), db: Session = DB):
+    return catalog.save_category(db, who, body.model_dump(exclude_unset=True), row_id)
+
+
+@router.get("/materials", response_model=list[MaterialOut])
+def list_materials(active_only: bool = False, db: Session = DB):
+    return catalog.list_rows(db, Material, active_only=active_only)
+
+
+@router.post("/materials", response_model=MaterialOut)
+def create_material(body: MaterialIn, who: Actor = Depends(actor), db: Session = DB):
+    return catalog.save_material(db, who, body.model_dump())
+
+
+@router.put("/materials/{row_id}", response_model=MaterialOut)
+def update_material(row_id: PathId, body: MaterialIn, who: Actor = Depends(actor), db: Session = DB):
+    return catalog.save_material(db, who, body.model_dump(exclude_unset=True), row_id)
+
+
+@router.get("/suppliers", response_model=list[SupplierOut])
+def list_suppliers(db: Session = DB):
+    return catalog.list_rows(db, Supplier)
+
+
+@router.post("/suppliers", response_model=SupplierOut)
+def create_supplier(body: SupplierIn, who: Actor = Depends(actor), db: Session = DB):
+    return catalog.save_supplier(db, who, body.model_dump())
+
+
+@router.put("/suppliers/{row_id}", response_model=SupplierOut)
+def update_supplier(row_id: PathId, body: SupplierIn, who: Actor = Depends(actor), db: Session = DB):
+    return catalog.save_supplier(db, who, body.model_dump(exclude_unset=True), row_id)
+
+
+@router.get("/stock", response_model=list[StockRow])
+def get_stock(warehouse_id: int | None = None, db: Session = DB):
+    return [StockRow(material_id=mid, qty=qty, amount=amount)
+            for mid, (qty, amount) in sorted(catalog.stock(db, warehouse_id).items())]
+
+
+@router.post("/receipts", response_model=ReceiptOut)
+def post_receipt(body: ReceiptIn, who: Actor = Depends(actor), db: Session = DB):
+    return receipts.post_receipt(db, who, body.model_dump())
+
+
+@router.post("/receipts/{doc_id}/reverse", response_model=ReceiptOut)
+def reverse_receipt(doc_id: PathId, body: ReasonIn, who: Actor = Depends(actor), db: Session = DB):
+    return receipts.reverse_receipt(db, who, doc_id, body.reason)
+
+
+@router.post("/issues/post")
+def post_issues(body: PostingIn, who: Actor = Depends(actor), db: Session = DB):
+    return issues.post_issues(db, who, body.model_dump())
+
+
+@router.get("/issues/postings/{posting_id}")
+def get_posting(posting_id: uuid.UUID, db: Session = DB):
+    result = issues.get_posting(db, posting_id)
+    if result is None:
+        raise HTTPException(404, {"code": "posting_not_found", "message": "проведения с этим ключом не было"})
+    return result
+
+
+@router.get("/issues", response_model=list[IssueOut])
+def list_issues(request_number: str = Query(min_length=1, max_length=20), db: Session = DB):
+    return issues.issues_for_request(db, request_number)
+
+
+@router.post("/issues/{issue_id}/reverse", response_model=IssueOut)
+def reverse_issue(issue_id: PathId, body: ReasonIn, who: Actor = Depends(actor), db: Session = DB):
+    return issues.reverse_issue(db, who, issue_id, body.reason)

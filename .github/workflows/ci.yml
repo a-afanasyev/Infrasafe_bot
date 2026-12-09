@@ -556,7 +556,7 @@ jobs:
         run: |
           alembic -c accounting_service/alembic.ini upgrade head
           alembic -c accounting_service/alembic.ini check
-          python -m pytest accounting_service/tests/test_pg_privileges.py -v -rs -o addopts="" -p no:cacheprovider
+          python -m pytest accounting_service/tests/test_pg_privileges.py accounting_service/tests/test_pg_concurrency.py -v -rs -o addopts="" -p no:cacheprovider
           alembic -c accounting_service/alembic.ini downgrade base
 
   backend-tests:
