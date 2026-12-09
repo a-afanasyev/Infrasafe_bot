@@ -22,6 +22,7 @@ from uk_management_bot.database.models.request_material import (
 from uk_management_bot.integrations.accounting_client import service_request
 from uk_management_bot.utils.constants import REQUEST_STATUS_IN_PROGRESS, REQUEST_STATUS_PURCHASE
 from uk_management_bot.utils.request_workflow import normalize_status
+from uk_management_bot.utils.workflow_predicates import status_in_clause
 
 EDITABLE_STATUSES = (REQUEST_STATUS_IN_PROGRESS, REQUEST_STATUS_PURCHASE)
 MAX_QTY = Decimal("999999.999")
@@ -148,7 +149,7 @@ async def catalog_for_executor(session_factory, user, request_number: Optional[s
                  .join(Request, Request.request_number == RequestMaterialLine.request_number)
                  .where(RequestMaterialLine.state.in_(LINE_OPEN_STATES),
                         RequestMaterialLine.material_id.is_not(None),
-                        or_(RequestMaterialLine.state != "draft", Request.status.in_(EDITABLE_STATUSES)))
+                        or_(RequestMaterialLine.state != "draft", status_in_clause(EDITABLE_STATUSES)))
                  .group_by(RequestMaterialLine.material_id))
         own = request_number and await db.scalar(select(Request.request_number).where(
             Request.request_number == request_number, Request.executor_id == user.id))
