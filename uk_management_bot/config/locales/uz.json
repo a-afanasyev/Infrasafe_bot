@@ -968,6 +968,9 @@
     "resource_meter_entry": "Ko'rsatkich kirituvchi",
     "engineer": "Muhandis",
     "dispatcher": "Dispetcher",
+    "material_accountant": "Materiallar bo'yicha buxgalter",
+    "storekeeper": "Omborchi",
+    "director": "Direktor",
     "none": "Rollar tayinlanmagan"
   },
   "search": {

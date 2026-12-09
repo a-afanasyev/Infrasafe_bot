@@ -42,14 +42,22 @@ ENGINEER = "engineer"
 # Диспетчер: приём заявок по телефону (TWA /twa/dispatch). Режим меню с одной
 # кнопкой, как у обходчика; дашборд и управление заявками ему не выданы.
 DISPATCHER = "dispatcher"
+# «Материалы v2»: роли учётной панели. Капабилити — режима меню бота у них нет,
+# работают в вебе (и TWA кладовщика); права суммируются с остальными ролями.
+MATERIAL_ACCOUNTANT = "material_accountant"
+STOREKEEPER = "storekeeper"
+DIRECTOR = "director"
 
 KNOWN_ROLES: frozenset[str] = frozenset({
     APPLICANT, EXECUTOR, MANAGER, INSPECTOR, ADMIN, SYSTEM_ADMIN,
     SECURITY_OPERATOR, RESOURCE_METER_ENTRY, ENGINEER, DISPATCHER,
+    MATERIAL_ACCOUNTANT, STOREKEEPER, DIRECTOR,
 })
 
 #: Роли-капабилити: дают права, но режимом меню (active_role) не бывают.
-CAPABILITY_ROLES: frozenset[str] = frozenset({RESOURCE_METER_ENTRY, ENGINEER})
+CAPABILITY_ROLES: frozenset[str] = frozenset({
+    RESOURCE_METER_ENTRY, ENGINEER, MATERIAL_ACCOUNTANT, STOREKEEPER, DIRECTOR,
+})
 
 
 def is_menu_mode(role: str) -> bool:
@@ -103,6 +111,7 @@ def _action(key: str, roles: Iterable[str], title: str, *, approved_only: bool =
 
 _M, _A, _E, _AP = MANAGER, ADMIN, EXECUTOR, APPLICANT
 _I, _SA, _SO = INSPECTOR, SYSTEM_ADMIN, SECURITY_OPERATOR
+_EN, _MA, _SK, _D = ENGINEER, MATERIAL_ACCOUNTANT, STOREKEEPER, DIRECTOR
 
 _ACTIONS: tuple[Action, ...] = (
     # ---------------------------------------------------------- заявки
@@ -133,6 +142,9 @@ _ACTIONS: tuple[Action, ...] = (
     # загрузку всем, у кого есть доступ к заявке (check_request_access).
     _action("requests.photos.attach", {_M, _SA, ENGINEER}, "Дашборд: кнопка прикрепить фото к заявке"),
     _action("requests.complete_no_visit", {_M}, "Закрыть заявку «решено без выезда» (без фото)"),
+    _action("requests.photos.manage", {_M}, "Удалить или заменить любое фото работ заявки"),
+    _action("requests.materials.own", {_E}, "Материалы своей заявки: черновик расхода, фиксация обрезка"),
+    _action("requests.cost_bearer.set", {_M}, "Указать, за чей счёт материалы заявки"),
     _action("callcenter.use", {_M, DISPATCHER}, "Колл-центр: заявки по звонку"),
     _action("feedback.manage", {_M}, "Обратная связь жителей"),
     _action("group_intake.manage", {_M}, "Group Intake: группы и заявки из чатов"),
@@ -154,7 +166,7 @@ _ACTIONS: tuple[Action, ...] = (
     _action("shifts.own", {_E}, "Свои смены исполнителя: начать, закончить, передать"),
     # ---------------------------------------------------------- адреса и жители
     _action("addresses.manage", {_M}, "Справочник адресов: изменение и модерация"),
-    _action("addresses.read", {_M, _I, DISPATCHER}, "Чтение дворов и домов", approved_only=True),
+    _action("addresses.read", {_M, _I, DISPATCHER, _MA}, "Чтение дворов и домов", approved_only=True),
     _action("residents.manage", {_M}, "Жители: список, карточка, модерация, документы"),
     # A12-03: подтвердить запрос жителя на удаление данных — профиль обезличивается
     # необратимо, поэтому отдельное действие, а не часть residents.manage.
@@ -162,6 +174,35 @@ _ACTIONS: tuple[Action, ...] = (
     _action("apartments.moderate", {_M, _A}, "Одобрить или отклонить заявку жителя на привязку квартиры"),
     # ---------------------------------------------------------- прочие модули
     _action("payments.manage", {_M, _A}, "Контроль платежей", approved_only=True),
+    _action("payments.read", {_M, _MA}, "Контроль платежей: только чтение", approved_only=True),
+    # ---------------------------------------------------------- учёт материалов (v2)
+    # Матрица — design «Материалы v2», раздел 6. Мастеру цены не отдаются:
+    # ни одно действие accounting.* исполнителю не выдано.
+    _action("accounting.panel", {_SK, _EN, _M, _MA, _D}, "Учёт материалов: вход в учётную панель",
+            approved_only=True),
+    _action("accounting.stock.read", {_SK, _EN, _M, _MA, _D}, "Учёт материалов: склад, движения, цены",
+            approved_only=True),
+    _action("accounting.catalog.manage", {_EN, _M, _MA}, "Учёт материалов: справочник материалов и поставщиков",
+            approved_only=True),
+    _action("accounting.receipts.post", {_SK, _EN, _M, _MA}, "Учёт материалов: приход", approved_only=True),
+    _action("accounting.purchases.manage", {_EN}, "Учёт материалов: закупки", approved_only=True),
+    _action("accounting.purchases.approve", {_M}, "Учёт материалов: утверждение закупок", approved_only=True),
+    _action("accounting.issues.object", {_EN, _M, _MA}, "Учёт материалов: списание без заявки",
+            approved_only=True),
+    _action("accounting.issues.backdate", {_M, _MA}, "Учёт материалов: списание задним числом и без фото",
+            approved_only=True),
+    _action("accounting.issues.resolve", {_EN, _M, _MA}, "Учёт материалов: разбор позиций «нет в справочнике»",
+            approved_only=True),
+    _action("accounting.issues.reverse", {_M, _MA}, "Учёт материалов: сторно", approved_only=True),
+    _action("accounting.waste.decide", {_EN, _M, _MA}, "Учёт материалов: решение по обрезкам и отходам",
+            approved_only=True),
+    _action("accounting.inventory.manage", {_SK, _MA}, "Учёт материалов: инвентаризация", approved_only=True),
+    _action("accounting.inventory.unlock", {_M}, "Учёт материалов: снять блокировку склада",
+            approved_only=True),
+    _action("accounting.periods.close", {_MA}, "Учёт материалов: закрытие месяца, акты, выгрузка",
+            approved_only=True),
+    _action("accounting.reports.read", {_EN, _M, _MA, _D}, "Учёт материалов: регистры и отчёты",
+            approved_only=True),
     _action("resources.launch", {_M, _SA, _A}, "Вход в учёт ресурсов"),
     _action("resources.admin", {_SA, _A}, "Учёт ресурсов: роль администратора у сервиса (иначе — оператор)"),
     _action("resources.meter_entry", {RESOURCE_METER_ENTRY}, "Ввод показаний счётчиков из Mini App",

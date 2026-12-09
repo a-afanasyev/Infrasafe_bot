@@ -98,6 +98,7 @@ function WorkPhotoGroups({ requestNumber, items, onOpen }: WorkPhotoGroupsProps)
   const beforeItems = items.filter((m) => m.category === BEFORE_CATEGORY)
   const completionItems = items.filter((m) => COMPLETION_CATEGORIES.has(m.category ?? ''))
   // Удалить/заменить фото работ (N7) — менеджер; фото, а не видео.
+  const canManagePhotos = useCan('requests.photos.manage')
   const [editingId, setEditingId] = useState<number | null>(null)
   const thumb = (m: MediaItem) => (
     <div key={m.id} className="relative">
@@ -107,7 +108,7 @@ function WorkPhotoGroups({ requestNumber, items, onOpen }: WorkPhotoGroupsProps)
         byManager={m.uploaded_by_manager}
         onOpen={() => onOpen?.(m.id)}
       />
-      {canUploadBefore && m.file_type !== 'video' && (
+      {canManagePhotos && m.file_type !== 'video' && (
         <button
           type="button"
           aria-label={t('photoRules.change.open')}

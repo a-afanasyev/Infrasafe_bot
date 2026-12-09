@@ -47,6 +47,10 @@ def _is_local_host(host: str) -> bool:
         return False
 
 
+ACCOUNTING_MODES = ("off", "prepare", "live")
+ACCOUNTING_TOKEN_MIN_LENGTH = 32
+
+
 def _require_safe_outbound_url(name: str, url: str) -> None:
     """SEC-063: outbound InfraSafe URLs must be http(s) with a real host, and
     plaintext http is tolerated only for local/internal targets.
@@ -122,6 +126,7 @@ class Settings:
         self._init_infrasafe()
         self._init_services()
         self._init_photo_rules()
+        self._init_accounting()
         if not self.DEBUG:
             self._validate_production()
 
@@ -136,6 +141,25 @@ class Settings:
         self.PHOTO_RULES_ENABLED = os.getenv("PHOTO_RULES_ENABLED", "False").lower() == "true"
         self.PHOTO_RULES_FROM = _parse_utc_datetime(
             "PHOTO_RULES_FROM", os.getenv("PHOTO_RULES_FROM", ""))
+
+    def _init_accounting(self) -> None:
+        """Учёт материалов («Материалы v2»): режим и адрес сервиса учёта.
+
+        ACCOUNTING_MODE: off — снаружи ничего не видно (`/api/v2/accounting` → 404);
+        prepare — панель со справочниками, приход и списание закрыты; live — всё.
+        Одинаково для бота и API. Токен живёт только на бэкенде; пусто при
+        включённом режиме → прокси отвечает 503 (fail-closed)."""
+        mode = os.getenv("ACCOUNTING_MODE", "off").strip().lower() or "off"
+        if mode not in ACCOUNTING_MODES:
+            raise ValueError(f"ACCOUNTING_MODE must be one of {ACCOUNTING_MODES} (got '{mode}')")
+        self.ACCOUNTING_MODE = mode
+        self.ACCOUNTING_SERVICE_URL = os.getenv(
+            "ACCOUNTING_SERVICE_URL", "http://accounting-api.internal:8102/v1")
+        self.ACCOUNTING_SERVICE_TOKEN = os.getenv("ACCOUNTING_SERVICE_TOKEN", "")
+        if self.ACCOUNTING_SERVICE_TOKEN and len(self.ACCOUNTING_SERVICE_TOKEN) < ACCOUNTING_TOKEN_MIN_LENGTH:
+            # Сервис с таким токеном не стартует — понятная ошибка здесь вместо 503.
+            raise ValueError(f"ACCOUNTING_SERVICE_TOKEN must contain at least {ACCOUNTING_TOKEN_MIN_LENGTH} characters")
+        _require_safe_outbound_url("ACCOUNTING_SERVICE_URL", self.ACCOUNTING_SERVICE_URL)
 
     def _init_core(self) -> None:
         # ── Telegram Bot ────────────────────────────────────────────────

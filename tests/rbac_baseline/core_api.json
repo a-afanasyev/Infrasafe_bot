@@ -312,6 +312,21 @@
     "require_health_token"
    ]
   },
+  "GET /api/v2/accounting/status": {
+   "auth": "roles",
+   "allow": [
+    "manager",
+    "executor+engineer",
+    "applicant+manager",
+    "executor+inspector+manager",
+    "applicant+executor+manager",
+    "applicant+executor+manager+system_admin",
+    "superuser7"
+   ],
+   "deps": [
+    "_require_enabled"
+   ]
+  },
   "GET /api/v2/addresses/account-owners/summary": {
    "auth": "roles",
    "allow": [

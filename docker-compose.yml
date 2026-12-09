@@ -81,6 +81,8 @@ services:
       - PASSPORT_ENABLED=${PASSPORT_ENABLED:-false}
       - PHOTO_RULES_ENABLED=${PHOTO_RULES_ENABLED:-false}
       - PHOTO_RULES_FROM=${PHOTO_RULES_FROM:-}
+      # «Материалы v2»: off | prepare | live. Сервис учёта — docker-compose.accounting.yml.
+      - ACCOUNTING_MODE=${ACCOUNTING_MODE:-off}
       - PASSPORT_REGION=${PASSPORT_REGION:-}
       - PASSPORT_DISTRICT=${PASSPORT_DISTRICT:-}
       # A12-01: наименование оператора ПДн в тексте согласия (бот: /privacy и запрос
@@ -291,6 +293,8 @@ services:
       - PASSPORT_ENABLED=${PASSPORT_ENABLED:-false}
       - PHOTO_RULES_ENABLED=${PHOTO_RULES_ENABLED:-false}
       - PHOTO_RULES_FROM=${PHOTO_RULES_FROM:-}
+      # «Материалы v2»: off | prepare | live. Сервис учёта — docker-compose.accounting.yml.
+      - ACCOUNTING_MODE=${ACCOUNTING_MODE:-off}
       - PASSPORT_REGION=${PASSPORT_REGION:-}
       - PASSPORT_DISTRICT=${PASSPORT_DISTRICT:-}
       # A12-01: наименование оператора ПДн в тексте согласия (бот: /privacy и запрос

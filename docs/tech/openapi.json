@@ -54,6 +54,32 @@
         "title": "AccountOwnersSummaryOut",
         "type": "object"
       },
+      "AccountingStatusOut": {
+        "properties": {
+          "mode": {
+            "enum": [
+              "prepare",
+              "live"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "service": {
+            "enum": [
+              "ok",
+              "unavailable"
+            ],
+            "title": "Service",
+            "type": "string"
+          }
+        },
+        "required": [
+          "mode",
+          "service"
+        ],
+        "title": "AccountingStatusOut",
+        "type": "object"
+      },
       "ActionOut": {
         "properties": {
           "approved_only": {
@@ -17221,6 +17247,33 @@
           }
         },
         "summary": "Ratelimit Health"
+      }
+    },
+    "/api/v2/accounting/status": {
+      "get": {
+        "description": "Режим учёта и связь с сервисом — первый запрос учётной панели.",
+        "operationId": "accounting_status_api_v2_accounting_status_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountingStatusOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Accounting Status",
+        "tags": [
+          "accounting"
+        ]
       }
     },
     "/api/v2/addresses/account-owners/import": {

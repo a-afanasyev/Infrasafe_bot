@@ -82,7 +82,7 @@
 
 ## 3. Данные
 
-### 3.1. Ядро UK (alembic 042; `material_postings` — раздел 2.1)
+### 3.1. Ядро UK (alembic 043; `material_postings` — раздел 2.1)
 
 `request_material_lines` — черновик, потребность и след проведения:
 
@@ -115,9 +115,9 @@
 | `materials` | `name UNIQUE`, `category_id`, `unit` (учётная), `purchase_unit`, `purchase_factor` Numeric(12,3), `is_integer` (штучный, L2), `min_stock`, `is_active`, `name_uz`, `sku` |
 | `suppliers` | `name`, `inn`, `contacts`, `is_active` |
 | `receipt_docs` | шапка: `doc_type` (`purchase` / `surplus`), `supplier_id`, `doc_number`, `doc_date`, `warehouse_id`, `purchase_id`, `attachment_media_ids`, `status` (`draft` / `posted`) |
-| `batches` | FIFO-партия = строка прихода: `receipt_doc_id`, `material_id`, `warehouse_id`, `op_date`, `qty`, `qty_remaining`, `unit_price` (за учётную единицу, с НДС — Р15), `total_amount`; снапшоты |
+| `batches` | FIFO-партия = строка прихода: `receipt_doc_id`, `material_id`, `warehouse_id`, `op_date`, `qty`, `qty_remaining`, `unit_price` (за учётную единицу, с НДС — Р15; справочно), `total_amount`, `amount_remaining` (несписанная часть суммы; сальдо 1010 = её сумма по партиям); снапшоты |
 | `issues` | `doc_type` (`request` / `object` / `waste` / `shortage`), `op_date`, `warehouse_id`, `material_id`, `qty`, `total_cost`, `posting_id` (ключ идемпотентности, раздел 2.1), `source_line_id UNIQUE NULL`, снапшоты заявки (`request_number`, двор, дом, квартира, исполнитель), `object_kind` (`building` / `yard` / `general`), `reason`, `cost_bearer`, `no_photo_reason`, `photo_media_ids`, `reversal_of_*`, `actor_id`, `actor_name`, `created_at` |
-| `issue_allocations` | как в v1: расход ↔ партия, количество, цена, сумма |
+| `issue_allocations` | расход ↔ партия, количество, сумма (цены за единицу нет: себестоимость берётся из остатка суммы партии) |
 | `purchases`, `purchase_lines` | закупка инженера: статус `draft` / `pending_approval` / `approved` / `closed`, сумма, позиции с источником и принятым количеством |
 | `issue_postings` | идемпотентность: `posting_id` PK, хэш содержимого, результат |
 | `inventories`, `inventory_lines` | ведомость: учётное количество, внесённое в незакрытые заявки, фактическое количество, решение по излишку (`post` с ценой / `ignore`), статус `counting` / `posted` / `aborted` |

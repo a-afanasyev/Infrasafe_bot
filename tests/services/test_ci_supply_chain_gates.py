@@ -22,6 +22,7 @@ DOCKERFILES = [
     ROOT / "frontend" / "Dockerfile",
     ROOT / "media_service" / "Dockerfile",
     ROOT / "payment_control" / "Dockerfile",
+    ROOT / "accounting_service" / "Dockerfile",
     ROOT / "resource-accounting" / "backend" / "Dockerfile",
 ]
 # Все compose-файлы репо (прод-база, оверлеи площадок, dev). Список — глобом,

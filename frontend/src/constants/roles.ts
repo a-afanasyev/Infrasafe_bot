@@ -20,3 +20,6 @@ export type UserRole =
   | 'security_operator'
   | 'engineer'
   | 'dispatcher'
+  | 'material_accountant'
+  | 'storekeeper'
+  | 'director'

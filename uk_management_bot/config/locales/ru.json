@@ -968,6 +968,9 @@
     "resource_meter_entry": "Контролёр (показания)",
     "engineer": "Инженер",
     "dispatcher": "Диспетчер",
+    "material_accountant": "Бухгалтер по материалам",
+    "storekeeper": "Кладовщик",
+    "director": "Директор",
     "none": "Роли не назначены"
   },
   "search": {

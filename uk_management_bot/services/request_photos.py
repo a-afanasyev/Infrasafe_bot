@@ -5,7 +5,7 @@
 загрузка нового фото той же группы и архивация старого одной операцией.
 
 Кто может:
-* менеджер (`management.decide`) — любое фото работ, всегда (Р8);
+* менеджер (`requests.photos.manage`) — любое фото работ, всегда (Р8);
 * мастер — только СВОЁ фото и только до выполнения заявки (Р28).
 
 В выполненной заявке при включённом правиле фото последнее фото обязательной
@@ -83,7 +83,7 @@ async def _find_work_photo(request_number: str, media_id: int) -> tuple[dict, in
 
 
 async def _check_allowed(db: AsyncSession, user, request, item: dict) -> None:
-    if can(user, "management.decide"):
+    if can(user, "requests.photos.manage"):
         return
     own = item.get("uploaded_by_user_id") == user.id
     if not own or not await can_upload_completion_async(db, user, request):

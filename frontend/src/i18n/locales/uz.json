@@ -1630,7 +1630,10 @@
     "system_admin": "Tizim administratori",
     "security_operator": "Xavfsizlik operatori",
     "engineer": "Muhandis",
-    "dispatcher": "Dispetcher"
+    "dispatcher": "Dispetcher",
+    "material_accountant": "Materiallar bo'yicha buxgalter",
+    "storekeeper": "Omborchi",
+    "director": "Direktor"
   },
   "verificationStatus": {
     "verified": "Tasdiqlangan",
@@ -4530,7 +4533,10 @@
       "security_operator": "Xavfsizlik operatori",
       "resource_meter_entry": "Ko'rsatkich nazoratchisi",
       "engineer": "Muhandis",
-      "dispatcher": "Dispetcher"
+      "dispatcher": "Dispetcher",
+      "material_accountant": "Materiallar bo'yicha buxgalter",
+      "storekeeper": "Omborchi",
+      "director": "Direktor"
     },
     "roleDescriptions": {
       "applicant": "Ariza beradi, o'z avtomobillari va ruxsatnomalari",
@@ -4542,7 +4548,10 @@
       "security_operator": "Qo'riqlash posti: hodisalar, ruxsatnomalar, fotosuratlar",
       "resource_meter_entry": "Mini App orqali hisoblagich ko'rsatkichlarini kiritish",
       "engineer": "InfraSafe eskalatsiyalari, smenasiz ishlash, ustaga topshirish",
-      "dispatcher": "Mini App orqali telefon bo'yicha arizalarni qabul qilish"
+      "dispatcher": "Mini App orqali telefon bo'yicha arizalarni qabul qilish",
+      "material_accountant": "Materiallar hisobi: kirim, hisobdan chiqarish, inventarizatsiya, oyni yopish",
+      "storekeeper": "Ombor: kirim, inventarizatsiyada qayta sanash",
+      "director": "Materiallar hisobi: faqat ombor va hisobotlarni ko'rish"
     },
     "actionTitles": {
       "access.diagnostics": "Kirish nazorati: diagnostika",
@@ -4585,6 +4594,25 @@
       "management.decide": "Faqat menejer qarorlari (admin emas): tayinlash, qabul, workflow",
       "materials.manage": "Materiallar ombori",
       "payments.manage": "To'lovlar nazorati",
+      "requests.photos.manage": "Arizaning istalgan ish suratini o'chirish yoki almashtirish",
+      "requests.materials.own": "O'z arizasining materiallari: sarf qoralamasi, qoldiq bo'lakni qayd etish",
+      "requests.cost_bearer.set": "Ariza materiallari kimning hisobidan ekanini ko'rsatish",
+      "payments.read": "To'lovlar nazorati: faqat o'qish",
+      "accounting.panel": "Materiallar hisobi: hisob paneliga kirish",
+      "accounting.stock.read": "Materiallar hisobi: ombor, harakatlar, narxlar",
+      "accounting.catalog.manage": "Materiallar hisobi: materiallar va yetkazib beruvchilar ma'lumotnomasi",
+      "accounting.receipts.post": "Materiallar hisobi: kirim",
+      "accounting.purchases.manage": "Materiallar hisobi: xaridlar",
+      "accounting.purchases.approve": "Materiallar hisobi: xaridlarni tasdiqlash",
+      "accounting.issues.object": "Materiallar hisobi: arizasiz hisobdan chiqarish",
+      "accounting.issues.backdate": "Materiallar hisobi: o'tgan sana bilan va suratsiz hisobdan chiqarish",
+      "accounting.issues.resolve": "Materiallar hisobi: «ma'lumotnomada yo'q» pozitsiyalarini ko'rib chiqish",
+      "accounting.issues.reverse": "Materiallar hisobi: storno",
+      "accounting.waste.decide": "Materiallar hisobi: qoldiq bo'laklar va chiqindilar bo'yicha qaror",
+      "accounting.inventory.manage": "Materiallar hisobi: inventarizatsiya",
+      "accounting.inventory.unlock": "Materiallar hisobi: ombor blokini yechish",
+      "accounting.periods.close": "Materiallar hisobi: oyni yopish, dalolatnomalar, eksport",
+      "accounting.reports.read": "Materiallar hisobi: registrlar va hisobotlar",
       "rbac.manage": "Rollar va huquqlar: o'zgartirish (faqat superadmin)",
       "rbac.view": "Rollar va huquqlar: ko'rish",
       "requests.create": "Ariza berish va uning uchun manzillarni olish",

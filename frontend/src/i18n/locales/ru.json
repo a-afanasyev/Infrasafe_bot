@@ -1630,7 +1630,10 @@
     "system_admin": "Системный администратор",
     "security_operator": "Оператор охраны",
     "engineer": "Инженер",
-    "dispatcher": "Диспетчер"
+    "dispatcher": "Диспетчер",
+    "material_accountant": "Бухгалтер по материалам",
+    "storekeeper": "Кладовщик",
+    "director": "Директор"
   },
   "verificationStatus": {
     "verified": "Подтверждён",
@@ -4559,7 +4562,10 @@
       "security_operator": "Оператор охраны",
       "resource_meter_entry": "Контролёр показаний",
       "engineer": "Инженер",
-      "dispatcher": "Диспетчер"
+      "dispatcher": "Диспетчер",
+      "material_accountant": "Бухгалтер по материалам",
+      "storekeeper": "Кладовщик",
+      "director": "Директор"
     },
     "roleDescriptions": {
       "applicant": "Подаёт заявки, свои авто и пропуска",
@@ -4571,7 +4577,10 @@
       "security_operator": "Пост охраны: события, пропуска, фото",
       "resource_meter_entry": "Ввод показаний счётчиков из Mini App",
       "engineer": "Эскалации InfraSafe, работа без смены, передача мастеру",
-      "dispatcher": "Приём заявок по телефону из Mini App"
+      "dispatcher": "Приём заявок по телефону из Mini App",
+      "material_accountant": "Учёт материалов: приход, списания, инвентаризация, закрытие месяца",
+      "storekeeper": "Склад: приход, пересчёт при инвентаризации",
+      "director": "Учёт материалов: только просмотр склада и отчётов"
     },
     "actionTitles": {
       "access.diagnostics": "Охрана: диагностика",
@@ -4614,6 +4623,25 @@
       "management.decide": "Решения именно менеджера (без admin): назначение, приёмка, workflow",
       "materials.manage": "Склад материалов",
       "payments.manage": "Контроль платежей",
+      "requests.photos.manage": "Удалить или заменить любое фото работ заявки",
+      "requests.materials.own": "Материалы своей заявки: черновик расхода, фиксация обрезка",
+      "requests.cost_bearer.set": "Указать, за чей счёт материалы заявки",
+      "payments.read": "Контроль платежей: только чтение",
+      "accounting.panel": "Учёт материалов: вход в учётную панель",
+      "accounting.stock.read": "Учёт материалов: склад, движения, цены",
+      "accounting.catalog.manage": "Учёт материалов: справочник материалов и поставщиков",
+      "accounting.receipts.post": "Учёт материалов: приход",
+      "accounting.purchases.manage": "Учёт материалов: закупки",
+      "accounting.purchases.approve": "Учёт материалов: утверждение закупок",
+      "accounting.issues.object": "Учёт материалов: списание без заявки",
+      "accounting.issues.backdate": "Учёт материалов: списание задним числом и без фото",
+      "accounting.issues.resolve": "Учёт материалов: разбор позиций «нет в справочнике»",
+      "accounting.issues.reverse": "Учёт материалов: сторно",
+      "accounting.waste.decide": "Учёт материалов: решение по обрезкам и отходам",
+      "accounting.inventory.manage": "Учёт материалов: инвентаризация",
+      "accounting.inventory.unlock": "Учёт материалов: снять блокировку склада",
+      "accounting.periods.close": "Учёт материалов: закрытие месяца, акты, выгрузка",
+      "accounting.reports.read": "Учёт материалов: регистры и отчёты",
       "rbac.manage": "Роли и права: изменение (только суперадмин)",
       "rbac.view": "Роли и права: просмотр",
       "requests.create": "Подать заявку и получить адреса для неё",

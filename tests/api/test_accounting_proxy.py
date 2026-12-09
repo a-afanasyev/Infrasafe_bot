@@ -1,0 +1,137 @@
+"""«Материалы v2», PR 1.4: прокси `/api/v2/accounting` с заглушкой сервиса.
+
+Режим `off` — модуля снаружи нет (404); права — по действию каталога; отказы и
+недоступность сервиса маппятся в понятные коды; исполнителю не уходит ни одного
+денежного поля (R4).
+"""
+import inspect
+from types import SimpleNamespace
+
+import httpx
+import pytest
+from fastapi import HTTPException
+from pydantic import BaseModel
+
+import uk_management_bot.api.accounting.schemas as schemas
+import uk_management_bot.integrations.accounting_client as client_module
+from uk_management_bot.api.accounting import router as router_module
+from uk_management_bot.api.dependencies import get_current_user
+from uk_management_bot.api.main import app
+from uk_management_bot.config.settings import settings
+from uk_management_bot.database.models.user import User
+
+pytestmark = pytest.mark.asyncio
+URL = "/api/v2/accounting/status"
+TOKEN = "t" * 32
+
+
+@pytest.fixture
+def live(monkeypatch):
+    monkeypatch.setattr(settings, "ACCOUNTING_MODE", "prepare")
+    monkeypatch.setattr(settings, "ACCOUNTING_SERVICE_TOKEN", TOKEN)
+    monkeypatch.setattr(settings, "ACCOUNTING_SERVICE_URL", "http://accounting-api.internal:8102/v1")
+
+
+def _service(monkeypatch, handler):
+    """Подменить HTTP-транспорт клиента: до сервиса запросы не доходят."""
+    seen: list[httpx.Request] = []
+
+    def record(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return handler(request)
+
+    real = httpx.AsyncClient
+    monkeypatch.setattr(client_module.httpx, "AsyncClient",
+                        lambda **kw: real(transport=httpx.MockTransport(record), **kw))
+    return seen
+
+
+async def _act_as(db_session, roles: str, uid: int = 700) -> None:
+    user = User(id=uid, telegram_id=90000 + uid, first_name="Анна", last_name="Ким",
+                roles=roles, active_role="executor", status="approved")
+    db_session.add(user)
+    await db_session.commit()
+    app.dependency_overrides[get_current_user] = lambda: user
+
+
+async def test_mode_off_hides_the_module(client, monkeypatch):
+    monkeypatch.setattr(settings, "ACCOUNTING_MODE", "off")
+    assert (await client.get(URL)).status_code == 404
+
+
+async def test_status_passes_token_and_actor_snapshot(client, live, manager_user, monkeypatch):
+    seen = _service(monkeypatch, lambda request: httpx.Response(200, json={"status": "ok"}))
+
+    response = await client.get(URL)
+
+    assert response.status_code == 200 and response.json() == {"mode": "prepare", "service": "ok"}
+    (request,) = seen
+    assert str(request.url) == "http://accounting-api.internal:8102/v1/status"
+    assert request.headers["X-Service-Token"] == TOKEN
+    assert request.headers["X-Actor-Id"] == str(manager_user.id)
+    assert request.headers["X-Actor-Name"].isascii()
+
+
+@pytest.mark.parametrize("roles,expected", [('["executor"]', 403), ('["material_accountant"]', 200)])
+async def test_panel_is_gated_by_catalog_action(client, live, db_session, monkeypatch, roles, expected):
+    _service(monkeypatch, lambda request: httpx.Response(200, json={"status": "ok"}))
+    await _act_as(db_session, roles)
+    assert (await client.get(URL)).status_code == expected
+
+
+@pytest.mark.parametrize("handler", [
+    lambda request: httpx.Response(500),
+    lambda request: httpx.Response(200, text="not json"),
+    lambda request: (_ for _ in ()).throw(httpx.ConnectError("boom")),
+])
+async def test_service_trouble_is_reported_not_raised(client, live, monkeypatch, handler):
+    _service(monkeypatch, handler)
+    response = await client.get(URL)
+    assert response.status_code == 200 and response.json()["service"] == "unavailable"
+
+
+async def test_missing_token_fails_closed_without_request(client, live, monkeypatch):
+    monkeypatch.setattr(settings, "ACCOUNTING_SERVICE_TOKEN", "")
+    seen = _service(monkeypatch, lambda request: httpx.Response(200, json={}))
+    assert (await client.get(URL)).json()["service"] == "unavailable"
+    assert seen == []
+
+
+@pytest.mark.parametrize("status,body,detail", [
+    (409, {"detail": "insufficient_stock"}, "insufficient_stock"),
+    (422, {"detail": "bad_qty"}, "bad_qty"),
+    (404, ["not", "a", "dict"], "accounting_refused"),
+])
+async def test_client_passes_service_refusals_through(live, monkeypatch, status, body, detail):
+    _service(monkeypatch, lambda request: httpx.Response(status, json=body))
+    with pytest.raises(HTTPException) as exc:
+        await client_module.service_request("POST", "/issues/post", SimpleNamespace(
+            id=5, first_name=None, last_name=None), json={})
+    assert (exc.value.status_code, exc.value.detail) == (status, detail)
+
+
+async def test_public_schemas_carry_no_money_fields():
+    """R4: исполнителю не уходит ни одного денежного поля. Любая модель с
+    суффиксом Public проверяется по именам полей — новая модель под гейтом сразу."""
+    public = [model for name, model in inspect.getmembers(schemas, inspect.isclass)
+              if issubclass(model, BaseModel) and name.endswith("Public")]
+    assert public, "нет ни одной Public-схемы"
+    offenders = [f"{model.__name__}.{field}" for model in public for field in model.model_fields
+                 if any(marker in field.lower() for marker in schemas.MONEY_FIELD_MARKERS)]
+    assert offenders == []
+    # Лишние поля сервиса схема отрезает, а не пропускает.
+    item = schemas.MaterialPublic.model_validate({
+        "id": 1, "name": "Кабель", "unit": "м", "is_integer": False, "free_qty": "12.5",
+        "unit_price": "100.00", "total_amount": "1250.00"})
+    assert set(item.model_dump()) == {"id", "name", "unit", "is_integer", "free_qty"}
+
+
+async def test_accounting_mode_is_validated(monkeypatch):
+    from uk_management_bot.config.settings import Settings
+
+    monkeypatch.setenv("ACCOUNTING_MODE", "LIVE")
+    assert Settings().ACCOUNTING_MODE == "live"
+    monkeypatch.setenv("ACCOUNTING_MODE", "on")
+    with pytest.raises(ValueError, match="ACCOUNTING_MODE"):
+        Settings()
+    assert router_module.router.dependencies, "роутер обязан гейтиться режимом"

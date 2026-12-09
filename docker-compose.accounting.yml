@@ -1,0 +1,67 @@
+# Optional overlay: docker compose -f docker-compose.yml -f docker-compose.accounting.yml ...
+# «Материалы v2»: сервис учёта материалов (accounting_service/). Секреты — из Doppler.
+# БД `uk_accounting` живёт в общем postgres (роли accounting_owner / accounting_app
+# создаёт разовый accounting_service/provision.sql) — отдельного контейнера БД нет.
+# accounting-* живут ТОЛЬКО в приватной uk-internal (как payment-*, A10-INT-04):
+# на profk uk-network общая с InfraSafe. postgres и api в uk-internal добавляются
+# здесь — на продах они там уже есть, локально это делает оверлей самодостаточным.
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "20m"
+    max-file: "5"
+
+services:
+  postgres:
+    networks:
+      uk-internal: {}
+  api:
+    environment:
+      ACCOUNTING_SERVICE_URL: http://accounting-api.internal:8102/v1
+      ACCOUNTING_SERVICE_TOKEN: ${ACCOUNTING_SERVICE_TOKEN:?Set ACCOUNTING_SERVICE_TOKEN in Doppler}
+    networks:
+      uk-internal: {}
+  accounting-migrate:
+    logging: *default-logging
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    build:
+      context: .
+      dockerfile: accounting_service/Dockerfile
+    profiles: [tools]
+    command: [alembic, -c, accounting_service/alembic.ini, upgrade, head]
+    environment:
+      ACCOUNTING_DB_USER: accounting_owner
+      ACCOUNTING_DB_PASSWORD: ${ACCOUNTING_OWNER_PASSWORD:?Set ACCOUNTING_OWNER_PASSWORD in Doppler}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [uk-internal]
+  accounting-api:
+    logging: *default-logging
+    build:
+      context: .
+      dockerfile: accounting_service/Dockerfile
+    container_name: uk-accounting-api
+    restart: unless-stopped
+    environment:
+      ACCOUNTING_DB_USER: accounting_app
+      ACCOUNTING_DB_PASSWORD: ${ACCOUNTING_APP_PASSWORD:?Set ACCOUNTING_APP_PASSWORD in Doppler}
+      ACCOUNTING_SERVICE_TOKEN: ${ACCOUNTING_SERVICE_TOKEN:?Set ACCOUNTING_SERVICE_TOKEN in Doppler}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      uk-internal:
+        aliases: [accounting-api.internal]
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8102/health', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+
+networks:
+  uk-internal:
+    driver: bridge
