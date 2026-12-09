@@ -16,7 +16,7 @@ worklist (§ 6–9) и исполняет до DoD; согласование —
 
 ### Что уже есть
 
-- **InfraSafe** на 95.46.96.105: `infrasafe-nginx-1` (80/443),
+- **InfraSafe** на хост 105: `infrasafe-nginx-1` (80/443),
   `infrasafe-app-1` (Express), `infrasafe-postgres-1` (PostGIS),
   `infrasafe-frontend-1` (legacy HTML). См. `CLAUDE.md`.
 - **UK Management Bot** в `/Users/andreyafanasyev/Code/UK` — FastAPI бот
@@ -688,7 +688,7 @@ CMD ["uvicorn", "uk_management_bot.api.main:app", "--host", "0.0.0.0", "--port",
 
 ## 8. Worklist: InfraSafe-deploy
 
-**Репо:** `/Users/andreyafanasyev/Code/Infrasafe`, сервер 95.46.96.105.
+**Репо:** `/Users/andreyafanasyev/Code/Infrasafe`, сервер хост 105.
 
 **Файлы:** `nginx.production.conf`, `docker-compose.unified.yml`, на
 сервере `~/uk/`, `~/uk/.env`, `~/infrasafe/.env.prod`.

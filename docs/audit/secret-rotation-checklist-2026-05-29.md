@@ -74,7 +74,7 @@ git push --force --all origin && git push --force --tags origin
 
 **ВНИМАНИЕ:**
 - Перепишет ВСЕ SHA коммитов и требует `--force` пуша.
-- Прод-чекаут `~/uk` (95.46.96.105) трекает `origin/main` — после force-push его `git pull` разойдётся; нужен `git fetch && git reset --hard origin/main` на проде, согласованно.
+- Прод-чекаут `~/uk` (хост 105) трекает `origin/main` — после force-push его `git pull` разойдётся; нужен `git fetch && git reset --hard origin/main` на проде, согласованно.
 - **Прод сейчас тестируется другим агентом** — не выполнять force-push без координации.
 - Ротация (п.1–8) — обязательна и первична: после неё значения в истории становятся бесполезными. History purge — гигиена поверх ротации.
 
