@@ -18140,12 +18140,12 @@
         "parameters": [
           {
             "in": "path",
-            "name": "row_id",
+            "name": "issue_id",
             "required": true,
             "schema": {
               "exclusiveMaximum": 2147483648,
               "exclusiveMinimum": 0,
-              "title": "Row Id",
+              "title": "Issue Id",
               "type": "integer"
             }
           }
@@ -18364,12 +18364,12 @@
         "parameters": [
           {
             "in": "path",
-            "name": "row_id",
+            "name": "doc_id",
             "required": true,
             "schema": {
               "exclusiveMaximum": 2147483648,
               "exclusiveMinimum": 0,
-              "title": "Row Id",
+              "title": "Doc Id",
               "type": "integer"
             }
           }
