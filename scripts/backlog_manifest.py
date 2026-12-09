@@ -399,7 +399,6 @@ ASSIGNMENT: dict[str, dict] = {
     # Аудит #12 (2026-11-16, ПДн и безопасность). Закрыты: A12-04 (токены недействительны),
     # A12-06/07/08/11 (PR #749). A12-17 = HOST-11-02 в A11-EXT-01, отдельно не ведётся.
     "A12-02": A(pkg="AUD12-PD", status="deferred", method="owner-decision-2026-11-16", services="api, bot", note="понижен до P3: в ИИ-модель идёт только текст заявки с маскированными телефонами; остаток — назвать передачу в политике (A12-13)"),
-    "A12-03": A(pkg="AUD12-PD", status="actionable", method="owner-decision-2026-12-08", services="api, bot, БД", note="P1, решение 2026-12-08: обезличивание профиля, заявки остаются; житель просит в боте, менеджер подтверждает"),
     "A12-09": A(pkg="AUD12-PD", status="calendar", method="owner-decision-2026-12-08", services="api, bot, media-service, Redis", note="TTL диалогов 7 дней и очистка уведомлений (режим подсчёта) — сделано; остаток: события пропусков к 2027-06 (access-api), текст/фото заявок к 2031"),
     "A12-10": A(pkg="AUD12-EXT", status="actionable", method="audit12-2026-11-16", services="InfraSafe", note="внешнее репо: бессрочное хранение payload заявок UK в журнале интеграции"),
     "A12-12": A(pkg="AUD12-PD", status="no-pr", method="audit12-2026-11-16", services="хосты, задание бэкапа", note="локальные копии БД не шифруются (копии у пира — шифруются)"),
@@ -415,7 +414,7 @@ ASSIGNMENT: dict[str, dict] = {
     "A13-02": A(pkg="AUD13-HOST", status="no-pr", method="owner-decision-2026-12-08", services="хост profk", note="P1, решение 2026-12-08: личные ключи + sudo с паролем; окно на хосте с запасной сессией, sshd не трогать"),
     "A13-03": A(pkg="AUD13-HOST", status="no-pr", method="owner-decision-2026-12-08", services="хост 105", note="решение 2026-12-08: проверить использование собственного ключа хоста и убрать запись"),
     "A13-05": A(pkg="AUD13-HOST", status="no-pr", method="audit13-2026-11-25", services="хосты, pg_hba двух экземпляров", note="остаток: запрет сетевого входа суперпользователя у БД InfraSafe и БД учёта ресурсов"),
-    "A13-06": A(pkg="AUD13-CODE", status="actionable", method="audit13-2026-11-25", services="api, БД", note="остаток: обезличивание удалённых пользователей — одним механизмом с A12-03"),
+    "A13-06": A(pkg="AUD13-CODE", status="deferred", method="owner-decision-2026-12-09", services="api, БД", note="механизм есть (PR #775, dbops.anonymize_deleted); решение 2026-12-09: уже удалённых пока не трогать (105: 3, profk: 9)"),
     "A13-08": A(pkg="AUD13-CODE", status="actionable", method="audit13-2026-11-25", services="compose, settings", note="секреты сервисам без разделения; мешает общая eager-валидация settings"),
     "A13-09": A(pkg="AUD13-HOST", status="no-pr", method="audit13-2026-11-25", services="хосты", note="остаток: копии authorized_keys на profk и старые файлы секретов на 105"),
     "A13-11": A(pkg="AUD13-CODE", status="actionable", method="audit13-2026-11-25", services="compose", note="сервисы без cap_drop/no-new-privileges"),
