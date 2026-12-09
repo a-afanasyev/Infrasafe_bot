@@ -26,10 +26,13 @@ interface Props {
   requestNumber: string
   status: string
   canEdit: boolean
+  /** Житель: только итог (списано и «нет в справочнике»), без черновика мастера. */
+  finalOnly?: boolean
 }
 
 const EDITABLE = new Set(['В работе', 'Закуп'])
 const OTHER = 'other'
+const FINAL_STATES = new Set(['posted', 'unresolved'])
 
 /** Число без хвостовых нулей: «2.500» → «2.5». */
 const fmtQty = (qty: string) => String(Number(qty))
@@ -40,7 +43,7 @@ const fmtQty = (qty: string) => String(Number(qty))
  * Справочник отвечает 404, когда учёт выключен, — тогда блок редактирования
  * не показываем, а уже записанные строки (если есть) остаются видны.
  */
-export default function MaterialsCard({ requestNumber, status, canEdit }: Props) {
+export default function MaterialsCard({ requestNumber, status, canEdit, finalOnly = false }: Props) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const base = `/api/v2/requests/${encodeURIComponent(requestNumber)}/materials`
@@ -67,7 +70,9 @@ export default function MaterialsCard({ requestNumber, status, canEdit }: Props)
   }
   const add = useMutation({
     mutationFn: () =>
-      twaClient.post(base, materialId === OTHER ? { name: name.trim(), qty } : { material_id: Number(materialId), qty }),
+      twaClient.post(base, materialId === OTHER
+        ? { name: name.trim(), qty: qty.trim().replace(',', '.') }
+        : { material_id: Number(materialId), qty: qty.trim().replace(',', '.') }),
     onSuccess: () => {
       setQty('')
       setName('')
@@ -81,11 +86,12 @@ export default function MaterialsCard({ requestNumber, status, canEdit }: Props)
     onError: (err) => notifyError(err, t('twa.exec.materials.removeFailed')),
   })
 
-  const items = lines.data ?? []
+  const items = (lines.data ?? []).filter((line) => !finalOnly || FINAL_STATES.has(line.state))
   const showForm = editable && catalog.isSuccess
   if (items.length === 0 && !showForm) return null
   const picked = catalog.data?.find((c) => String(c.id) === materialId)
-  const ready = qty !== '' && Number(qty) > 0 && (materialId === OTHER ? name.trim().length >= 2 : !!picked)
+  const value = qty.trim().replace(',', '.')
+  const ready = /^\d{1,6}(\.\d{1,3})?$/.test(value) && Number(value) > 0 && (materialId === OTHER ? name.trim().length >= 2 : !!picked)
 
   return (
     <div className="bg-white dark:bg-gray-800 rounded-2xl p-4 border border-gray-100 dark:border-gray-700 mb-3">
@@ -148,10 +154,7 @@ export default function MaterialsCard({ requestNumber, status, canEdit }: Props)
             <input
               aria-label={t('twa.exec.materials.qty')}
               placeholder={picked ? `${t('twa.exec.materials.qty')}, ${picked.unit}` : t('twa.exec.materials.qty')}
-              inputMode="decimal"
-              type="number"
-              min="0"
-              step={picked?.is_integer ? '1' : '0.001'}
+              inputMode={picked?.is_integer ? 'numeric' : 'decimal'}
               className="flex-1 rounded-xl border border-gray-200 dark:border-gray-600 bg-transparent p-2 text-[13px]"
               value={qty}
               onChange={(e) => setQty(e.target.value)}

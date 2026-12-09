@@ -1,0 +1,272 @@
+import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
+import { usePageTitle } from '../../hooks/usePageTitle'
+import { useAuthStore } from '../../stores/authStore'
+import { hasAction } from '../../authz/actions'
+import LoadingSpinner from '../../components/shared/LoadingSpinner'
+import EmptyState from '../../components/shared/EmptyState'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import {
+  accountingError, fmtNumber, isDecimal, normalizeDecimal, uploadAttachment, useAccountingStatus, useAccountingWrite, useCategories, useMaterials,
+  useStock, useSuppliers, type Material,
+} from '../../features/accounting/api'
+
+type Tab = 'stock' | 'catalog' | 'receipt'
+const fmt = fmtNumber
+const cell = 'px-3 py-2 text-sm text-text-primary'
+
+/**
+ * Учётная панель (минимум этапа 2): склад с суммами, справочник, приход с
+ * фото накладной. Вход — `accounting.panel`; кладовщику и бухгалтеру
+ * `dashboard.use` не нужен. Кнопки — по действиям, решает сервер.
+ */
+export default function AccountingPage() {
+  const { t } = useTranslation()
+  usePageTitle(t('accounting.title'))
+  const actions = useAuthStore((s) => s.user?.actions)
+  const status = useAccountingStatus()
+  const canStock = hasAction(actions, 'accounting.stock.read')
+  const canCatalog = hasAction(actions, 'accounting.catalog.manage')
+  const canReceipt = hasAction(actions, 'accounting.receipts.post')
+  const [tab, setTab] = useState<Tab>(canStock ? 'stock' : 'catalog')
+
+  if (status.isLoading) return <LoadingSpinner />
+  if (status.isError || status.data?.service !== 'ok') {
+    return <div className="p-6"><EmptyState icon="📦" title={t('accounting.unavailable')} /></div>
+  }
+  const live = status.data.mode === 'live'
+  const tabs: Tab[] = [...(canStock ? ['stock' as const] : []), 'catalog', ...(canReceipt && live ? ['receipt' as const] : [])]
+
+  return (
+    <div className="p-6 flex flex-col gap-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-xl font-semibold text-text-primary">{t('accounting.title')}</h1>
+        {!live && <span className="text-sm text-text-secondary">{t('accounting.prepareMode')}</span>}
+      </div>
+      <div className="flex gap-2" role="tablist">
+        {tabs.map((key) => (
+          <Button key={key} role="tab" aria-selected={tab === key} size="sm" variant={tab === key ? 'default' : 'outline'}
+            onClick={() => setTab(key)}>
+            {t(`accounting.tabs.${key}`)}
+          </Button>
+        ))}
+      </div>
+      {tab === 'stock' && canStock && <StockTab />}
+      {tab === 'catalog' && <CatalogTab canEdit={canCatalog} />}
+      {tab === 'receipt' && canReceipt && live && <ReceiptTab />}
+    </div>
+  )
+}
+
+function StockTab() {
+  const { t } = useTranslation()
+  const stock = useStock(true)
+  const materials = useMaterials()
+  if (stock.isLoading || materials.isLoading) return <LoadingSpinner />
+  const byId = new Map((materials.data ?? []).map((m) => [m.id, m]))
+  const rows = stock.data ?? []
+  if (!rows.length) return <EmptyState icon="📦" title={t('accounting.stockEmpty')} />
+  const total = rows.reduce((sum, row) => sum + Number(row.amount), 0)
+  return (
+    <table className="w-full border border-border rounded-lg">
+      <thead><tr className="bg-surface-secondary text-left">
+        <th className={cell}>{t('accounting.material')}</th>
+        <th className={cell}>{t('accounting.qty')}</th>
+        <th className={cell}>{t('accounting.amount')}</th>
+      </tr></thead>
+      <tbody>
+        {rows.map((row) => {
+          const material = byId.get(row.material_id)
+          const low = material?.min_stock != null && Number(row.qty) < Number(material.min_stock)
+          return (
+            <tr key={row.material_id} className="border-t border-border">
+              <td className={cell}>{material?.name ?? `#${row.material_id}`}</td>
+              <td className={`${cell} ${low ? 'text-red-600 font-medium' : ''}`}>{fmt(row.qty)} {material?.unit}</td>
+              <td className={cell}>{fmt(row.amount)}</td>
+            </tr>
+          )
+        })}
+        <tr className="border-t border-border font-medium">
+          <td className={cell} colSpan={2}>{t('accounting.total')}</td>
+          <td className={cell}>{fmt(total)}</td>
+        </tr>
+      </tbody>
+    </table>
+  )
+}
+
+function CatalogTab({ canEdit }: { canEdit: boolean }) {
+  const { t } = useTranslation()
+  const categories = useCategories()
+  const materials = useMaterials()
+  const suppliers = useSuppliers()
+  const addCategory = useAccountingWrite<{ name: string }>('post', () => '/categories', 'accounting.saved')
+  const addMaterial = useAccountingWrite<Partial<Material>>('post', () => '/materials', 'accounting.saved')
+  const addSupplier = useAccountingWrite<{ name: string; inn?: string }>('post', () => '/suppliers', 'accounting.saved')
+  const [category, setCategory] = useState('')
+  const [material, setMaterial] = useState({ name: '', unit: 'шт', category_id: '', is_integer: true })
+  const [supplier, setSupplier] = useState('')
+
+  if (categories.isLoading || materials.isLoading || suppliers.isLoading) return <LoadingSpinner />
+  const categoryName = new Map((categories.data ?? []).map((c) => [c.id, c.name]))
+  return (
+    <div className="grid gap-6 lg:grid-cols-2">
+      <section className="flex flex-col gap-3">
+        <h2 className="font-semibold text-text-primary">{t('accounting.materials')}</h2>
+        <ul className="flex flex-col gap-1">
+          {(materials.data ?? []).map((m) => (
+            <li key={m.id} className="text-sm text-text-primary">
+              {m.name} · {m.unit} · <span className="text-text-secondary">{categoryName.get(m.category_id)}</span>
+            </li>
+          ))}
+        </ul>
+        {canEdit && (
+          <form className="flex flex-wrap gap-2" onSubmit={(e) => {
+            e.preventDefault()
+            addMaterial.mutate({ ...material, category_id: Number(material.category_id) },
+              { onSuccess: () => setMaterial((m) => ({ ...m, name: '' })) })
+          }}>
+            <Input aria-label={t('accounting.material')} placeholder={t('accounting.material')} className="flex-1 min-w-40"
+              value={material.name} onChange={(e) => setMaterial({ ...material, name: e.target.value })} />
+            <Input aria-label={t('accounting.unit')} className="w-20" value={material.unit}
+              onChange={(e) => setMaterial({ ...material, unit: e.target.value })} />
+            <select aria-label={t('accounting.category')} className="rounded-md border border-border bg-transparent px-2 text-sm"
+              value={material.category_id} onChange={(e) => setMaterial({ ...material, category_id: e.target.value })}>
+              <option value="">{t('accounting.category')}</option>
+              {(categories.data ?? []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </select>
+            <label className="flex items-center gap-1 text-sm text-text-secondary">
+              <input type="checkbox" checked={material.is_integer}
+                onChange={(e) => setMaterial({ ...material, is_integer: e.target.checked })} />
+              {t('accounting.isInteger')}
+            </label>
+            <Button size="sm" type="submit" disabled={!material.name.trim() || !material.category_id || addMaterial.isPending}>
+              {t('accounting.add')}
+            </Button>
+          </form>
+        )}
+      </section>
+      <section className="flex flex-col gap-3">
+        <h2 className="font-semibold text-text-primary">{t('accounting.categories')}</h2>
+        <p className="text-sm text-text-primary">{(categories.data ?? []).map((c) => c.name).join(', ') || '—'}</p>
+        {canEdit && (
+          <form className="flex gap-2" onSubmit={(e) => {
+            e.preventDefault()
+            addCategory.mutate({ name: category.trim() }, { onSuccess: () => setCategory('') })
+          }}>
+            <Input aria-label={t('accounting.category')} placeholder={t('accounting.category')} value={category}
+              onChange={(e) => setCategory(e.target.value)} />
+            <Button size="sm" type="submit" disabled={!category.trim() || addCategory.isPending}>{t('accounting.add')}</Button>
+          </form>
+        )}
+        <h2 className="font-semibold text-text-primary mt-4">{t('accounting.suppliers')}</h2>
+        <p className="text-sm text-text-primary">{(suppliers.data ?? []).map((s) => s.name).join(', ') || '—'}</p>
+        {canEdit && (
+          <form className="flex gap-2" onSubmit={(e) => {
+            e.preventDefault()
+            addSupplier.mutate({ name: supplier.trim() }, { onSuccess: () => setSupplier('') })
+          }}>
+            <Input aria-label={t('accounting.supplier')} placeholder={t('accounting.supplier')} value={supplier}
+              onChange={(e) => setSupplier(e.target.value)} />
+            <Button size="sm" type="submit" disabled={!supplier.trim() || addSupplier.isPending}>{t('accounting.add')}</Button>
+          </form>
+        )}
+      </section>
+    </div>
+  )
+}
+
+interface ReceiptLine { material_id: string; qty: string; amount: string }
+const emptyLine = (): ReceiptLine => ({ material_id: '', qty: '', amount: '' })
+const today = () => new Date().toLocaleDateString('sv-SE')
+
+function ReceiptTab() {
+  const { t } = useTranslation()
+  const materials = useMaterials()
+  const suppliers = useSuppliers()
+  const post = useAccountingWrite<object>('post', () => '/receipts', 'accounting.receiptPosted')
+  const [supplierId, setSupplierId] = useState('')
+  const [docNumber, setDocNumber] = useState('')
+  const [docDate, setDocDate] = useState(today())
+  const [mediaIds, setMediaIds] = useState<number[]>([])
+  const [uploading, setUploading] = useState(false)
+  const [lines, setLines] = useState<ReceiptLine[]>([emptyLine()])
+
+  const setLine = (index: number, patch: Partial<ReceiptLine>) =>
+    setLines((all) => all.map((line, i) => (i === index ? { ...line, ...patch } : line)))
+  const filled = lines.filter((l) => l.material_id && isDecimal(l.qty, 3) && Number(normalizeDecimal(l.qty)) > 0
+    && isDecimal(l.amount, 2))
+  const ready = filled.length > 0 && filled.length === lines.length && mediaIds.length > 0 && !!docDate
+
+  const upload = async (files: File[]) => {
+    setUploading(true)
+    const results = await Promise.allSettled(files.map(uploadAttachment))
+    const ids = results.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : []))
+    setMediaIds((prev) => [...prev, ...ids])
+    const failed = results.find((r): r is PromiseRejectedResult => r.status === 'rejected')
+    if (failed) toast.error(accountingError(failed.reason, t('accounting.errors.upload')))
+    setUploading(false)
+  }
+  const submit = () => post.mutate({
+    supplier_id: supplierId ? Number(supplierId) : null, doc_number: docNumber || null, doc_date: docDate,
+    attachment_media_ids: mediaIds,
+    lines: lines.map((l) => ({
+      material_id: Number(l.material_id), qty: normalizeDecimal(l.qty), amount: normalizeDecimal(l.amount),
+    })),
+  }, {
+    onSuccess: () => { setLines([emptyLine()]); setMediaIds([]); setDocNumber('') },
+  })
+
+  if (materials.isLoading || suppliers.isLoading) return <LoadingSpinner />
+  return (
+    <div className="flex flex-col gap-3 max-w-3xl">
+      <div className="flex flex-wrap gap-2">
+        <select aria-label={t('accounting.supplier')} className="rounded-md border border-border bg-transparent px-2 text-sm"
+          value={supplierId} onChange={(e) => setSupplierId(e.target.value)}>
+          <option value="">{t('accounting.supplier')}</option>
+          {(suppliers.data ?? []).filter((s) => s.is_active).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+        </select>
+        <Input aria-label={t('accounting.docNumber')} placeholder={t('accounting.docNumber')} className="w-40"
+          value={docNumber} onChange={(e) => setDocNumber(e.target.value)} />
+        <Input aria-label={t('accounting.docDate')} type="date" className="w-44" value={docDate}
+          onChange={(e) => setDocDate(e.target.value)} />
+      </div>
+      {lines.map((line, index) => (
+        <div key={index} className="flex gap-2">
+          <select aria-label={t('accounting.material')} className="flex-1 rounded-md border border-border bg-transparent px-2 text-sm"
+            value={line.material_id} onChange={(e) => setLine(index, { material_id: e.target.value })}>
+            <option value="">{t('accounting.material')}</option>
+            {(materials.data ?? []).filter((m) => m.is_active).map((m) => (
+              <option key={m.id} value={m.id}>{m.name} ({m.purchase_unit})</option>
+            ))}
+          </select>
+          <Input aria-label={t('accounting.qty')} placeholder={t('accounting.qty')} inputMode="decimal" className="w-28"
+            value={line.qty} onChange={(e) => setLine(index, { qty: e.target.value })} />
+          <Input aria-label={t('accounting.amount')} placeholder={t('accounting.amount')} inputMode="decimal" className="w-36"
+            value={line.amount} onChange={(e) => setLine(index, { amount: e.target.value })} />
+          {lines.length > 1 && (
+            <Button size="sm" variant="outline" aria-label={t('accounting.removeLine')}
+              onClick={() => setLines((all) => all.filter((_, i) => i !== index))}>✕</Button>
+          )}
+        </div>
+      ))}
+      <div className="flex flex-wrap items-center gap-3">
+        <Button size="sm" variant="outline" onClick={() => setLines((all) => [...all, emptyLine()])}>
+          {t('accounting.addLine')}
+        </Button>
+        <label className="text-sm text-text-secondary cursor-pointer">
+          <input type="file" accept="image/jpeg,image/png" multiple className="hidden" data-testid="receipt-attachment"
+            onChange={(e) => {
+              const files = Array.from(e.target.files ?? [])
+              e.target.value = ''
+              if (files.length) void upload(files)
+            }} />
+          {uploading ? t('accounting.uploading') : t('accounting.attach', { count: mediaIds.length })}
+        </label>
+      </div>
+      <Button className="self-start" disabled={!ready || post.isPending} onClick={submit}>{t('accounting.postReceipt')}</Button>
+    </div>
+  )
+}

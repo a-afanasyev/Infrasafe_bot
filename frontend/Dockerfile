@@ -38,6 +38,9 @@ ENV VITE_CLEANING_ENABLED=$VITE_CLEANING_ENABLED
 # Модуль «Паспорт дома» — DARK по умолчанию (согласованно с backend PASSPORT_ENABLED).
 ARG VITE_PASSPORT_ENABLED=
 ENV VITE_PASSPORT_ENABLED=$VITE_PASSPORT_ENABLED
+# Учёт материалов — DARK (согласованно с backend ACCOUNTING_MODE).
+ARG VITE_ACCOUNTING_ENABLED=
+ENV VITE_ACCOUNTING_ENABLED=$VITE_ACCOUNTING_ENABLED
 
 # DARK-гейт раздела «Отключения» (мониторинг новостей): пусто = OFF.
 # Включение: --build-arg VITE_NEWS_WATCH_ENABLED=true (согласованно с backend NEWS_WATCH_ENABLED).

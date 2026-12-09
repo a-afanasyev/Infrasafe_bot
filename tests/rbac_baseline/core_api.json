@@ -266,6 +266,9 @@
     "applicant+executor+manager+system_admin",
     "superuser7",
     "executor@pending"
+   ],
+   "deps": [
+    "_require_enabled"
    ]
   },
   "DELETE /api/v2/requests/{request_number}/photos/{media_id}": {
@@ -1692,6 +1695,21 @@
   },
   "GET /api/v2/requests/{request_number}/comments": {
    "auth": "user"
+  },
+  "GET /api/v2/requests/{request_number}/cost-bearer": {
+   "auth": "roles",
+   "allow": [
+    "manager",
+    "applicant+manager",
+    "executor+inspector+manager",
+    "applicant+executor+manager",
+    "applicant+executor+manager+system_admin",
+    "superuser7",
+    "manager@pending"
+   ],
+   "deps": [
+    "_require_enabled"
+   ]
   },
   "GET /api/v2/requests/{request_number}/handover-candidates": {
    "auth": "roles",
@@ -3352,6 +3370,9 @@
     "applicant+executor+manager+system_admin",
     "superuser7",
     "executor@pending"
+   ],
+   "deps": [
+    "_require_enabled"
    ]
   },
   "POST /api/v2/requests/{request_number}/problem": {
@@ -4012,6 +4033,9 @@
     "applicant+executor+manager+system_admin",
     "superuser7",
     "manager@pending"
+   ],
+   "deps": [
+    "_require_enabled"
    ]
   },
   "PUT /api/v2/requests/{request_number}/photos/{media_id}": {

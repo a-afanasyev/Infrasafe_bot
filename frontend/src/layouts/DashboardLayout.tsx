@@ -163,6 +163,10 @@ const NAV_ENTRIES: NavEntry[] = [
   ...(import.meta.env.VITE_CLEANING_ENABLED === 'true'
     ? [{ to: '/dashboard/cleaning', labelKey: 'nav.cleaning', Icon: Sparkles, action: 'cleaning.read' as const }]
     : []),
+  // Учёт материалов («Материалы v2»). DARK за VITE_ACCOUNTING_ENABLED.
+  ...(import.meta.env.VITE_ACCOUNTING_ENABLED === 'true'
+    ? [{ to: '/dashboard/accounting', labelKey: 'nav.accounting', Icon: Package, action: 'accounting.panel' as const }]
+    : []),
   // Паспорта домов (форма №3824). DARK за VITE_PASSPORT_ENABLED.
   ...(import.meta.env.VITE_PASSPORT_ENABLED === 'true'
     ? [{ to: '/dashboard/passports', labelKey: 'nav.passports', Icon: ClipboardList, action: 'passport.read' as const }]

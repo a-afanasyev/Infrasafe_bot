@@ -6,6 +6,7 @@ import { twaClient } from '../../twaClient'
 import { tCategory, tStatus } from '../../../i18n/apiMaps'
 import StatusBadge from '../../components/StatusBadge'
 import MediaGallery from '../../components/MediaGallery'
+import MaterialsCard from '../../components/MaterialsCard'
 import CommentThread from '../../components/CommentThread'
 import { useTelegramSDK } from '../../hooks/useTelegramSDK'
 import { ArrowLeft, User, MapPin, Calendar } from 'lucide-react'
@@ -130,6 +131,7 @@ export default function RequestDetailPage() {
             title={t('twa.detail.photoReport')}
             onLightboxChange={setLightboxClose}
           />
+          <MaterialsCard requestNumber={number} status={request.status} canEdit={false} finalOnly />
         </>
       )}
 

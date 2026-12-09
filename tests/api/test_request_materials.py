@@ -128,8 +128,16 @@ async def test_foreign_applicant_cannot_read_materials(client, world, db_session
     await db_session.commit()
     await _act_as(db_session, 73)
     assert (await client.get(f"/api/v2/requests/{NUMBER}/materials")).status_code == 403
+    assert (await client.get(f"/api/v2/requests/{NUMBER}/cost-bearer")).status_code == 403
+    # житель своей заявки видит только итог — черновика мастера нет
+    (await db_session.get(Request, NUMBER)).user_id = 73
+    await db_session.commit()
+    assert (await client.get(f"/api/v2/requests/{NUMBER}/materials")).json() == []
     await _act_as(db_session, EXECUTOR_ID)
     assert len((await client.get(f"/api/v2/requests/{NUMBER}/materials")).json()) == 1
+    assert (await client.get(f"/api/v2/requests/{NUMBER}/cost-bearer")).status_code == 403
+    app.dependency_overrides[get_current_user] = lambda: manager_user
+    assert (await client.get(f"/api/v2/requests/{NUMBER}/cost-bearer")).json() == {"cost_bearer": "uk"}
 
 
 async def test_foreign_executor_cannot_delete_line(client, world, db_session):

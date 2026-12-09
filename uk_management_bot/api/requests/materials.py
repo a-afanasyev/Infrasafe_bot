@@ -18,6 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from uk_management_bot.api.dependencies import get_current_user, get_db, require_action
 from uk_management_bot.api.dependencies_access import check_request_access
 from uk_management_bot.api.rate_limit import limiter
+from uk_management_bot.authz import can
 from uk_management_bot.config.settings import settings
 from uk_management_bot.database.models.request import Request as RequestModel
 from uk_management_bot.database.models.request_material import POSTING_OPEN_STATES, MaterialPosting
@@ -72,8 +73,12 @@ def _refused(exc: materials.LinesRefused) -> HTTPException:
 async def list_request_materials(request_number: str, db: AsyncSession = Depends(get_db),
                                  user: User = Depends(get_current_user)):
     """Материалы заявки (черновик, проведённые, «нет в справочнике»)."""
-    await check_request_access(request_number, db, user)
-    return await materials.list_lines(db, request_number)
+    request = await check_request_access(request_number, db, user)
+    lines = await materials.list_lines(db, request_number)
+    # Черновик видят мастер заявки и персонал; житель — только итог (списано / «нет в справочнике»).
+    if request.executor_id == user.id or can(user, "requests.cost_bearer.set") or can(user, "accounting.stock.read"):
+        return lines
+    return [line for line in lines if line.state in materials.FINAL_STATES]
 
 
 @router.post("/{request_number}/materials", response_model=MaterialLinePublic, status_code=201,
@@ -102,6 +107,17 @@ async def remove_request_material(request: Request, request_number: str, line_id
         await materials.remove_line(AsyncSessionLocal, request_number, user, line_id)
     except materials.LinesRefused as exc:
         raise _refused(exc) from None
+
+
+@router.get("/{request_number}/cost-bearer", response_model=CostBearerOut,
+            dependencies=[Depends(_require_enabled)])
+async def get_cost_bearer(request_number: str, db: AsyncSession = Depends(get_db),
+                          user: User = Depends(require_action("requests.cost_bearer.set"))):
+    request = (await db.execute(select(RequestModel).where(RequestModel.request_number == request_number))
+               ).scalar_one_or_none()
+    if request is None:
+        raise HTTPException(status_code=404, detail="not_found")
+    return CostBearerOut(cost_bearer=request.cost_bearer or "uk")
 
 
 @router.put("/{request_number}/cost-bearer", response_model=CostBearerOut,

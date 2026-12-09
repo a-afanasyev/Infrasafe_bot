@@ -543,7 +543,8 @@
     "newsWatch": "O'chirishlar",
     "notices": "Yangiliklar va xabarnomalar",
     "aiManager": "AI qoidalari",
-    "groupSettings": "Sozlamalar"
+    "groupSettings": "Sozlamalar",
+    "accounting": "Materiallar hisobi"
   },
   "resourceAccounting": {
     "unavailable": "Resurs hisobi bo'limi vaqtincha mavjud emas. Keyinroq urinib ko'ring yoki administratorga murojaat qiling.",
@@ -4980,5 +4981,60 @@
     "beforePhotosUploaded": "«Ishdan oldin» suratlari yuklandi",
     "beforePhotosUploadFailed": "«Ishdan oldin» suratlarini yuklab bo‘lmadi",
     "photosNotUploaded": "№{{numbers}} surat(lar) yuklanmadi — ariza yopilmadi. Qayta yuboring."
+  },
+  "accounting": {
+    "title": "Materiallar hisobi",
+    "unavailable": "Materiallar hisobi mavjud emas",
+    "prepareMode": "Tayyorlash rejimi: ombor amallarisiz ma'lumotnomalar",
+    "tabs": {
+      "stock": "Ombor",
+      "catalog": "Ma'lumotnoma",
+      "receipt": "Kirim"
+    },
+    "stockEmpty": "Ombor bo'sh",
+    "material": "Material",
+    "qty": "Miqdori",
+    "amount": "Summa",
+    "total": "Jami",
+    "materials": "Materiallar",
+    "categories": "Toifalar",
+    "category": "Toifa",
+    "suppliers": "Yetkazib beruvchilar",
+    "supplier": "Yetkazib beruvchi",
+    "unit": "O'lchov birligi",
+    "isInteger": "Donali",
+    "add": "Qo'shish",
+    "saved": "Saqlandi",
+    "docNumber": "Hujjat №",
+    "docDate": "Hujjat sanasi",
+    "addLine": "Yana qator",
+    "attach": "Yuk xati surati: {{count}}",
+    "uploading": "Yuklanmoqda…",
+    "postReceipt": "Kirimni o'tkazish",
+    "receiptPosted": "Kirim o'tkazildi",
+    "requestBlock": "Materiallar (hisob)",
+    "reverse": "storno",
+    "reverseReason": "Storno sababi",
+    "reversed": "Stornolandi",
+    "confirm": "ok",
+    "cancel": "bekor",
+    "costBearer": "Kim hisobidan:",
+    "bearer": {
+      "uk": "BK",
+      "resident": "aholi",
+      "contractor_warranty": "pudratchi (kafolat)"
+    },
+    "lineState": {
+      "draft": "qoralama",
+      "posting": "hisobdan chiqarilmoqda",
+      "posted": "hisobdan chiqarildi",
+      "unresolved": "ma'lumotnomada yo'q",
+      "rejected": "rad etildi"
+    },
+    "errors": {
+      "generic": "Hisob amalini bajarib bo'lmadi",
+      "upload": "Suratni yuklab bo'lmadi"
+    },
+    "removeLine": "Qatorni olib tashlash"
   }
 }

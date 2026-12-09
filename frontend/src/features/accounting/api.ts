@@ -1,0 +1,169 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { toast } from 'sonner'
+import { useTranslation } from 'react-i18next'
+import { apiClient } from '../../api/client'
+import { safeErrorMessage } from '../../utils/errorMessage'
+
+/**
+ * Учёт материалов («Материалы v2»): прокси /api/v2/accounting. Цены и суммы —
+ * только здесь, в учётной панели (R4). Права решает сервер, кнопки — по actions.
+ */
+
+export const ACCOUNTING_BASE = '/api/v2/accounting'
+
+/** Ввод количества/суммы: запятая → точка; только неотрицательное число без «1e3»/минуса. */
+export const normalizeDecimal = (raw: string) => raw.trim().replace(',', '.')
+export const isDecimal = (raw: string, scale: number) =>
+  new RegExp(`^\\d{1,12}(\\.\\d{1,${scale}})?$`).test(normalizeDecimal(raw))
+/** Число для показа; мусор из ответа — прочерк, а не «NaN». */
+export const fmtNumber = (value: string | number) => {
+  const n = Number(value)
+  return Number.isFinite(n) ? n.toLocaleString('ru-RU', { maximumFractionDigits: 3 }) : '—'
+}
+
+export interface AccountingStatus {
+  mode: 'prepare' | 'live'
+  service: 'ok' | 'unavailable'
+}
+
+export interface Category {
+  id: number
+  name: string
+  account_code: string
+}
+
+export interface Material {
+  id: number
+  name: string
+  category_id: number
+  unit: string
+  purchase_unit: string
+  purchase_factor: string
+  is_integer: boolean
+  min_stock: string | null
+  is_active: boolean
+}
+
+export interface Supplier {
+  id: number
+  name: string
+  inn: string | null
+  is_active: boolean
+}
+
+export interface StockRow {
+  material_id: number
+  qty: string
+  amount: string
+}
+
+export interface Issue {
+  id: number
+  doc_type: string
+  op_date: string
+  material_id: number
+  material_name: string
+  unit: string
+  qty: string
+  total_cost: string
+  reversal_of_issue_id: number | null
+}
+
+/** Текст отказа сервиса учёта: у него `detail = {code, message}` на русском. */
+export function accountingError(error: unknown, fallback: string): string {
+  const detail = (error as { response?: { data?: { detail?: unknown } } } | null)?.response?.data?.detail
+  if (detail && typeof detail === 'object' && 'message' in detail && typeof detail.message === 'string') {
+    return detail.message
+  }
+  return safeErrorMessage(error, fallback)
+}
+
+const get = <T,>(path: string) => () => apiClient.get<T>(`${ACCOUNTING_BASE}${path}`).then((r) => r.data)
+
+export const useAccountingStatus = () =>
+  useQuery({ queryKey: ['accounting', 'status'], queryFn: get<AccountingStatus>('/status'), retry: false })
+export const useCategories = () => useQuery({ queryKey: ['accounting', 'categories'], queryFn: get<Category[]>('/categories') })
+export const useMaterials = () => useQuery({ queryKey: ['accounting', 'materials'], queryFn: get<Material[]>('/materials') })
+export const useSuppliers = () => useQuery({ queryKey: ['accounting', 'suppliers'], queryFn: get<Supplier[]>('/suppliers') })
+export const useStock = (enabled: boolean) =>
+  useQuery({ queryKey: ['accounting', 'stock'], queryFn: get<StockRow[]>('/stock'), enabled })
+export const useRequestIssues = (requestNumber: string, enabled: boolean) =>
+  useQuery({
+    queryKey: ['accounting', 'issues', requestNumber],
+    queryFn: get<Issue[]>(`/requests/${encodeURIComponent(requestNumber)}/issues`),
+    enabled,
+    retry: false,
+  })
+
+/** POST/PUT в учёт: успех — тост и обновление всего раздела, отказ — текст сервиса. */
+export function useAccountingWrite<TBody>(method: 'post' | 'put', path: (body: TBody) => string, okKey: string) {
+  const { t } = useTranslation()
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (body: TBody) => apiClient[method](`${ACCOUNTING_BASE}${path(body)}`, body).then((r) => r.data),
+    onSuccess: () => {
+      toast.success(t(okKey))
+      void queryClient.invalidateQueries({ queryKey: ['accounting'] })
+    },
+    onError: (err) => toast.error(accountingError(err, t('accounting.errors.generic'))),
+  })
+}
+
+export async function uploadAttachment(file: File): Promise<number> {
+  const form = new FormData()
+  form.append('file', file)
+  const { data } = await apiClient.post<{ media_id: number }>(`${ACCOUNTING_BASE}/attachments`, form)
+  return data.media_id
+}
+
+export interface RequestMaterialLine {
+  line_id: string
+  material_id: number | null
+  material_name: string
+  unit: string | null
+  qty: string
+  state: string
+}
+
+const requestBase = (n: string) => `/api/v2/requests/${encodeURIComponent(n)}`
+
+export const useRequestMaterialLines = (requestNumber: string, enabled: boolean) =>
+  useQuery({
+    queryKey: ['request-materials', requestNumber],
+    queryFn: () => apiClient.get<RequestMaterialLine[]>(`${requestBase(requestNumber)}/materials`).then((r) => r.data),
+    enabled,
+  })
+
+export const useCostBearer = (requestNumber: string, enabled: boolean) =>
+  useQuery({
+    queryKey: ['request-cost-bearer', requestNumber],
+    queryFn: () =>
+      apiClient.get<{ cost_bearer: string }>(`${requestBase(requestNumber)}/cost-bearer`).then((r) => r.data),
+    enabled,
+  })
+
+export function useSetCostBearer(requestNumber: string) {
+  const { t } = useTranslation()
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (value: string) => apiClient.put(`${requestBase(requestNumber)}/cost-bearer`, { cost_bearer: value }),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['request-cost-bearer', requestNumber] }),
+    onError: (err) => toast.error(accountingError(err, t('accounting.errors.generic'))),
+  })
+}
+
+export function useReverseIssue(requestNumber: string, onDone: () => void) {
+  const { t } = useTranslation()
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, reason }: { id: number; reason: string }) =>
+      apiClient.post(`${ACCOUNTING_BASE}/issues/${id}/reverse`, { reason }),
+    onSuccess: () => {
+      onDone()
+      toast.success(t('accounting.reversed'))
+      void queryClient.invalidateQueries({ queryKey: ['accounting'] })
+      void queryClient.invalidateQueries({ queryKey: ['request-materials', requestNumber] })
+    },
+    onError: (err) => toast.error(accountingError(err, t('accounting.errors.generic'))),
+  })
+}

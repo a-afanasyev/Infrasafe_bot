@@ -88,6 +88,9 @@ const CLEANING_ENABLED = import.meta.env.VITE_CLEANING_ENABLED === 'true'
 const PassportListPage = lazy(() => import('./pages/passport/PassportListPage'))
 const PassportHousePage = lazy(() => import('./pages/passport/PassportHousePage'))
 const PASSPORT_ENABLED = import.meta.env.VITE_PASSPORT_ENABLED === 'true'
+// Учёт материалов («Материалы v2»). DARK за VITE_ACCOUNTING_ENABLED (backend ACCOUNTING_MODE=off → 404).
+const ACCOUNTING_ENABLED = import.meta.env.VITE_ACCOUNTING_ENABLED === 'true'
+const AccountingPage = lazy(() => import('./pages/accounting/AccountingPage'))
 
 // Мониторинг отключений (очередь новостей + настройки). DARK за
 // VITE_NEWS_WATCH_ENABLED (согласованно с backend NEWS_WATCH_ENABLED → 404).
@@ -118,7 +121,10 @@ export function ProtectedRoute({ children, action }: ProtectedRouteProps) {
     if (action !== 'callcenter.use' && isDispatcherOnly(user?.actions)) return <Navigate to="/dispatch" replace />
     // Инспектор: дашборда нет, но паспорта домов он читает — его раздел там.
     const toPassports = PASSPORT_ENABLED && action !== 'passport.read' && hasAction(user?.actions, 'passport.read')
-    return <Navigate to={toPassports ? '/dashboard/passports' : '/home'} replace />
+    if (toPassports) return <Navigate to="/dashboard/passports" replace />
+    // Кладовщик/бухгалтер: дашборда нет — их раздел учётная панель.
+    const toAccounting = ACCOUNTING_ENABLED && action !== 'accounting.panel' && hasAction(user?.actions, 'accounting.panel')
+    return <Navigate to={toAccounting ? '/dashboard/accounting' : '/home'} replace />
   }
   return <>{children}</>
 }
@@ -256,6 +262,12 @@ export default function App() {
                   <Route path="staff" element={<PageErrorBoundary><CleaningStaffPage /></PageErrorBoundary>} />
                   <Route path="control" element={<PageErrorBoundary><CleaningControlPage /></PageErrorBoundary>} />
                   <Route path="tasks/:id" element={<PageErrorBoundary><CleaningTaskPage /></PageErrorBoundary>} />
+                </Route>
+              )}
+              {/* Учётная панель: отдельный group — кладовщик и бухгалтер без dashboard.use. */}
+              {ACCOUNTING_ENABLED && (
+                <Route path="/dashboard/accounting" element={<ProtectedRoute action="accounting.panel"><DashboardLayout /></ProtectedRoute>}>
+                  <Route index element={<PageErrorBoundary><AccountingPage /></PageErrorBoundary>} />
                 </Route>
               )}
               {/* Паспорта домов: отдельный group — инспектор читает без dashboard.use. */}

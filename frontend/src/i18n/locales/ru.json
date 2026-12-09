@@ -543,7 +543,8 @@
     "newsWatch": "Отключения",
     "notices": "Новости и уведомления",
     "aiManager": "Правила ИИ",
-    "groupSettings": "Настройки"
+    "groupSettings": "Настройки",
+    "accounting": "Учёт материалов"
   },
   "resourceAccounting": {
     "unavailable": "Раздел учёта ресурсов временно недоступен. Попробуйте позже или обратитесь к администратору.",
@@ -5009,5 +5010,60 @@
     "beforePhotosUploaded": "Фото «до работ» загружены",
     "beforePhotosUploadFailed": "Не удалось загрузить фото «до работ»",
     "photosNotUploaded": "Не загрузились фото №{{numbers}} — заявка не закрыта. Повторите отправку."
+  },
+  "accounting": {
+    "title": "Учёт материалов",
+    "unavailable": "Учёт материалов недоступен",
+    "prepareMode": "Режим подготовки: справочники без операций со складом",
+    "tabs": {
+      "stock": "Склад",
+      "catalog": "Справочник",
+      "receipt": "Приход"
+    },
+    "stockEmpty": "На складе пусто",
+    "material": "Материал",
+    "qty": "Количество",
+    "amount": "Сумма",
+    "total": "Итого",
+    "materials": "Материалы",
+    "categories": "Категории",
+    "category": "Категория",
+    "suppliers": "Поставщики",
+    "supplier": "Поставщик",
+    "unit": "Единица",
+    "isInteger": "Штучный",
+    "add": "Добавить",
+    "saved": "Сохранено",
+    "docNumber": "№ документа",
+    "docDate": "Дата документа",
+    "addLine": "Ещё строка",
+    "attach": "Фото накладной: {{count}}",
+    "uploading": "Загружаем…",
+    "postReceipt": "Провести приход",
+    "receiptPosted": "Приход проведён",
+    "requestBlock": "Материалы (учёт)",
+    "reverse": "сторно",
+    "reverseReason": "Причина сторно",
+    "reversed": "Сторнировано",
+    "confirm": "ок",
+    "cancel": "отмена",
+    "costBearer": "За чей счёт:",
+    "bearer": {
+      "uk": "УК",
+      "resident": "житель",
+      "contractor_warranty": "подрядчик (гарантия)"
+    },
+    "lineState": {
+      "draft": "черновик",
+      "posting": "списывается",
+      "posted": "списано",
+      "unresolved": "нет в справочнике",
+      "rejected": "отклонено"
+    },
+    "errors": {
+      "generic": "Не удалось выполнить операцию учёта",
+      "upload": "Не удалось загрузить фото"
+    },
+    "removeLine": "Убрать строку"
   }
 }
