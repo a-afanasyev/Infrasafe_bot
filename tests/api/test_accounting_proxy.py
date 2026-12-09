@@ -135,3 +135,21 @@ async def test_accounting_mode_is_validated(monkeypatch):
     with pytest.raises(ValueError, match="ACCOUNTING_MODE"):
         Settings()
     assert router_module.router.dependencies, "роутер обязан гейтиться режимом"
+
+
+@pytest.mark.parametrize("method,path,body,service_path", [
+    ("put", "/categories/7", {"name": "Сантехника"}, "/categories/7"),
+    ("put", "/materials/7", {"name": "Кран", "category_id": 1, "unit": "шт"}, "/materials/7"),
+    ("put", "/suppliers/7", {"name": "ООО Вода"}, "/suppliers/7"),
+    ("post", "/receipts/7/reverse", {"reason": "ошибка в накладной"}, "/receipts/7/reverse"),
+    ("post", "/issues/7/reverse", {"reason": "ошибка мастера"}, "/issues/7/reverse"),
+])
+async def test_routes_with_ids_reach_the_service(client, live, db_session, monkeypatch, method, path, body,
+                                                 service_path):
+    """Регрессия QA 2026-12-10: общий `Path()` на нескольких маршрутах ломал имена id (422)."""
+    monkeypatch.setattr(settings, "ACCOUNTING_MODE", "live")
+    seen = _service(monkeypatch, lambda request: httpx.Response(200, json={"id": 7}))
+    await _act_as(db_session, '["manager", "material_accountant"]')
+    response = await getattr(client, method)(f"/api/v2/accounting{path}", json=body)
+    assert response.status_code == 200, response.text
+    assert str(seen[0].url).endswith(service_path)

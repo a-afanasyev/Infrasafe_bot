@@ -664,7 +664,7 @@ class Preflight:
 
 
 async def preflight_command_async(session_factory, request_number: str,
-                                  principal: PrincipalRef, command: ActionCommand,
+                                  principal: PrincipalRef, command: Command,
                                   now: Optional[datetime] = None, *,
                                   pending_photos: Optional[Mapping[str, int]] = None,
                                   ) -> Preflight:
@@ -690,6 +690,9 @@ async def preflight_command_async(session_factory, request_number: str,
         # Факты о фото — после сессии (сеть) и внутри try: сбой media-service
         # возвращается как ошибка канона вместе со снимком. `pending_photos` —
         # фото из самого запроса: прогон идёт раньше их загрузки.
+        # PATCH канбана приходит интентом «в статус X» — как в run_command_async.
+        if isinstance(command, LegacyStatusIntent):
+            command = resolve_command(snap, actor, command)
         snap = replace(snap, photos=await photo_facts_for(
             command, request_number, pending_photos))
         _decide(snap, command, actor, principal, now)

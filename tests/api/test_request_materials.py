@@ -284,3 +284,32 @@ def test_public_detail_drops_everything_but_whitelist():
                                         {"code": "insufficient_stock", "available": "1", "amount": "999.00",
                                          "message": "цена 10"})
     assert exc.public_detail() == {"code": "insufficient_stock", "available": "1"}
+
+
+async def test_manager_patch_to_executed_posts_and_applies(client, world, db_session, db_session_factory,
+                                                           manager_user, monkeypatch):
+    """Канбан: PATCH «Выполнена» — проведение до смены статуса (LegacyStatusIntent через preflight)."""
+    import uk_management_bot.api.requests.router as req_router
+    monkeypatch.setattr(req_router, "AsyncSessionLocal", db_session_factory)
+    await _act_as(db_session, EXECUTOR_ID)
+    await _add(client, {"material_id": 5, "qty": "2"})
+    app.dependency_overrides[get_current_user] = lambda: manager_user
+    r = await client.patch(f"/api/v2/requests/{NUMBER}", json={"status": C.REQUEST_STATUS_EXECUTED})
+    assert r.status_code == 200, r.text
+    async with db_session_factory() as db:
+        assert (await db.execute(select(RequestMaterialLine.state))).scalar_one() == "posted"
+        assert (await db.execute(select(MaterialPosting.state))).scalar_one() == "applied"
+
+
+async def test_manager_patch_refused_by_service_keeps_status(client, world, db_session, db_session_factory,
+                                                              manager_user, monkeypatch):
+    import uk_management_bot.api.requests.router as req_router
+    monkeypatch.setattr(req_router, "AsyncSessionLocal", db_session_factory)
+    await _act_as(db_session, EXECUTOR_ID)
+    await _add(client, {"material_id": 5, "qty": "2"})
+    world.refuse = {"code": "insufficient_stock", "message": "цена 10 сум", "available": "1"}
+    app.dependency_overrides[get_current_user] = lambda: manager_user
+    r = await client.patch(f"/api/v2/requests/{NUMBER}", json={"status": C.REQUEST_STATUS_EXECUTED})
+    assert r.status_code == 409 and r.json()["detail"] == {"code": "insufficient_stock", "available": "1"}
+    async with db_session_factory() as db:
+        assert (await db.get(Request, NUMBER)).status == C.REQUEST_STATUS_IN_PROGRESS

@@ -13,10 +13,9 @@ from __future__ import annotations
 
 import io
 import uuid
-from typing import Optional
+from typing import Annotated, Optional
 
-from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile
-from fastapi.params import Path
+from fastapi import APIRouter, Depends, File, HTTPException, Path, Query, Request, UploadFile
 
 from uk_management_bot.api.accounting.schemas import (
     AccountingStatusOut, CategoryIn, MaterialIn, MaterialPublic, ObjectIssueIn, ReasonIn, ReceiptIn, SupplierIn,
@@ -34,7 +33,7 @@ from uk_management_bot.utils.business_time import business_today
 ATTACHMENT_MAX_BYTES = 8 * 1024 * 1024
 ATTACHMENT_TYPES = {"image/jpeg": "jpg", "image/png": "png"}
 WRITE_RATE_LIMIT = "60/minute"
-PathId = Path(gt=0, lt=2**31)
+PathId = Annotated[int, Path(gt=0, lt=2**31)]
 
 
 async def _require_enabled() -> None:
@@ -87,7 +86,7 @@ async def create_category(body: CategoryIn, user: User = Depends(require_action(
 
 
 @router.put("/categories/{row_id}")
-async def update_category(body: CategoryIn, row_id: int = PathId,
+async def update_category(body: CategoryIn, row_id: PathId,
                           user: User = Depends(require_action("accounting.catalog.manage"))):
     return await service_request("PUT", f"/categories/{row_id}", user,
                                  json=body.model_dump(mode="json", exclude_unset=True))
@@ -104,7 +103,7 @@ async def create_material(body: MaterialIn, user: User = Depends(require_action(
 
 
 @router.put("/materials/{row_id}")
-async def update_material(body: MaterialIn, row_id: int = PathId,
+async def update_material(body: MaterialIn, row_id: PathId,
                           user: User = Depends(require_action("accounting.catalog.manage"))):
     return await service_request("PUT", f"/materials/{row_id}", user,
                                  json=body.model_dump(mode="json", exclude_unset=True))
@@ -121,7 +120,7 @@ async def create_supplier(body: SupplierIn, user: User = Depends(require_action(
 
 
 @router.put("/suppliers/{row_id}")
-async def update_supplier(body: SupplierIn, row_id: int = PathId,
+async def update_supplier(body: SupplierIn, row_id: PathId,
                           user: User = Depends(require_action("accounting.catalog.manage"))):
     return await service_request("PUT", f"/suppliers/{row_id}", user,
                                  json=body.model_dump(mode="json", exclude_unset=True))
@@ -183,14 +182,14 @@ async def post_receipt(request: Request, body: ReceiptIn,
 
 
 @router.post("/receipts/{doc_id}/reverse")
-async def reverse_receipt(body: ReasonIn, doc_id: int = PathId,
+async def reverse_receipt(body: ReasonIn, doc_id: PathId,
                           user: User = Depends(require_action("accounting.issues.reverse"))):
     _require_live()
     return await service_request("POST", f"/receipts/{doc_id}/reverse", user, json=body.model_dump())
 
 
 @router.post("/issues/{issue_id}/reverse")
-async def reverse_issue(body: ReasonIn, issue_id: int = PathId,
+async def reverse_issue(body: ReasonIn, issue_id: PathId,
                         user: User = Depends(require_action("accounting.issues.reverse"))):
     _require_live()
     return await service_request("POST", f"/issues/{issue_id}/reverse", user, json=body.model_dump())

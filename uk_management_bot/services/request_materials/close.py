@@ -63,8 +63,10 @@ def plan_close(lines: list[RequestMaterialLine], posting: Optional[MaterialPosti
         posting.state, posting.applied_at = "applied", now
     if not posted:
         return None
-    items = "; ".join(f"{line.material_name} — {_qty(line.qty)} {line.unit or ''}".rstrip() for line in posted)
-    return f"Материалы: {items}"
+    # Текст комментария уходит в БД (request_comments), экранирование — в точке вывода.
+    items = "; ".join(f"{line.material_name} — {_qty(line.qty)} {line.unit or ''}".rstrip()  # html-raw: в БД
+                      for line in posted)
+    return f"Материалы: {items}"  # html-raw: комментарий в БД, не сообщение Telegram
 
 
 def issued_by_line(result) -> Optional[dict[str, int]]:
