@@ -323,17 +323,26 @@ async def handle_complete_request(callback: CallbackQuery, db: Session, roles: l
         from uk_management_bot.services.workflow_runner import (
             run_command_sync, RequestNotFound)
         from uk_management_bot.utils.request_workflow import (
-            Action, ActionCommand, PrincipalRef, NotAuthorized, WorkflowError)
+            Action, ActionCommand, PrincipalRef, NotAuthorized, WorkflowError,
+            PhotoFactsUnavailable, PhotosRequired)
+        from uk_management_bot.services.photo_rules import photo_facts_for
+        command = ActionCommand(
+            f"mgr-complete-{request_number}", Action.MANAGER_COMPLETE, {})
         try:
             run_command_sync(
                 SessionLocal, request_number,
                 PrincipalRef(kind="user", user_id=(user.id if user else None),
                              source="telegram"),
-                ActionCommand(
-                    f"mgr-complete-{request_number}",
-                    Action.MANAGER_COMPLETE, {},
-                ),
+                command,
+                # Правило фото: сеть — до транзакции sync-раннера.
+                photos=await photo_facts_for(command, request_number),
             )
+        except PhotosRequired:
+            await callback.answer(get_text("requests.photos_required", language=lang), show_alert=True)
+            return
+        except PhotoFactsUnavailable:
+            await callback.answer(get_text("requests.photos_check_unavailable", language=lang), show_alert=True)
+            return
         except RequestNotFound:
             await callback.answer(get_text("admin.handlers.request_not_found", language=lang), show_alert=True)
             return

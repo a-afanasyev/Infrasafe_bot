@@ -2,6 +2,7 @@ import { toast } from 'sonner'
 import { getI18n } from 'react-i18next'
 import axios from 'axios'
 import { apiErrorDetail, apiErrorStatus } from '../../utils/errorMessage'
+import { photosRequiredMessage } from '../../utils/photosRequired'
 
 // Текст по умолчанию — на текущем языке (инстанс, зарегистрированный initReactI18next).
 function genericErrorText(): string {
@@ -36,6 +37,10 @@ function statusErrorKey(err: unknown): string | null {
  * Дашборд этим не пользуется — у него свой safeErrorMessage с detail.
  */
 export function getErrorMessage(err: unknown, fallback = genericErrorText()): string {
+  // Отказ правила фото — единственный detail, который показываем: он говорит,
+  // каких фото не хватает, и уже переведён.
+  const photos = photosRequiredMessage(err)
+  if (photos) return photos
   const key = statusErrorKey(err)
   const i18n = getI18n()
   if (key && i18n?.isInitialized) return i18n.t(key)

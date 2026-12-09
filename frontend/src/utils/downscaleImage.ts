@@ -82,8 +82,8 @@ async function decode(file: File): Promise<Decoded> {
     }
   }
   // FileReader + data: URL, а не URL.createObjectURL: тот же CSP-запрет на
-  // blob: в /uk/*, из-за которого превью в PhotoUploader читаются через
-  // FileReader (см. комментарий там).
+  // blob: в /uk/*, из-за которого превью в twa/components/PhotoUploader
+  // читаются через FileReader (см. комментарий там).
   const img = await loadImage(await readAsDataUrl(file))
   return { source: img, width: img.width, height: img.height, release: () => undefined }
 }

@@ -84,8 +84,12 @@ PAYLOAD_SCHEMAS: Mapping[Action, PayloadSchema] = {
     Action.SYSTEM_AUTO_PROMOTE: PayloadSchema(required={"executor_id": int}),
     Action.EXECUTOR_COMPLETE: PayloadSchema(
         optional={"completion_report": str, "completion_media": list}),
+    # no_visit_reason (И4): «решено без выезда» — только у менеджерской команды;
+    # мастер с этим полем получит отказ схемы. Причина обязана нести текст.
     Action.MANAGER_COMPLETE: PayloadSchema(
-        optional={"completion_report": str, "completion_media": list}),
+        optional={"completion_report": str, "completion_media": list,
+                  "no_visit_reason": str},
+        non_empty=frozenset({"no_visit_reason"})),
     Action.MANAGER_CONFIRM: PayloadSchema(
         optional={"confirmation_notes": str}),
     # reason ОБЯЗАТЕЛЕН и непуст: возврат без объяснения бесполезен исполнителю

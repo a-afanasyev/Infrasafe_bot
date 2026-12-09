@@ -11,7 +11,7 @@ const { mockGet, mockPost, mockDownscale, toastMock } = vi.hoisted(() => ({
   toastMock: { success: vi.fn(), error: vi.fn(), warning: vi.fn() },
 }))
 vi.mock('../twaClient', () => ({ twaClient: { get: mockGet, post: mockPost } }))
-vi.mock('../utils/downscaleImage', () => ({ downscaleImage: mockDownscale }))
+vi.mock('@/utils/downscaleImage', () => ({ downscaleImage: mockDownscale }))
 vi.mock('sonner', () => ({ toast: toastMock }))
 
 const N = '260930-001'

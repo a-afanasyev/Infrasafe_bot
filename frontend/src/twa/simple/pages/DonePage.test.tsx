@@ -14,7 +14,7 @@ import DonePage from './DonePage'
 
 const { mockGet, mockPost, mockDownscale } = vi.hoisted(() => ({ mockGet: vi.fn(), mockPost: vi.fn(), mockDownscale: vi.fn() }))
 vi.mock('../../twaClient', () => ({ twaClient: { get: mockGet, post: mockPost, patch: vi.fn() } }))
-vi.mock('../../utils/downscaleImage', () => ({ downscaleImage: mockDownscale }))
+vi.mock('@/utils/downscaleImage', () => ({ downscaleImage: mockDownscale }))
 
 const NUMBER = '260926-007'
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/

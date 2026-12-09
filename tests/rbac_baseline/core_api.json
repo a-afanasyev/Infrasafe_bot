@@ -254,6 +254,9 @@
     "_require_enabled"
    ]
   },
+  "DELETE /api/v2/requests/{request_number}/photos/{media_id}": {
+   "auth": "user"
+  },
   "DELETE /api/v2/residents/{resident_id}/apartments/{ua_id}": {
    "auth": "roles",
    "allow": [
@@ -3697,6 +3700,9 @@
    "deps": [
     "_require_enabled"
    ]
+  },
+  "PUT /api/v2/requests/{request_number}/photos/{media_id}": {
+   "auth": "user"
   },
   "PUT /api/v2/shifts/employees/rbac/roles/{key}": {
    "auth": "roles",

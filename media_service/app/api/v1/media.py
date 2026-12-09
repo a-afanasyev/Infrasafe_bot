@@ -24,6 +24,7 @@ from app.core.config import settings, TelegramChannels, FileCategories
 from app.services.media_storage import (
     ArchiveFailedError,
     ChannelNotConfiguredError,
+    DuplicatePhotoError,
     MediaRemovalOutcome,
     PublicationReservationError,
 )
@@ -183,6 +184,8 @@ async def upload_media(
 
     except HTTPException:
         raise
+    except DuplicatePhotoError:
+        raise HTTPException(status_code=409, detail="duplicate_photo")
     except Exception as e:
         logger.error(f"Failed to upload media: {e}")
         raise HTTPException(status_code=500, detail="Ошибка загрузки файла")
@@ -248,6 +251,8 @@ async def upload_report_media(
         # E4/ревью PR IV (HIGH): валидационные 400/413/415 не маскировать в 500 —
         # как в соседних /upload и /upload-access.
         raise
+    except DuplicatePhotoError:
+        raise HTTPException(status_code=409, detail="duplicate_photo")
     except Exception as e:
         logger.error(f"Failed to upload report media: {e}")
         raise HTTPException(status_code=500, detail="Ошибка загрузки файла отчета")

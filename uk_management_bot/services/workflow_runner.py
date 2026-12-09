@@ -24,9 +24,9 @@ sync/async — тонкие обёртки над ОДНИМ чистым реш
 from __future__ import annotations
 
 import logging
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
-from typing import Optional, Union
+from typing import Mapping, Optional, Union
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -53,6 +53,7 @@ from uk_management_bot.utils.shifts import (
     is_on_shift_now_sync,
 )
 from uk_management_bot.authz import has_action_roles, is_superadmin
+from uk_management_bot.services.photo_rules import needs_photo_facts, photo_facts_for
 from uk_management_bot.utils.categories import is_engineering_category
 from uk_management_bot.utils.specializations import parse_specializations
 from uk_management_bot.utils.request_workflow import (
@@ -63,6 +64,8 @@ from uk_management_bot.utils.request_workflow import (
     LegacyStatusIntent,
     Op,
     PayloadInvalid,
+    PhotoFacts,
+    PhotoFactsUnavailable,
     PrincipalRef,
     RequestState,
     TransitionResult,
@@ -199,6 +202,7 @@ def _new_state_from(req: Request) -> RequestState:
         return_count=req.return_count or 0,
         # Свободный текст адреса помечен явно (колл-центр до 2026-11-07).
         address_bound=req.address_type != "legacy",
+        assigned_at=req.assigned_at,
     )
 
 
@@ -421,7 +425,15 @@ def _apply_domain_op_sync(db: Session, req: Request, dop, actor: ActorContext) -
 
 def run_command_sync(session_factory, request_number: str,
                      principal: PrincipalRef, command: Command,
-                     now: Optional[datetime] = None) -> CommandOutcome:
+                     now: Optional[datetime] = None, *,
+                     photos: Optional[PhotoFacts] = None) -> CommandOutcome:
+    """`photos` — факты правила N2: sync-путь в сеть не ходит, их собирает
+    вызывающий (`photo_rules.collect_photo_facts`). Не передал при включённом
+    правиле — отказ, а не пропуск."""
+    if not needs_photo_facts(command):
+        photos = None
+    elif photos is None:
+        raise PhotoFactsUnavailable("photo_facts_unavailable")
     now = now or datetime.now(timezone.utc)
     db: Session = session_factory()
     try:
@@ -431,7 +443,7 @@ def run_command_sync(session_factory, request_number: str,
         if req is None:
             raise RequestNotFound(request_number)
         actor = _load_actor_context_sync(db, principal)
-        snap = _build_snapshot_sync(db, req, actor)
+        snap = replace(_build_snapshot_sync(db, req, actor), photos=photos)
         cmd = command
         if isinstance(cmd, LegacyStatusIntent):
             cmd = resolve_command(snap, actor, cmd)
@@ -635,7 +647,9 @@ class Preflight:
 
 async def preflight_command_async(session_factory, request_number: str,
                                   principal: PrincipalRef, command: ActionCommand,
-                                  now: Optional[datetime] = None) -> Preflight:
+                                  now: Optional[datetime] = None, *,
+                                  pending_photos: Optional[Mapping[str, int]] = None,
+                                  ) -> Preflight:
     """Сухой прогон `run_command_async`: то же решение `_decide`, без лока и записи.
 
     Для команд с дорогим внешним шагом ДО перехода (загрузка фото «после» в
@@ -655,6 +669,11 @@ async def preflight_command_async(session_factory, request_number: str,
         actor = await _load_actor_context_async(db, principal)
         snap = await _build_snapshot_async(db, req, actor)
     try:
+        # Факты о фото — после сессии (сеть) и внутри try: сбой media-service
+        # возвращается как ошибка канона вместе со снимком. `pending_photos` —
+        # фото из самого запроса: прогон идёт раньше их загрузки.
+        snap = replace(snap, photos=await photo_facts_for(
+            command, request_number, pending_photos))
         _decide(snap, command, actor, principal, now)
     except WorkflowError as exc:
         return Preflight(snap, actor, exc)
@@ -715,6 +734,8 @@ async def run_command_async(session_factory, request_number: str,
                             principal: PrincipalRef, command: Command,
                             now: Optional[datetime] = None) -> CommandOutcome:
     now = now or datetime.now(timezone.utc)
+    # Правило N2: факты о фото — ДО транзакции (сети под FOR UPDATE нет).
+    photos = await photo_facts_for(command, request_number)
     db: AsyncSession = session_factory()
     try:
         req = (await db.execute(
@@ -723,7 +744,7 @@ async def run_command_async(session_factory, request_number: str,
         if req is None:
             raise RequestNotFound(request_number)
         actor = await _load_actor_context_async(db, principal)
-        snap = await _build_snapshot_async(db, req, actor)
+        snap = replace(await _build_snapshot_async(db, req, actor), photos=photos)
         cmd = command
         if isinstance(cmd, LegacyStatusIntent):
             cmd = resolve_command(snap, actor, cmd)

@@ -116,8 +116,22 @@ async def executor_view_media(callback: CallbackQuery, *, _db=None):
             await callback.answer(get_text("common.error", language=lang), show_alert=True)
 
 
+async def _photo_facts_or_error(request_number: str, action, payload: dict):
+    """Факты правила фото для sync-раннера: (facts, None) либо (None, ключ локали).
+
+    Правило выключено → (None, None). Сеть — здесь, до транзакции раннера."""
+    from uk_management_bot.services.photo_rules import photo_facts_for
+    from uk_management_bot.utils.request_workflow import (
+        ActionCommand, PhotoFactsUnavailable)
+    try:
+        return await photo_facts_for(
+            ActionCommand("photo-facts", action, payload), request_number), None
+    except PhotoFactsUnavailable:
+        return None, "requests.photos_check_unavailable"
+
+
 def _run_executor_command(request_number: str, user_id, action, payload: dict,
-                          command_id: str):
+                          command_id: str, *, photos=None):
     """PR2a-5: исполнительский переход через единый layer (canonical-write).
 
     run_command сам грузит под FOR UPDATE, авторизует (assigned + активная
@@ -130,18 +144,23 @@ def _run_executor_command(request_number: str, user_id, action, payload: dict,
     from uk_management_bot.utils.request_workflow import (
         ActionCommand, PrincipalRef,
         NotAuthorized, InvalidTransition, RepeatRejected, RepeatConflict,
-        WorkflowError)
+        PhotoFactsUnavailable, PhotosRequired, WorkflowError)
     try:
         outcome = run_command_sync(
             SessionLocal, request_number,
             PrincipalRef(kind="user", user_id=user_id, source="telegram"),
             ActionCommand(command_id, action, payload),
+            photos=photos,
         )
         return outcome, None
     except RequestNotFound:
         return None, "requests.request_not_found"
     except NotAuthorized:
         return None, "requests.executor_not_authorized"
+    except PhotosRequired:
+        return None, "requests.photos_required"
+    except PhotoFactsUnavailable:
+        return None, "requests.photos_check_unavailable"
     except (InvalidTransition, RepeatRejected, RepeatConflict):
         return None, "requests.executor_status_conflict"
     except WorkflowError:
@@ -527,12 +546,15 @@ async def executor_finish_completion(callback: CallbackQuery, state: FSMContext)
             # completion_media (list; ридеры принимают и list, и json-строку).
             from uk_management_bot.utils.request_workflow import Action
             media_payload = media_service_files if media_service_files else completion_media
-            outcome, err = _run_executor_command(
+            complete_payload = {"completion_report": completion_comment or "",
+                                "completion_media": media_payload or []}
+            photos, err = await _photo_facts_or_error(
+                request_number, Action.EXECUTOR_COMPLETE, complete_payload)
+            outcome, err = (None, err) if err else _run_executor_command(
                 request_number, actor.id,
-                Action.EXECUTOR_COMPLETE,
-                {"completion_report": completion_comment or "",
-                 "completion_media": media_payload or []},
+                Action.EXECUTOR_COMPLETE, complete_payload,
                 command_id=f"exec-complete-{request_number}-{callback.id}",
+                photos=photos,
             )
             if err:
                 await callback.answer(get_text(err, language=lang), show_alert=True)

@@ -1733,6 +1733,10 @@
     "questionPlaceholder": "Masalan: Aniq manzil va qavatni ko'rsating",
     "describeWork": "Nima qilinganini yozing:",
     "workPlaceholder": "Masalan: Oshxonada aralashtirgich almashtirildi, oqish bartaraf etildi",
+    "noVisit": "Borilmasdan hal qilindi (fotosiz)",
+    "noVisitReasonLabel": "Sabab — nega borish kerak bo‘lmadi:",
+    "noVisitReasonPlaceholder": "Masalan: Telefon orqali maslahat berildi, yashovchi o‘zi bartaraf etdi",
+    "noVisitMark": "Borilmasdan hal qilindi",
     "confirmExecutedMessage": "Arizani \"Ijro etildi\" holatiga o'tkazishni tasdiqlaysizmi? Aholi qabul qilish uchun bildirishnoma oladi.",
     "createdAt": "Yaratilgan:",
     "executor": "Ijrochi:",
@@ -4591,6 +4595,7 @@
       "requests.manage": "Arizalarni boshqarish: kategoriyani o'zgartirish, navbatchiga tayinlash, istalganini tahrirlash",
       "requests.own": "Muallifning o'z arizasi bilan amallari: yangisini bekor qilish, baholash",
       "requests.photos.attach": "Boshqaruv paneli: arizaga foto biriktirish tugmasi",
+      "requests.complete_no_visit": "Arizani «borilmasdan hal qilindi» deb yopish (fotosiz)",
       "requests.read_all": "Istalgan arizani ko'rish: kartochka va ro'yxat «o'zimniki/tayinlangan» cheklovisiz",
       "requests.problems": "Arizalar bo'yicha SI tahlilini ishga tushirish",
       "requests.stats": "Arizalar statistikasi",
@@ -4890,5 +4895,34 @@
     "upload": "Hisob egalarini yuklash (CSV)",
     "imported": "Yuklangan egalar: {{total}}, xonadonlarga mos: {{linked}}, o‘tkazib yuborilgan qatorlar: {{skipped}}",
     "importFailed": "Hisob egalarini yuklab bo‘lmadi"
+  },
+  "photoRules": {
+    "missing": {
+      "before": "Arizani «ishdan oldin» suratisiz bajarib bo‘lmaydi. Surat qo‘shib, qayta urinib ko‘ring.",
+      "after": "Arizani natija suratisiz bajarib bo‘lmaydi. Surat qo‘shib, qayta urinib ko‘ring.",
+      "both": "Arizani «ishdan oldin» va natija suratlarisiz bajarib bo‘lmaydi. Suratlarni qo‘shib, qayta urinib ko‘ring."
+    },
+    "duplicate": "Bu surat boshqa arizaga biriktirilgan. Yangisini oling.",
+    "change": {
+      "open": "Suratni o‘chirish yoki almashtirish",
+      "reasonPlaceholder": "Sabab — surat nega o‘chirilmoqda yoki almashtirilmoqda",
+      "remove": "O‘chirish",
+      "replace": "Almashtirish…",
+      "removed": "Surat o‘chirildi",
+      "replaced": "Surat almashtirildi",
+      "failed": "Suratni o‘zgartirib bo‘lmadi",
+      "not_allowed": "Bu suratni o‘zgartirib bo‘lmaydi",
+      "photo_not_found": "Surat topilmadi — kartochkani yangilang",
+      "invalid_status": "Ariza bajarilgan — suratni menejer o‘zgartiradi",
+      "last_required_photo": "Bu bajarilgan arizaning oxirgi majburiy surati — uni faqat almashtirish mumkin",
+      "photo_published": "Surat hisobotda e’lon qilingan — avval e’lonni olib tashlang",
+      "same_photo": "Bu o‘sha surat — boshqasini tanlang",
+      "media_unavailable": "Surat xizmati vaqtincha ishlamayapti — keyinroq urinib ko‘ring"
+    },
+    "uploadedByManager": "Menejer yuklagan",
+    "addBeforePhotos": "«Oldin» suratini qo‘shish",
+    "beforePhotosUploaded": "«Ishdan oldin» suratlari yuklandi",
+    "beforePhotosUploadFailed": "«Ishdan oldin» suratlarini yuklab bo‘lmadi",
+    "photosNotUploaded": "№{{numbers}} surat(lar) yuklanmadi — ariza yopilmadi. Qayta yuboring."
   }
 }

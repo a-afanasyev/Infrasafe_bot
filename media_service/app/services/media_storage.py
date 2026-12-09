@@ -3,6 +3,7 @@
 Реализация на основе спецификации docs/Archive/2026-09-23-root-reports/photo.md (архив)
 """
 
+import hashlib
 import logging
 from datetime import datetime, timedelta, timezone
 from enum import Enum
@@ -41,6 +42,53 @@ class ChannelNotConfiguredError(RuntimeError):
     Поднимается при ленивой валидации домен-нейтральной загрузки — endpoint
     маппит это в HTTP 503 (сервис временно не сконфигурирован для домена).
     """
+
+
+class DuplicatePhotoError(RuntimeError):
+    """N12: тот же файл уже приложен к другой заявке или другой группе фото.
+
+    Endpoint маппит в HTTP 409 `duplicate_photo`. Повтор в ТУ ЖЕ заявку и
+    группу — не ошибка: возвращается прежняя запись (потерянный ответ).
+    """
+
+
+#: Группы фото работ, для которых действует контроль повторов.
+_DEDUP_CATEGORIES = frozenset({FileCategories.BEFORE_PHOTO, FileCategories.COMPLETION_PHOTO})
+_NOT_LIVE_STATUSES = ("archived", "deleted")
+
+
+def _dedup_hash(category: str, content_type: str, file_data: bytes) -> Optional[str]:
+    """SHA-256 байтов фото работ; None — контроль повторов к файлу не применяется."""
+    if not settings.photo_dedup_enabled:
+        return None
+    if category not in _DEDUP_CATEGORIES or not content_type.startswith("image/"):
+        return None
+    return hashlib.sha256(file_data).hexdigest()
+
+
+def _find_duplicate_sync(content_sha256: str, request_number: Optional[str], category: str) -> Optional[MediaFile]:
+    """Живая запись с тем же хэшем: та же заявка и группа → она (идемпотентный
+    повтор); иная → DuplicatePhotoError и запись в журнал; нет → None."""
+    with get_db_context() as db:
+        row = (
+            db.query(MediaFile)
+            .filter(MediaFile.content_sha256 == content_sha256,
+                    MediaFile.status.notin_(_NOT_LIVE_STATUSES))
+            .first()
+        )
+        if row is None:
+            return None
+        db.expunge(row)
+    if row.request_number == request_number and row.category == category:
+        return row
+    # Журнал повторов (N12). Отказ — вне сессии: это не ошибка БД.
+    logger.warning(
+        "duplicate_photo: upload to request=%s category=%s repeats media_file id=%s "
+        "(request=%s, category=%s, uploaded_by=%s)",
+        request_number, str(getattr(category, "value", category)), row.id,
+        row.request_number, row.category, row.uploaded_by_user_id,
+    )
+    raise DuplicatePhotoError("duplicate_photo")
 
 
 class PublicationReservationError(RuntimeError):
@@ -203,6 +251,15 @@ class MediaStorageService:
         # Валидация
         await self._validate_file(file_data, content_type)
 
+        # N12: повтор того же фото работ — ДО отправки в канал. Та же заявка и
+        # группа → прежняя запись (клиент не получил ответ и шлёт снова).
+        content_sha256 = _dedup_hash(category, content_type, file_data)
+        if content_sha256:
+            duplicate = await run_sync(_find_duplicate_sync, content_sha256, request_number, category)
+            if duplicate is not None:
+                logger.info("Repeated upload for %s: reusing media_file id=%s", request_number, duplicate.id)
+                return duplicate
+
         try:
             # 1. Определяем канал для загрузки (своя сессия, закрыта до I/O)
             channel = await run_sync(self._resolve_channel_sync, category)
@@ -221,6 +278,7 @@ class MediaStorageService:
                 self._persist_upload_sync, message, request_number, category,
                 description, tags, uploaded_by, filename, content_type, len(file_data),
                 uploaded_by_telegram_id=uploaded_by_telegram_id,
+                content_sha256=content_sha256,
             )
 
             logger.info(f"Media uploaded successfully: {media_file.id}")
@@ -895,6 +953,7 @@ class MediaStorageService:
         file_size: int,
         *,
         uploaded_by_telegram_id: Optional[int] = None,
+        content_sha256: Optional[str] = None,
     ) -> MediaFile:
         """Метаданные + статистика тегов одной короткой транзакцией; наружу —
         отсоединённый объект (сессия закрыта при выходе).
@@ -910,8 +969,16 @@ class MediaStorageService:
                 message, request_number, category, description, tags,
                 uploaded_by, filename, content_type, file_size,
                 uploaded_by_telegram_id=uploaded_by_telegram_id,
+                content_sha256=content_sha256,
             )
         except IntegrityError:
+            if content_sha256:
+                # Две одновременные загрузки одного файла: уникальный индекс по
+                # хэшу пропустил одну. Проигравший получает строку победителя
+                # (та же заявка и группа) либо отказ duplicate_photo.
+                duplicate = _find_duplicate_sync(content_sha256, request_number, category)
+                if duplicate is not None:
+                    return duplicate
             telegram_file_id = _message_file(message)[1]
             with get_db_context() as db:
                 existing = _find_by_telegram_file_id(db, telegram_file_id)
@@ -938,12 +1005,14 @@ class MediaStorageService:
         file_size: int,
         *,
         uploaded_by_telegram_id: Optional[int] = None,
+        content_sha256: Optional[str] = None,
     ) -> MediaFile:
         with get_db_context() as db:
             media_file = self._save_media_metadata(
                 db, message, request_number, category, description,
                 tags, uploaded_by, filename, content_type, file_size,
                 uploaded_by_telegram_id=uploaded_by_telegram_id,
+                content_sha256=content_sha256,
             )
             if tags:
                 self._update_tags_usage(db, tags)
@@ -967,6 +1036,7 @@ class MediaStorageService:
         file_size: int,
         *,
         uploaded_by_telegram_id: Optional[int] = None,
+        content_sha256: Optional[str] = None,
     ) -> MediaFile:
         """
         Сохраняет метаданные медиа-файла в БД
@@ -1009,6 +1079,7 @@ class MediaStorageService:
             original_filename=filename,
             file_size=file_size,
             mime_type=content_type,
+            content_sha256=content_sha256,
             description=description,
             caption=message.caption,
             request_number=request_number,

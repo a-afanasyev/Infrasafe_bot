@@ -171,6 +171,9 @@ class Request(Base):
     completed_at = Column(DateTime(timezone=True), nullable=True)
     # Момент «Выполнена» (сдача работы исполнителем); completed_at — приёмка.
     executed_at = Column(DateTime(timezone=True), nullable=True)
+    # «Решено без выезда» (И4, alembic 041): причина менеджера; NULL — обычное
+    # выполнение. Пишет только канон (MANAGER_COMPLETE с no_visit_reason).
+    no_visit_reason = Column(Text, nullable=True)
     # ARCH-010: версия статуса для детерминированного event_id
     # (request.status_changed); бампается только при фактической смене статуса.
     status_version = Column(Integer, nullable=False, server_default="0", default=0)

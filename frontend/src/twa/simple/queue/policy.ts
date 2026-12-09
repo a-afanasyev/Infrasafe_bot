@@ -48,6 +48,8 @@ export function classifyCompletionError(err: unknown): ErrorClass {
   if (status === 404) return { kind: 'final', reason: 'not_yours' }
   if (status === 409) {
     if (detail === 'in_progress') return { kind: 'retry', noShift: false }
+    // Это же фото уже приложено к другой заявке или группе — нужен новый снимок.
+    if (detail === 'duplicate_photo') return { kind: 'final', reason: 'bad_photo' }
     return { kind: 'final', reason: detail === 'before_limit' ? 'limit' : 'closed' }
   }
   if (status === 413 || status === 415 || status === 422) return { kind: 'final', reason: 'bad_photo' }

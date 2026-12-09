@@ -46,6 +46,8 @@ class RequestCard(BaseModel):
     updated_at: Optional[datetime] = None
     manager_confirmed: bool = False
     completion_report: Optional[str] = None
+    # Причина «решено без выезда» (И4); None — обычное выполнение.
+    no_visit_reason: Optional[str] = None
     notes: Optional[str] = None
     requested_materials: Optional[str] = None
     return_reason: Optional[str] = None
@@ -299,6 +301,9 @@ class UpdateRequestBody(BaseModel):
     # описание); у фронта/TWA своего лимита на них нет. Колонки — Text.
     notes: Optional[str] = Field(None, max_length=MAX_DESCRIPTION_LENGTH)
     completion_report: Optional[str] = Field(None, max_length=MAX_DESCRIPTION_LENGTH)
+    # «Решено без выезда» (И4): идёт со status="Выполнена", только менеджер
+    # (действие requests.complete_no_visit); фото при этом не требуются.
+    no_visit_reason: Optional[str] = Field(None, min_length=1, max_length=MAX_DESCRIPTION_LENGTH)
     manager_confirmed: Optional[bool] = None
     manager_confirmation_notes: Optional[str] = Field(None, max_length=MAX_DESCRIPTION_LENGTH)
     requested_materials: Optional[str] = Field(None, max_length=MAX_DESCRIPTION_LENGTH)

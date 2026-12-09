@@ -1,0 +1,32 @@
+import { getI18n } from 'react-i18next'
+
+/** Группы фото правила N2 (канон: `photos_required:before,after`). */
+export type PhotoGroup = 'before' | 'after'
+
+const PREFIX = 'photos_required:'
+const KNOWN: readonly PhotoGroup[] = ['before', 'after']
+
+/** Недостающие группы фото из отказа сервера либо null, если отказ не об этом. */
+export function missingPhotoGroups(error: unknown): PhotoGroup[] | null {
+  const detail = (error as { response?: { data?: { detail?: unknown } } } | null)?.response?.data?.detail
+  if (typeof detail !== 'string' || !detail.startsWith(PREFIX)) return null
+  const groups = detail.slice(PREFIX.length).split(',')
+  return KNOWN.filter((g) => groups.includes(g))
+}
+
+/** Отказ контроля повторов: этот файл уже приложен к другой заявке или группе. */
+function isDuplicatePhoto(error: unknown): boolean {
+  const response = (error as { response?: { status?: unknown; data?: { detail?: unknown } } } | null)?.response
+  return response?.status === 409 && response.data?.detail === 'duplicate_photo'
+}
+
+/** Понятный текст отказа правил фото (нет обязательных / повтор) на текущем языке либо null. */
+export function photosRequiredMessage(error: unknown): string | null {
+  const missing = missingPhotoGroups(error)
+  const key = missing
+    ? `photoRules.missing.${missing.length === 1 ? missing[0] : 'both'}`
+    : isDuplicatePhoto(error) ? 'photoRules.duplicate' : null
+  if (key === null) return null
+  const i18n = getI18n()
+  return i18n?.isInitialized ? i18n.t(key) : key
+}

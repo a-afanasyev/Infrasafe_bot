@@ -55,6 +55,8 @@ from uk_management_bot.utils.request_workflow import (
     ActionCommand,
     InvalidTransition,
     NotAuthorized,
+    PhotoFactsUnavailable,
+    PhotosRequired,
     PrincipalRef,
     RepeatConflict,
     RepeatRejected,
@@ -142,6 +144,11 @@ def _refusal(error: WorkflowError, snapshot, actor) -> CompletionRefused:
     # исполнителя предикат пускает всегда, отказ = заявка не его.
     if isinstance(error, NotAuthorized):
         return CompletionRefused("not_assigned", 403)
+    if isinstance(error, PhotosRequired):
+        # Код несёт недостающие группы: `photos_required:before`.
+        return CompletionRefused(str(error), 422)
+    if isinstance(error, PhotoFactsUnavailable):
+        return CompletionRefused("media_unavailable", 503)
     if isinstance(error, (InvalidTransition, RepeatRejected, RepeatConflict)):
         return CompletionRefused("invalid_status", 409)
     return CompletionRefused("workflow_error", 422)
@@ -151,7 +158,9 @@ async def _preflight(session_factory, request_number: str, principal: PrincipalR
                      command: ActionCommand, executor_id: int) -> bool:
     """True — заявка уже закрыта этим исполнителем; отказ — CompletionRefused."""
     try:
-        pre = await preflight_command_async(session_factory, request_number, principal, command)
+        # Фото «после» ещё не загружено — сухой прогон считает его приложенным.
+        pre = await preflight_command_async(session_factory, request_number, principal, command,
+                                            pending_photos={"after": 1})
     except RequestNotFound:
         raise CompletionRefused("not_found", 404) from None
     except NotAuthorized as exc:  # неизвестный пользователь — до снимка
@@ -187,6 +196,9 @@ async def upload_executor_photo(request_number: str, executor_id: int, photo_byt
         logger.error("complete %s: media-service отверг фото: %s",
                      request_number, describe_http_error(exc))
         status = exc.response.status_code if exc.response is not None else 503
+        if status == 409:
+            # N12: этот же файл уже приложен к другой заявке или группе фото.
+            raise CompletionRefused("duplicate_photo", 409) from None
         raise CompletionRefused(
             "media_unavailable" if status >= 500 else "media_rejected",
             503 if status >= 500 else 502) from None

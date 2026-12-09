@@ -1430,6 +1430,28 @@
         "title": "Body_proxy_media_upload_api_v2_media_upload_post",
         "type": "object"
       },
+      "Body_replace_photo_api_v2_requests__request_number__photos__media_id__put": {
+        "properties": {
+          "photo": {
+            "contentMediaType": "application/octet-stream",
+            "description": "Новое фото: JPEG/PNG, до 8 МиБ",
+            "title": "Photo",
+            "type": "string"
+          },
+          "reason": {
+            "maxLength": 255,
+            "minLength": 3,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "photo",
+          "reason"
+        ],
+        "title": "Body_replace_photo_api_v2_requests__request_number__photos__media_id__put",
+        "type": "object"
+      },
       "Body_upload_photo_api_v2_cleaning_tasks__task_id__photos_post": {
         "properties": {
           "captured_at": {
@@ -7423,7 +7445,8 @@
           "request_document",
           "completion_photo",
           "completion_video",
-          "completion_document"
+          "completion_document",
+          "before_photo"
         ],
         "title": "FileCategories",
         "type": "string"
@@ -10456,6 +10479,19 @@
         "title": "PaymentAccountsIn",
         "type": "object"
       },
+      "PhotoReplacedOut": {
+        "properties": {
+          "media_id": {
+            "title": "Media Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "media_id"
+        ],
+        "title": "PhotoReplacedOut",
+        "type": "object"
+      },
       "PlannedWorkCfg": {
         "description": "Плановая работа для блока «Ближайшие работы» страницы жителей.\n\n`date` — бизнес-дата `YYYY-MM-DD` (без зоны: это день на стене объекта);\nвремя — `HH:MM` или пусто («весь день»). Прошедшие даты не отсекаются здесь —\nстраница сама показывает только сегодняшние и будущие.",
         "properties": {
@@ -12673,6 +12709,17 @@
               }
             ],
             "title": "Metric Value"
+          },
+          "no_visit_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "No Visit Reason"
           },
           "notes": {
             "anyOf": [
@@ -15276,6 +15323,19 @@
               }
             ],
             "title": "Manager Confirmed"
+          },
+          "no_visit_reason": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "No Visit Reason"
           },
           "notes": {
             "anyOf": [
@@ -28677,6 +28737,132 @@
           }
         ],
         "summary": "Handover Candidates",
+        "tags": [
+          "requests"
+        ]
+      }
+    },
+    "/api/v2/requests/{request_number}/photos/{media_id}": {
+      "delete": {
+        "description": "Удалить фото работ («до» / «после») с причиной: архив + запись в журнал.\n\nМенеджер — любое; мастер — своё и до выполнения. Ответы: 204; 403\n`not_allowed`; 404 `photo_not_found`; 409 `invalid_status` /\n`last_required_photo` (в выполненной заявке — только заменой) /\n`photo_published`; 503 `media_unavailable`.",
+        "operationId": "delete_work_photo_api_v2_requests__request_number__photos__media_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_number",
+            "required": true,
+            "schema": {
+              "title": "Request Number",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "media_id",
+            "required": true,
+            "schema": {
+              "title": "Media Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "reason",
+            "required": true,
+            "schema": {
+              "maxLength": 255,
+              "minLength": 3,
+              "title": "Reason",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Delete Work Photo",
+        "tags": [
+          "requests"
+        ]
+      },
+      "put": {
+        "description": "Заменить фото работ одной операцией: новое той же группы, старое — в архив.\n\nОтветы как у удаления, плюс 409 `same_photo` / `duplicate_photo`,\n413/415/422 — фото, 502 `media_rejected`.",
+        "operationId": "replace_photo_api_v2_requests__request_number__photos__media_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_number",
+            "required": true,
+            "schema": {
+              "title": "Request Number",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "media_id",
+            "required": true,
+            "schema": {
+              "title": "Media Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_replace_photo_api_v2_requests__request_number__photos__media_id__put"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhotoReplacedOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Replace Photo",
         "tags": [
           "requests"
         ]

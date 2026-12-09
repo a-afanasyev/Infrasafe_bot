@@ -16,6 +16,8 @@ BOT_USERNAME — инстансная) достигаются конструкт
 import os
 import ipaddress
 import logging
+from datetime import datetime, timezone
+from typing import Optional
 from zoneinfo import ZoneInfo
 from dotenv import load_dotenv
 from pathlib import Path
@@ -70,6 +72,19 @@ def _require_safe_outbound_url(name: str, url: str) -> None:
         )
 
 
+def _parse_utc_datetime(name: str, raw: str) -> Optional[datetime]:
+    """ISO 8601 → aware datetime (без зоны = UTC); пусто → None. Мусор роняет
+    старт: молча проигнорированная дата включила бы правило не с того момента."""
+    raw = raw.strip()
+    if not raw:
+        return None
+    try:
+        value = datetime.fromisoformat(raw)
+    except ValueError:
+        raise ValueError(f"{name} must be ISO 8601 datetime, got {raw!r}") from None
+    return value if value.tzinfo else value.replace(tzinfo=timezone.utc)
+
+
 class Settings:
     # ── Константы (не env): общие для всех инстансов ────────────────────
     # AUD5-SEC-NEW-3: HS256 подписывает секретом произвольной длины, короткий
@@ -106,8 +121,21 @@ class Settings:
         self._init_redis_and_cors()
         self._init_infrasafe()
         self._init_services()
+        self._init_photo_rules()
         if not self.DEBUG:
             self._validate_production()
+
+    def _init_photo_rules(self) -> None:
+        """Фотофиксация (правило N2, «Материалы v2» этап 0).
+
+        Без флага «Выполнена» не требует фото (прежнее поведение). С флагом
+        канон отказывает в EXECUTOR_COMPLETE / MANAGER_COMPLETE без фото «до»
+        и «после». PHOTO_RULES_FROM — момент включения (ISO 8601, без зоны =
+        UTC): заявке, взятой в работу раньше, фото «до» не нужно (Р27).
+        Пусто — «до» требуется всем. Одинаково для бота и API."""
+        self.PHOTO_RULES_ENABLED = os.getenv("PHOTO_RULES_ENABLED", "False").lower() == "true"
+        self.PHOTO_RULES_FROM = _parse_utc_datetime(
+            "PHOTO_RULES_FROM", os.getenv("PHOTO_RULES_FROM", ""))
 
     def _init_core(self) -> None:
         # ── Telegram Bot ────────────────────────────────────────────────

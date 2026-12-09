@@ -70,6 +70,7 @@ from uk_management_bot.utils.request_workflow import (
     RepeatRejected,
     RepeatConflict,
     PayloadInvalid,
+    PhotoFactsUnavailable,
     EditForbidden,
     SameExecutor,
     WorkflowError,
@@ -453,6 +454,8 @@ def _build_workflow_payload(target_status: str, updates: dict) -> dict:
         # EXECUTOR_COMPLETE / MANAGER_COMPLETE
         if updates.get("completion_report") is not None:
             p["completion_report"] = updates["completion_report"]
+        if updates.get("no_visit_reason") is not None:
+            p["no_visit_reason"] = updates["no_visit_reason"]
     elif target_status == C.REQUEST_STATUS_COMPLETED:
         # MANAGER_CONFIRM — deprecated manager_confirmation_notes → confirmation_notes.
         if updates.get("manager_confirmation_notes") is not None:
@@ -619,6 +622,15 @@ async def update_request(
         # expunge: карточку ниже читает эта же сессия уже после коммита
         # run_command в другой — объект из identity map отдал бы старый статус.
         db.expunge(await check_request_access(request_number, db, user))
+        if updates.get("no_visit_reason") is not None:
+            # «Решено без выезда» (И4): только закрытие и только по действию
+            # каталога. Канон дополнительно отвергнет поле у команды мастера.
+            if target_status != C.REQUEST_STATUS_EXECUTED:
+                raise HTTPException(
+                    status_code=422, detail="no_visit_reason requires status 'Выполнена'")
+            if not has_action_roles(user, "requests.complete_no_visit"):
+                raise HTTPException(
+                    status_code=403, detail="Not permitted for this transition")
         # Комбинированный PATCH (переход + edit) запрещён: атомарность гарантируется
         # только внутри run_command, urgency туда не входит (план, риск #28).
         if "urgency" in updates:
@@ -695,6 +707,10 @@ async def update_request(
             raise HTTPException(
                 status_code=409,
                 detail="Заявка уже назначена этому исполнителю")
+        except PhotoFactsUnavailable:
+            # Правило фото включено, а media-service не ответил: это сбой
+            # зависимости (повторить позже), а не ошибка запроса.
+            raise HTTPException(status_code=503, detail="media_unavailable")
         except WorkflowError as e:
             raise HTTPException(status_code=422, detail=str(e))
 

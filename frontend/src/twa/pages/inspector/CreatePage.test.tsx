@@ -19,7 +19,7 @@ vi.mock('../../twaClient', () => ({
 }))
 vi.mock('sonner', () => ({ toast: toastMock }))
 // canvas в jsdom нет — даунскейл возвращает файл как есть.
-vi.mock('../../utils/downscaleImage', () => ({ downscaleImage: (f: File) => Promise.resolve(f) }))
+vi.mock('@/utils/downscaleImage', () => ({ downscaleImage: (f: File) => Promise.resolve(f) }))
 
 const YARDS = [{ id: 1, name: 'Двор Север' }, { id: 2, name: 'Двор Юг' }]
 const BUILDINGS_1 = [{ id: 12, address: 'ул. Ленина, 1' }]

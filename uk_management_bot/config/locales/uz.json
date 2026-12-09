@@ -856,6 +856,8 @@
     "request_in_work": "✅ Ariza ishda",
     "executor_not_authorized": "❌ Buni qila olmaysiz: ariza sizga berilmagan yoki siz smenada emassiz.",
     "executor_status_conflict": "❌ Ariza hozir bu holatda, buni qilib bo‘lmaydi.",
+    "photos_required": "❌ Arizani «oldin» va «keyin» suratlarisiz bajarib bo‘lmaydi. Yetishmayotgan suratlarni qo‘shib, qayta urinib ko‘ring.",
+    "photos_check_unavailable": "❌ Ariza suratlarini tekshirib bo‘lmadi. Bir daqiqadan so‘ng qayta urinib ko‘ring.",
     "page_not_found": "Sahifa topilmadi",
     "active_requests_title": "Faol arizalar",
     "archive_title": "Arxiv arizalari",
@@ -2964,6 +2966,7 @@
     "err_in_progress": "Yopilmoqda, kuting.",
     "err_photo": "Rasm to'g'ri kelmadi. Yangisini oling.",
     "err_media": "Rasm yuborilmadi. Yana urinib ko'ring.",
+    "err_duplicate": "Bu rasm boshqa arizaga biriktirilgan. Yangisini oling.",
     "err_generic": "Bo'lmadi. Keyinroq urinib ko'ring."
   },
   "analytics_report": {
@@ -3034,6 +3037,7 @@
     "err_not_yours": "Bu sizning arizangiz emas",
     "err_photo": "Surat mos kelmadi — boshqasini yuboring",
     "err_media": "Surat xizmati vaqtincha ishlamayapti — keyinroq urinib ko‘ring",
+    "err_duplicate": "Bu surat boshqa arizaga biriktirilgan — yangisini oling",
     "err_generic": "Ishdan oldingi suratni yuklab bo‘lmadi"
   },
   "tutorial": {

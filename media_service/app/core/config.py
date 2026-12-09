@@ -58,6 +58,11 @@ class Settings(BaseSettings):
     max_file_size: int = 50 * 1024 * 1024  # 50MB
     allowed_file_types: List[str] = ["image/jpeg", "image/png", "image/gif", "video/mp4", "video/mov"]
 
+    # Контроль повторов фото работ (N12, материалы v2 этап 0): тот же файл в
+    # другой заявке или группе → 409 duplicate_photo. Выключено — поведение
+    # прежнее, хэш не считается. Включать вместе с PHOTO_RULES_ENABLED у UK.
+    photo_dedup_enabled: bool = False
+
     # AUD6-P2-46: удалены фантомные секции REDIS (redis в сервисе не
     # используется вовсе), MONITORING (log_level задан и в env, но не читался
     # никем) и FEATURES (три флага без единой строчки реализации) — 11 полей,

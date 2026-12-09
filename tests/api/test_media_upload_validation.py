@@ -58,15 +58,17 @@ async def test_short_request_number_rejected(client):
 
 
 @pytest.mark.asyncio
-async def test_before_photo_is_not_accepted_by_generic_upload(client):
-    """Фото «до» — только через /requests/{n}/before-photo (лимит, идемпотентность,
-    только фото): общий прокси их обошёл бы."""
+async def test_before_photo_via_generic_upload_still_gated_by_request_access(client):
+    """Категория «до» в whitelist с PR 0.2 (менеджер грузит за мастера, Р26), но
+    гейты прежние: несуществующая заявка — 404 до вызова media-service. Мастеру
+    через прокси по-прежнему нельзя (лимит и идемпотентность — у
+    /requests/{n}/before-photo): `test_media_upload_hardening.py`."""
     resp = await client.post(
         "/api/v2/media/upload",
         files=[_file_part()],
         data={"request_number": "260524-001", "category": "before_photo"},
     )
-    assert resp.status_code == 422, resp.text
+    assert resp.status_code == 404, resp.text
 
 
 @pytest.mark.asyncio

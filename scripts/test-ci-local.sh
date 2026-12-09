@@ -74,6 +74,8 @@ CONFIG_MOUNTS=(
   -v "${ROOT}/docker-compose.infrasafe.yml:/app/docker-compose.infrasafe.yml:ro"
   -v "${ROOT}/frontend/nginx.conf:/app/frontend/nginx.conf:ro"
   -v "${ROOT}/docs/security/security.txt:/app/docs/security/security.txt:ro"
+  # SSOT-гейт выкатки читает сам сценарий; `.dockerignore` в образ его не кладёт.
+  -v "${ROOT}/scripts/deploy-host.sh:/app/scripts/deploy-host.sh:ro"
   # BUG-132: контрактный тест сниффера читает ФАЙЛЫ соседнего сервиса — общий
   # модуль невозможен, media отдельный контейнер. В образе бота media_service нет,
   # а в CI-джобе `backend-tests` есть полный чекаут, поэтому без этих двух строк

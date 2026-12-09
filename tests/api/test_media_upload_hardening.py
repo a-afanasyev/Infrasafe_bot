@@ -309,6 +309,81 @@ async def test_manager_uploads_completion(client, db_session, monkeypatch):
     assert resp.status_code == 200, resp.text
 
 
+# ── Фото «до» за мастера и отметка «загружено менеджером» (Р26) ─────────
+
+@pytest.mark.asyncio
+async def test_manager_uploads_before_photo(client, db_session, monkeypatch):
+    await _seed_request(db_session)
+    captured = _install_media_stub(monkeypatch)
+
+    resp = await _upload(client, category="before_photo")
+
+    assert resp.status_code == 200, resp.text
+    assert captured["calls"] == 1
+    # «До» — не фото заявки: маркер в media_files (для бота) не пишется.
+    assert await _media_files(db_session) == []
+
+
+@pytest.mark.asyncio
+async def test_assigned_executor_cannot_upload_before_photo_via_proxy(client, db_session, monkeypatch):
+    """Мастер грузит «до» своим эндпоинтом (лимит, идемпотентность) — не в обход."""
+    executor = await _add_user(db_session, telegram_id=7010, roles=["executor"])
+    await _seed_request(db_session, executor_id=executor.id)
+    captured = _install_media_stub(monkeypatch)
+    _act_as(executor)
+
+    resp = await _upload(client, category="before_photo")
+
+    assert resp.status_code == 403, resp.text
+    assert captured["calls"] == 0
+
+
+@pytest.mark.asyncio
+async def test_before_photo_rejects_video(client, db_session, monkeypatch):
+    await _seed_request(db_session)
+    captured = _install_media_stub(monkeypatch)
+
+    resp = await client.post(
+        "/api/v2/media/upload",
+        files=[("file", ("x.mp4", io.BytesIO(b"\x00\x00\x00\x18ftypmp42" + b"0" * 64), "video/mp4"))],
+        data={"request_number": RN, "category": "before_photo"},
+    )
+
+    assert resp.status_code == 415, resp.text
+    assert captured["calls"] == 0
+
+
+@pytest.mark.asyncio
+async def test_list_marks_work_photos_uploaded_by_manager(db_session, manager_user):
+    from uk_management_bot.api.routes.media_proxy import _mark_manager_uploads
+
+    executor = await _add_user(db_session, telegram_id=7011, roles=["executor"])
+    items = [
+        {"id": 1, "category": "before_photo", "uploaded_by_user_id": manager_user.id},
+        {"id": 2, "category": "completion_photo", "uploaded_by_user_id": executor.id},
+        {"id": 3, "category": "completion_photo", "uploaded_by_user_id": manager_user.id},
+        # Фото заявки менеджер грузит штатно (заявка по телефону) — не помечаем.
+        {"id": 4, "category": "request_photo", "uploaded_by_user_id": manager_user.id},
+    ]
+
+    marked = await _mark_manager_uploads(db_session, items)
+
+    assert [i.get("uploaded_by_manager", False) for i in marked] == [True, False, True, False]
+    assert "uploaded_by_manager" not in items[0]  # вход не мутируется
+
+
+@pytest.mark.asyncio
+async def test_duplicate_photo_from_media_service_is_409_with_code(client, db_session, monkeypatch):
+    """N12: повтор фото работ в другой заявке — клиенту нужен код, а не «Media service error»."""
+    await _seed_request(db_session)
+    _install_media_stub(monkeypatch, response=_StubResp({"detail": "duplicate_photo"}, status_code=409))
+
+    resp = await _upload(client, category="completion_photo")
+
+    assert resp.status_code == 409, resp.text
+    assert resp.json()["detail"] == "duplicate_photo"
+
+
 # ── A9-P3-4: чтение, таймауты, ошибки апстрима, рейт-лимит ─────────────
 
 

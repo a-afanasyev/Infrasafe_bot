@@ -6,6 +6,7 @@ Block-move из utils/request_workflow.py (AUD5-ARCH-3 волна 10), тела
 
 from __future__ import annotations
 
+from datetime import timezone
 from typing import Mapping
 
 from uk_management_bot.authz.catalog import get_action
@@ -184,3 +185,33 @@ def _can_cancel(snap: WorkflowSnapshot, actor: ActorContext) -> bool:
     # applicant-owner может отменить только свою НОВУЮ заявку
     return (_is_owner(snap, actor) and _actor_may(actor, "requests.own")
             and normalize_status(snap.request) == REQUEST_STATUS_NEW)
+
+
+def missing_photo_groups(snap: WorkflowSnapshot) -> tuple[str, ...]:
+    """Правило N2: каких обязательных групп фото не хватает для «Выполнена».
+
+    Пусто — можно выполнять (в том числе когда правило выключено и фактов нет).
+    Фото «до» не требуется у заявки, взятой в работу до включения правила
+    (Р27); неизвестный момент взятия (legacy) трактуется так же.
+    """
+    facts = snap.photos
+    if facts is None:
+        return ()
+    missing = []
+    if facts.before <= 0 and _before_photo_required(snap):
+        missing.append("before")
+    if facts.after <= 0:
+        missing.append("after")
+    return tuple(missing)
+
+
+def _before_photo_required(snap: WorkflowSnapshot) -> bool:
+    rules_from = snap.photos.rules_from
+    if rules_from is None:
+        return True
+    taken = snap.request.assigned_at
+    if taken is None:
+        return False
+    if taken.tzinfo is None:  # sqlite отдаёт naive — в БД время в UTC
+        taken = taken.replace(tzinfo=timezone.utc)
+    return taken >= rules_from

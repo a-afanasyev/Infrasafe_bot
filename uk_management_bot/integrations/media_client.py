@@ -320,6 +320,18 @@ class MediaServiceClient:
         content_type = response.headers.get("content-type", "application/octet-stream")
         return response.content, content_type
 
+    async def archive_media(self, media_id: int, reason: str) -> int:
+        """Архивация файла (POST /media/{id}/archive) — HTTP-статус media-service.
+
+        200 — заархивирован; 404 — файла нет; 409 — не active или под
+        публикацией; 5xx — сбой. Сетевая ошибка пробрасывается.
+        """
+        response = await self.client.post(
+            f"/media/{media_id}/archive", json={"archive_reason": reason})
+        if response.status_code != httpx.codes.OK:
+            logger.warning("Media %s: archive refused with %s", media_id, response.status_code)
+        return response.status_code
+
     async def delete_media(self, media_id: int) -> bool:
         """
         Удаление медиа-файла

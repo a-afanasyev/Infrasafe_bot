@@ -369,6 +369,10 @@ IDOR_COVERAGE: dict[tuple[str, str], str] = {
         "tests/api/test_request_complete_with_photo.py::test_not_my_request_is_403_without_upload",
     ("POST", "/api/v2/requests/{request_number}/before-photo"):
         "tests/api/test_request_before_photo.py::test_not_my_request_is_403",
+    ("DELETE", "/api/v2/requests/{request_number}/photos/{media_id}"):
+        "tests/api/test_request_photos.py::test_foreign_executor_has_no_access",
+    ("PUT", "/api/v2/requests/{request_number}/photos/{media_id}"):
+        "tests/api/test_request_photos.py::test_foreign_executor_cannot_replace",
     ("GET", "/api/v2/media/request/{request_number}"): "test_media_list",
     ("GET", "/api/v2/media/{media_id}/file"): "test_media_file",
     ("POST", "/api/v2/executor/shifts/{shift_id}/end"): "test_executor_shift_end",

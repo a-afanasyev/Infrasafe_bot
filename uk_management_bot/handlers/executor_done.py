@@ -60,6 +60,7 @@ _REFUSAL_KEYS = {
     "unsupported_photo_type": "executor_done.err_photo",
     "media_unavailable": "executor_done.err_media",
     "media_rejected": "executor_done.err_media",
+    "duplicate_photo": "executor_done.err_duplicate",
     "invalid_idempotency_key": "executor_done.err_generic",
 }
 _DEFAULT_ERROR_KEY = "executor_done.err_generic"

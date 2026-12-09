@@ -7,7 +7,7 @@ import { useTelegramSDK } from '../../hooks/useTelegramSDK'
 import { tCategory } from '../../../i18n/apiMaps'
 import { CATEGORIES, MAX_REQUEST_TEXT_LENGTH, URGENCIES } from '../../../constants'
 import { getErrorMessage, notifyError } from '../../utils/errors'
-import { downscaleImage } from '../../utils/downscaleImage'
+import { downscaleImage } from '@/utils/downscaleImage'
 import PhotoUploader from '../../components/PhotoUploader'
 import RoleSwitchButton from '../../components/RoleSwitchButton'
 

@@ -132,6 +132,7 @@ _ACTIONS: tuple[Action, ...] = (
     # Подсказка интерфейса: кнопка «прикрепить фото» в карточке. Сервер пускает
     # загрузку всем, у кого есть доступ к заявке (check_request_access).
     _action("requests.photos.attach", {_M, _SA, ENGINEER}, "Дашборд: кнопка прикрепить фото к заявке"),
+    _action("requests.complete_no_visit", {_M}, "Закрыть заявку «решено без выезда» (без фото)"),
     _action("callcenter.use", {_M, DISPATCHER}, "Колл-центр: заявки по звонку"),
     _action("feedback.manage", {_M}, "Обратная связь жителей"),
     _action("group_intake.manage", {_M}, "Group Intake: группы и заявки из чатов"),

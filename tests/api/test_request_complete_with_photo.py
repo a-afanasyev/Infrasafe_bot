@@ -186,6 +186,18 @@ async def test_media_5xx_is_503_and_4xx_is_502(act_as, world, db_session_factory
         "x", request=req, response=httpx.Response(400, request=req))
     r = await _post(client, key=KEY2)
     assert r.status_code == 502 and r.json()["detail"] == "media_rejected"
+
+
+@pytest.mark.asyncio
+async def test_duplicate_photo_is_409_and_keeps_status(act_as, world, db_session_factory):
+    """N12: media-service узнал фото из другой заявки → понятный код, заявка не закрыта."""
+    req = httpx.Request("POST", "http://media/api/v1/media/upload-report")
+    world["media"].upload_report_media.side_effect = httpx.HTTPStatusError(
+        "x", request=req, response=httpx.Response(409, request=req))
+    client = await act_as(41)
+    r = await _post(client)
+    assert r.status_code == 409 and r.json()["detail"] == "duplicate_photo", r.text
+    assert await _status(db_session_factory) == C.REQUEST_STATUS_IN_PROGRESS
     assert await _status(db_session_factory) == C.REQUEST_STATUS_IN_PROGRESS
 
 
@@ -392,4 +404,157 @@ async def test_patch_purchase_without_shift_is_403_no_active_shift(act_as, world
     r = await _patch_as_shiftless_executor(act_as, db_session_factory, monkeypatch, C.REQUEST_STATUS_PURCHASE)
     assert r.status_code == 403, r.text
     assert r.json()["detail"] == "no_active_shift"
+    assert await _status(db_session_factory) == C.REQUEST_STATUS_IN_PROGRESS
+
+
+# ── Правило фото N2 («Материалы v2», этап 0; флаг PHOTO_RULES_ENABLED) ──
+@pytest.fixture
+def photo_rule(world, monkeypatch):
+    """Правило включено; media-service хранит фото по категориям, загрузка
+    «после» добавляет `completion_photo` — как настоящий сервис."""
+    import uk_management_bot.services.photo_rules as photo_rules
+    from uk_management_bot.config.settings import settings
+
+    stored = {"before_photo": 0, "completion_photo": 0}
+    media = world["media"]
+
+    async def get_request_media(number, category=None, limit=50, retries=None):
+        return [{"id": i, "category": category} for i in range(stored.get(category, 0))][:limit]
+
+    async def upload_report_media(**kw):
+        stored[kw["report_type"]] += 1
+        return {"media_file": {"id": 501}}
+
+    media.get_request_media = AsyncMock(side_effect=get_request_media)
+    media.upload_report_media = AsyncMock(side_effect=upload_report_media)
+    monkeypatch.setattr(photo_rules, "get_media_client", lambda: media)
+    monkeypatch.setattr(settings, "PHOTO_RULES_ENABLED", True)
+    monkeypatch.setattr(settings, "PHOTO_RULES_FROM", None)
+    return stored
+
+
+@pytest.mark.asyncio
+async def test_photo_rule_complete_without_before_is_refused(act_as, world, photo_rule, db_session_factory):
+    client = await act_as(41)
+    r = await _post(client)
+    assert r.status_code == 422, r.text
+    assert r.json()["detail"] == "photos_required:before"
+    assert await _status(db_session_factory) == C.REQUEST_STATUS_IN_PROGRESS
+    # Отказ ДО загрузки: фото «после» не повисло на незакрытой заявке.
+    world["media"].upload_report_media.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_photo_rule_first_done_passes_dry_run_without_uploaded_after(
+        act_as, world, photo_rule, db_session_factory):
+    """Сухой прогон идёт раньше загрузки «после»: фото из самого запроса
+    считается приложенным, иначе «Готово» не прошло бы никогда."""
+    photo_rule["before_photo"] = 1
+    assert photo_rule["completion_photo"] == 0
+    client = await act_as(41)
+    r = await _post(client)
+    assert r.status_code == 200, r.text
+    assert await _status(db_session_factory) == C.REQUEST_STATUS_EXECUTED
+    assert photo_rule["completion_photo"] == 1
+
+
+@pytest.mark.asyncio
+async def test_photo_rule_transition_period_needs_only_after(
+        act_as, world, photo_rule, db_session_factory, monkeypatch):
+    """Р27: заявка взята в работу до включения правила — «до» не требуется."""
+    from uk_management_bot.config.settings import settings
+    monkeypatch.setattr(settings, "PHOTO_RULES_FROM", datetime(2026, 12, 1, tzinfo=timezone.utc))
+    async with db_session_factory() as s:
+        (await s.get(Request, NUMBER)).assigned_at = datetime(2026, 11, 30, tzinfo=timezone.utc)
+        await s.commit()
+    client = await act_as(41)
+    r = await _post(client)
+    assert r.status_code == 200, r.text
+
+
+@pytest.mark.asyncio
+async def test_photo_rule_media_down_is_503_not_bypass(act_as, world, photo_rule, db_session_factory):
+    world["media"].get_request_media.side_effect = httpx.ConnectTimeout("boom")
+    client = await act_as(41)
+    r = await _post(client)
+    assert r.status_code == 503, r.text
+    assert r.json()["detail"] == "media_unavailable"
+    assert await _status(db_session_factory) == C.REQUEST_STATUS_IN_PROGRESS
+
+
+@pytest.mark.asyncio
+async def test_photo_rule_patch_status_path_is_covered(
+        act_as, world, photo_rule, db_session_factory, monkeypatch):
+    """PATCH {status: Выполнена} (CompletionReport, канбан) — то же правило."""
+    photo_rule["before_photo"] = 1
+    r = await _patch_as_shiftless_executor(act_as, db_session_factory, monkeypatch, C.REQUEST_STATUS_EXECUTED)
+    assert r.status_code == 422, r.text
+    assert r.json()["detail"] == "photos_required:after"
+    assert await _status(db_session_factory) == C.REQUEST_STATUS_IN_PROGRESS
+
+    photo_rule["completion_photo"] = 1
+    r = await _patch_as_shiftless_executor(act_as, db_session_factory, monkeypatch, C.REQUEST_STATUS_EXECUTED)
+    assert r.status_code == 200, r.text
+    assert await _status(db_session_factory) == C.REQUEST_STATUS_EXECUTED
+
+
+@pytest.mark.asyncio
+async def test_photo_rule_patch_media_down_is_503(
+        act_as, world, photo_rule, db_session_factory, monkeypatch):
+    world["media"].get_request_media.side_effect = httpx.ConnectTimeout("boom")
+    r = await _patch_as_shiftless_executor(act_as, db_session_factory, monkeypatch, C.REQUEST_STATUS_EXECUTED)
+    assert r.status_code == 503, r.text
+    assert r.json()["detail"] == "media_unavailable"
+    assert await _status(db_session_factory) == C.REQUEST_STATUS_IN_PROGRESS
+
+
+# ── «Решено без выезда» (И4, PR 0.8) ───────────────────────────────────
+
+def _route_patch_to(monkeypatch, db_session_factory):
+    import uk_management_bot.api.requests.router as req_router
+
+    async def noop(*_a, **_k):
+        return None
+    monkeypatch.setattr(req_router, "AsyncSessionLocal", db_session_factory)
+    monkeypatch.setattr(req_router, "publish_request_event", noop)
+    monkeypatch.setattr(req_router, "dispatch_notify_intents_detached", lambda *a, **k: None)
+
+
+@pytest.mark.asyncio
+async def test_no_visit_manager_closes_without_photos(
+        client, world, photo_rule, db_session_factory, monkeypatch):
+    """Правило фото включено, фото нет — менеджер закрывает с причиной;
+    media-service при этом даже не опрашивается."""
+    _route_patch_to(monkeypatch, db_session_factory)
+    world["media"].get_request_media.side_effect = httpx.ConnectTimeout("boom")
+
+    r = await client.patch(f"/api/v2/requests/{NUMBER}", json={
+        "status": C.REQUEST_STATUS_EXECUTED, "no_visit_reason": "Решили по телефону"})
+
+    assert r.status_code == 200, r.text
+    assert r.json()["no_visit_reason"] == "Решили по телефону"
+    assert await _status(db_session_factory) == C.REQUEST_STATUS_EXECUTED
+
+
+@pytest.mark.asyncio
+async def test_no_visit_is_forbidden_to_executor(
+        act_as, world, photo_rule, db_session_factory, monkeypatch):
+    _route_patch_to(monkeypatch, db_session_factory)
+    client = await act_as(41)
+
+    r = await client.patch(f"/api/v2/requests/{NUMBER}", json={
+        "status": C.REQUEST_STATUS_EXECUTED, "no_visit_reason": "сам решил"})
+
+    assert r.status_code == 403, r.text
+    assert await _status(db_session_factory) == C.REQUEST_STATUS_IN_PROGRESS
+
+
+@pytest.mark.asyncio
+async def test_no_visit_reason_only_with_executed_status(client, world, db_session_factory, monkeypatch):
+    _route_patch_to(monkeypatch, db_session_factory)
+
+    r = await client.patch(f"/api/v2/requests/{NUMBER}", json={
+        "status": C.REQUEST_STATUS_CANCELLED, "no_visit_reason": "x"})
+
+    assert r.status_code == 422, r.text
     assert await _status(db_session_factory) == C.REQUEST_STATUS_IN_PROGRESS

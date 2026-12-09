@@ -448,6 +448,12 @@ export default function RequestDetailModal({ requestNumber, onClose, onOpenRelat
                   <span className="text-text-primary">{request.completion_report}</span>
                 </div>
               )}
+              {request.no_visit_reason && (
+                <div className="bg-amber/8 border border-amber/20 rounded-[10px] px-3 py-2.5 text-[13px]" data-testid="no-visit-mark">
+                  <span className="font-semibold text-[#d97706]">{t('kanban.noVisitMark')}: </span>
+                  <span className="text-text-primary">{request.no_visit_reason}</span>
+                </div>
+              )}
               {/* Складской учёт: списанные материалы + себестоимость
                   (рендерится только при materials.manage и при наличии списаний) */}
               <div className="bg-bg-surface border border-border-default rounded-[10px] px-3 py-2.5 text-[13px] empty:hidden">

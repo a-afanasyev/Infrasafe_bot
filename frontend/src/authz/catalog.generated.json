@@ -376,6 +376,14 @@
       "superadmin_only": false,
       "title": "Роли и права: просмотр"
     },
+    "requests.complete_no_visit": {
+      "roles": [
+        "manager"
+      ],
+      "approved_only": false,
+      "superadmin_only": false,
+      "title": "Закрыть заявку «решено без выезда» (без фото)"
+    },
     "requests.create": {
       "roles": [
         "applicant"

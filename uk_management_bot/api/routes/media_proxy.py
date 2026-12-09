@@ -19,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from uk_management_bot.api.dependencies import get_current_user, get_db
 from uk_management_bot.api.dependencies_access import check_request_access
 from uk_management_bot.api.rate_limit import limiter
+from uk_management_bot.authz import can, has_action_roles
 from uk_management_bot.config.settings import settings
 from uk_management_bot.database.models.request import Request as RequestModel
 from uk_management_bot.database.models.user import User
@@ -101,6 +102,9 @@ class FileCategories(str, Enum):
     COMPLETION_PHOTO = "completion_photo"
     COMPLETION_VIDEO = "completion_video"
     COMPLETION_DOCUMENT = "completion_document"
+    # Фото «до работ» за мастера (Р26): только менеджер. Мастер грузит своё
+    # через POST /requests/{n}/before-photo — там лимит и идемпотентность.
+    BEFORE_PHOTO = "before_photo"
 
 
 # H2 (SEC): the downstream Media Service trusts the client-supplied
@@ -174,12 +178,20 @@ async def proxy_media_upload(
             status_code=403,
             detail="Only the assigned executor or a manager can upload completion media",
         )
+    if category is FileCategories.BEFORE_PHOTO:
+        if not can(user, "management.decide"):
+            raise HTTPException(status_code=403, detail="Only a manager can upload before-photos here")
+        if not file.content_type or not file.content_type.startswith("image/"):
+            # Видео в группу «до» не входит (Р44); окончательно тип решает сниффер ниже.
+            raise HTTPException(status_code=415, detail="before_photo must be an image")
 
     media_url = settings.MEDIA_SERVICE_URL.rstrip("/")
     if not media_url:
         raise HTTPException(status_code=503, detail="Media service not configured")
 
     file_bytes, sniffed_ct = await _read_verified_upload(file)
+    if category is FileCategories.BEFORE_PHOTO and not sniffed_ct.startswith("image/"):
+        raise HTTPException(status_code=415, detail="before_photo must be an image")
     payload = await _forward_upload(
         media_url,
         files={"file": (file.filename, file_bytes, sniffed_ct)},
@@ -239,6 +251,10 @@ async def _forward_upload(media_url: str, *, files: dict, data: dict) -> object:
             "Media service unreachable for upload %s: %s", request_number, type(exc).__name__,
         )
         raise HTTPException(status_code=503, detail="Media service unavailable")
+    if resp.status_code == 409:
+        # N12: единственный 409 загрузки — повтор фото работ в другой заявке
+        # или группе. Код фиксированный, тело апстрима по-прежнему не пробрасываем.
+        raise HTTPException(status_code=409, detail="duplicate_photo")
     if resp.status_code != 200 and resp.status_code != 201:
         # AUD3-34: статус — да, тело downstream — нет. В ответе media-service
         # может оказаться что угодно, включая эхо загруженного контента.
@@ -357,7 +373,33 @@ async def proxy_media_list(
             raise HTTPException(status_code=503, detail="Media service unavailable")
         if resp.status_code != 200:
             raise media_upstream_error(resp.status_code, "list", request_number)
-        return resp.json()
+    return await _mark_manager_uploads(db, resp.json())
+
+
+_WORK_PHOTO_CATEGORIES = frozenset(c.value for c in _COMPLETION_CATEGORIES) | {
+    FileCategories.BEFORE_PHOTO.value}
+
+
+async def _mark_manager_uploads(db: AsyncSession, items: object) -> object:
+    """Пометить фото работ, загруженные менеджером за мастера (Р26):
+    `uploaded_by_manager: true`. Остальные элементы не трогаются."""
+    if not isinstance(items, list):
+        return items
+    uploader_ids = {
+        i.get("uploaded_by_user_id") for i in items
+        if isinstance(i, dict) and i.get("category") in _WORK_PHOTO_CATEGORIES
+        and isinstance(i.get("uploaded_by_user_id"), int)
+    }
+    if not uploader_ids:
+        return items
+    uploaders = (await db.execute(select(User).where(User.id.in_(uploader_ids)))).scalars().all()
+    managers = {u.id for u in uploaders if has_action_roles(u, "management.decide")}
+    return [
+        {**i, "uploaded_by_manager": True}
+        if isinstance(i, dict) and i.get("category") in _WORK_PHOTO_CATEGORIES
+        and i.get("uploaded_by_user_id") in managers else i
+        for i in items
+    ]
 
 
 @router.get("/api/v2/media/{media_id}/file")

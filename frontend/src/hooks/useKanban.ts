@@ -17,6 +17,8 @@ export interface RequestCard {
   executor_name: string | null
   notes: string | null
   completion_report: string | null
+  /** Причина «решено без выезда» (И4); null — обычное выполнение. */
+  no_visit_reason?: string | null
   requested_materials: string | null
   return_reason: string | null
   /** Причина возврата МЕНЕДЖЕРОМ — отдельно от return_reason жителя. */

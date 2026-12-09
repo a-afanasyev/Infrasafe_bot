@@ -56,6 +56,7 @@ _REFUSAL_KEYS = {
     "photo_too_large": "executor_before.err_photo",
     "unsupported_photo_type": "executor_before.err_photo",
     "media_rejected": "executor_before.err_photo",
+    "duplicate_photo": "executor_before.err_duplicate",
     "media_unavailable": "executor_before.err_media",
     "idempotency_unavailable": "executor_before.err_media",
     "in_progress": "executor_before.err_media",
