@@ -86,6 +86,51 @@ def test_python_services_drop_all_capabilities():
     assert missing == [], missing
 
 
+#: A13-11: сервисы без cap_drop/no-new-privileges — только с причиной.
+HARDENING_EXCEPTIONS = {
+    # Контейнеры с данными: entrypoint образа меняет владельца каталога данных и
+    # пользователя (gosu/su-exec) — им нужны CHOWN/SETUID/SETGID/DAC_OVERRIDE.
+    # В рутинной выкатке не пересоздаются (--no-deps), поэтому набор прав для
+    # них проверяется в окне обслуживания, а не вслепую на живых данных.
+    "postgres": "stateful БД, права entrypoint — в окно обслуживания",
+    "resource-postgres": "stateful БД, права entrypoint — в окно обслуживания",
+    "payment-postgres": "stateful БД, права entrypoint — в окно обслуживания",
+    "redis": "stateful кэш, su-exec в entrypoint — в окно обслуживания",
+    # Одноразовые provision-роли на образе postgres: пишут файлы ролей в
+    # .secrets/roles с chown на DEPLOY_UID — тот же набор, что у БД.
+    "provision-roles": "одноразовый provision ролей, chown файлов ролей",
+    "resource-provision-roles": "одноразовый provision ролей, chown файлов ролей",
+}
+FRONTEND_CAPS = {"CHOWN", "DAC_OVERRIDE", "SETGID", "SETUID", "NET_BIND_SERVICE"}
+
+
+def _merged_hardening() -> dict[str, dict[str, list[str]]]:
+    merged: dict[str, dict[str, list[str]]] = {}
+    for name in COMPOSE_FILES:
+        for svc, body in _services(name).items():
+            if not body:
+                continue
+            entry = merged.setdefault(svc, {"security_opt": [], "cap_drop": [], "cap_add": []})
+            for key in entry:
+                entry[key].extend(str(x) for x in body.get(key) or [])
+    return merged
+
+
+def test_every_service_drops_capabilities_or_is_explained():
+    """A13-11: cap_drop: [ALL] + no-new-privileges у каждого сервиса либо причина в исключениях."""
+    bare = sorted(
+        svc for svc, h in _merged_hardening().items()
+        if svc not in HARDENING_EXCEPTIONS
+        and ("ALL" not in h["cap_drop"] or "no-new-privileges:true" not in h["security_opt"])
+    )
+    assert bare == [], f"сервисы без cap_drop/no-new-privileges и без причины: {bare}"
+
+
+def test_frontend_adds_back_only_nginx_capabilities():
+    caps = set(_merged_hardening()["frontend"]["cap_add"])
+    assert caps <= FRONTEND_CAPS, caps - FRONTEND_CAPS
+
+
 def test_payment_services_never_join_shared_network():
     """A10-INT-04: на profk `uk-network` — общая с InfraSafe (edge-nginx, asset-web);
     платёжная БД и payment-api живут только в приватной `uk-internal`."""
