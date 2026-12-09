@@ -1,6 +1,6 @@
 # Dispetcher uchun qo'llanma
 
-> _Oxirgi tahrir: 2026-11-13_ · DOCX: `ProFK_Инструкция_диспетчера_v2.0.0_2026-11-13_uz.docx`
+> _Oxirgi tahrir: 2026-12-09_ · DOCX va PDF (2026-11-13) hali brauzer sahifasi va to'liq raqam bo'yicha qidiruv qoidasini o'z ichiga olmaydi — matn asosiy manba.
 
 Bu qo'llanma telefon orqali yashovchilardan ariza qabul qiladigan xodim uchun. Sizning vazifangiz — qo'ng'iroq qilgan odamni tinglash va uning muammosini to'g'ri manzil bilan arizaga yozish.
 
@@ -9,7 +9,7 @@ Bu qo'llanma telefon orqali yashovchilardan ariza qabul qiladigan xodim uchun. S
 - Siz arizani **telefon qo'ng'irog'i bo'yicha** yaratasiz: yashovchi qo'ng'iroq qiladi, siz uning so'zlaridan ariza to'ldirasiz.
 - Siz majmuaning **istalgan hovlisi, uyi va xonadoni** bo'yicha ariza yaratasiz.
 - Siz arizalarni bajarmaysiz va qabul qilmaysiz. Bu bilan ijrochilar va menejerlar shug'ullanadi.
-- Siz faqat Telegram'da ishlaysiz. Veb-dashbord dispetcher uchun ochiq emas.
+- Siz Telegram botida yoki brauzerda ishlaysiz. Brauzerda kirgandan keyin darhol **«Qo'ng'iroq bo'yicha ariza»** sahifasi ochiladi: barcha qadamlar bitta ekranda, yuqorida til almashtirgich bor. Menejer kabineti dispetcher uchun ochiq emas.
 
 ## Nimadan boshlash kerak
 
@@ -35,7 +35,9 @@ Ekranda har safar **bitta savol** chiqadi. Javob bering — keyingi savol ochila
 
 ### 1-qadam. Qo'ng'iroq qiluvchining telefoni
 
-Qo'ng'iroq qilgan odamdan telefon raqamini so'rang va raqamlarni kiriting. Keyin **«Keyingi»**ni bosing.
+Qo'ng'iroq qilgan odamdan telefon raqamini so'rang va raqamni **to'liq** kiriting. Keyin **«Keyingi»**ni bosing.
+
+> **Muhim.** Yashovchi faqat to'liq telefon raqami bo'yicha qidiriladi. Ism yoki raqamning bir qismi bo'yicha qidirib bo'lmaydi. Yashovchining xonadonlari faqat qo'ng'iroq qiluvchining raqami bilan birga ko'rsatiladi. Har bir muvaffaqiyatli qidiruv jurnalga yoziladi.
 
 Tizim shu raqam bo'yicha yashovchini o'zi qidiradi:
 

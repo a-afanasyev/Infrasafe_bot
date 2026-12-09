@@ -32,6 +32,7 @@ MANUALS: dict[str, tuple[str, str]] = {
     "04-inspector.uz.md": ("ProFK_Инструкция_обходчика", "uz-Latn"),
     "05-security-operator.md": ("ProFK_Инструкция_оператора_охраны", "ru-RU"),
     "06-administrator.md": ("ProFK_Инструкция_администратора", "ru-RU"),
+    "07-dispatcher.uz.md": ("ProFK_Инструкция_диспетчера", "uz-Latn"),
 }
 
 IMG_TAG = re.compile(r'<img src="([^"]+)" alt="([^"]*)" width="(\d+)">')
