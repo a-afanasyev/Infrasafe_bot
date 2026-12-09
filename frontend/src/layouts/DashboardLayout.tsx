@@ -438,7 +438,7 @@ function UserDropdown({ collapsed }: { collapsed: boolean }) {
                 {personName(user?.first_name, t('common.user'))}
               </div>
               <div className="text-[11px] text-text-muted">
-                {(['manager', 'executor', 'applicant'].find(r => user?.roles?.includes(r))) ?? 'manager'}
+                {(['manager', 'executor', 'applicant'].find(r => user?.roles?.includes(r))) ?? user?.roles?.[0] ?? 'manager'}
               </div>
             </div>
             <span className="shrink-0 text-text-muted">
