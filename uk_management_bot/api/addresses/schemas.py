@@ -162,15 +162,20 @@ class OwnerCheckOut(BaseModel):
     status: str  # found | no_account | not_in_list
     account_number: Optional[str] = None
     owner_name: Optional[str] = None
+    # Номер жителя, если совпал с телефоном владельца счёта по Mening Uyim.
+    phone_match: Optional[str] = None
 
 
 class AccountOwnersSummaryOut(BaseModel):
     total: int
     linked: int
     imported_at: Optional[datetime] = None
+    phones_total: int = 0  # счетов с телефоном владельца
+    phones_linked: int = 0
 
 
 class AccountOwnersImportOut(BaseModel):
+    kind: str = "owners"  # owners | phones — что заменил файл
     total: int
     skipped: int
     linked: int
