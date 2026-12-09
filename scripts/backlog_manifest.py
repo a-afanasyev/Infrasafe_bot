@@ -422,7 +422,7 @@ ASSIGNMENT: dict[str, dict] = {
     "A13-15": A(pkg="AUD13-HOST", status="decision", method="owner-decision-2026-12-08", services="прод-БД profk", note="решение 2026-12-08: сначала показать владельцу список тестовых учёток (роль, статус, заявки)"),
     "A13-18": A(pkg="AUD13-EXT", status="actionable", method="audit13-2026-11-25", services="InfraSafe edge, api", note="внешнее репо (A13-18/19): X-Forwarded-For и телефоны в журнале доступа"),
     # Ответ InfraSafe по интеграции 2026-12-08.
-    "ISR-01": A(pkg="ISR", status="actionable", method="code-2026-12-09", services="api", note="webhook_sender: Retry-After читается только у 429; на 503 бэкофф 2→4 с и failed через ~6 с вместо 30 с"),
+    # ISR-01 закрыт 2026-12-09: Retry-After читается и у 503 (общий _retry_after в webhook_sender).
     "ISR-02": A(pkg="ISR", status="calendar", method="ext-2026-12-08", services="profk, InfraSafe", note="после ближайшего цикла сверки — 0 расхождений (InfraSafe убрал 49 номеров)"),
     "ISR-03": A(pkg="ISR", status="deferred", method="ext-2026-12-08", services="frontend, api, bot, edge", note="переезд на uk.<домен> с /uk/ (N-04 InfraSafe); ждём срок от InfraSafe"),
     # A10-INT-15 закрыт 2026-11-05: тест есть: test_registration_applicant.py::test_applicant_privileged_pending_rejected_403.
