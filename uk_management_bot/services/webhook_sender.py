@@ -281,6 +281,15 @@ def queue_webhook_sync(
     session.execute(_outbox_insert_stmt(session.get_bind().dialect.name, record))
 
 
+def _retry_after(response: httpx.Response, *, default: int) -> int:
+    """Retry-After в секундах; HTTP-дата, мусор и отрицательные значения → default."""
+    try:
+        seconds = int(response.headers.get("Retry-After", ""))
+    except ValueError:
+        return default
+    return seconds if seconds >= 0 else default
+
+
 async def send_webhook(
     url: str,
     payload: dict,
@@ -303,18 +312,13 @@ async def send_webhook(
         if response.status_code == 200:
             return (True, "", False, 0)
         if response.status_code == 429:
-            retry_after = 60
-            ra_header = response.headers.get("Retry-After")
-            if ra_header:
-                try:
-                    retry_after = int(ra_header)
-                except ValueError:
-                    retry_after = 60
-            return (False, "HTTP 429: rate limited", True, retry_after)
+            return (False, "HTTP 429: rate limited", True, _retry_after(response, default=60))
         if response.status_code in (400, 401, 403):
             return (False, f"HTTP {response.status_code}: permanent error", False, 0)
         if response.status_code == 503:
-            return (False, "HTTP 503: service unavailable", True, 0)
+            # ISR-01: InfraSafe при сбое хранилища защиты от повторов просит подождать
+            # (Retry-After: 30); без заголовка — обычный бэкофф воркера (0).
+            return (False, "HTTP 503: service unavailable", True, _retry_after(response, default=0))
         if response.status_code >= 500:
             return (False, f"HTTP {response.status_code}: server error", True, 0)
         return (False, f"HTTP {response.status_code}: unexpected status", True, 0)
