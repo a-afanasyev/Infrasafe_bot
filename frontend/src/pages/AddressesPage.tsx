@@ -234,7 +234,7 @@ export default function AddressesPage() {
         showInactive={showInactive}
         onShowInactiveChange={setShowInactive}
         moderationCount={moderationItems.length}
-        showModeration={canManage}
+        canManage={canManage}
       />
 
       {/* Content area */}

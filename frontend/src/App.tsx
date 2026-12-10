@@ -121,11 +121,11 @@ export function ProtectedRoute({ children, action }: ProtectedRouteProps) {
     // Инспектор: дашборда нет, но паспорта домов он читает — его раздел там.
     const toPassports = PASSPORT_ENABLED && action !== 'passport.read' && hasAction(user?.actions, 'passport.read')
     if (toPassports) return <Navigate to="/dashboard/passports" replace />
+    // В дашборд вход есть, а раздела нет (инженер на «Адресах») — назад на доску.
+    if (action !== 'dashboard.use' && hasAction(user?.actions, 'dashboard.use')) return <Navigate to="/dashboard" replace />
     // Кладовщик/бухгалтер: дашборда нет — их раздел учётная панель.
     const toAccounting = ACCOUNTING_ENABLED && action !== 'accounting.panel' && hasAction(user?.actions, 'accounting.panel')
-    if (toAccounting) return <Navigate to="/dashboard/accounting" replace />
-    // В дашборд вход есть, а раздела нет (инженер на «Адресах») — назад на доску.
-    return <Navigate to={hasAction(user?.actions, 'dashboard.use') ? '/dashboard' : '/home'} replace />
+    return <Navigate to={toAccounting ? '/dashboard/accounting' : '/home'} replace />
   }
   return <>{children}</>
 }

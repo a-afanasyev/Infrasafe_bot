@@ -1,4 +1,5 @@
 import { useCallback } from 'react'
+import { useCan } from './useCan'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import i18n from '../i18n'
@@ -421,7 +422,8 @@ export function useAddressesWebSocket() {
       queryClient.invalidateQueries({ queryKey: ['address-stats'] })
     }
   }, [queryClient])
-  useWebSocket('buildings', onEvent)
+  // 4.5: бухгалтер читает адреса без живого канала дашборда — сокет ему не открываем.
+  useWebSocket('buildings', onEvent, useCan('dashboard.live'))
 }
 
 

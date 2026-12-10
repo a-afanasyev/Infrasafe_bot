@@ -154,6 +154,7 @@ describe('AddressesPage — только чтение (4.5)', () => {
     expect(screen.getByText('Двор Второй')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Модерация/ })).toBeNull()
     expect(screen.queryByRole('button', { name: /Добавить/ })).toBeNull()
+    expect(screen.queryByLabelText(/неактивные/i)).toBeNull()
     expect(screen.queryByText('...')).toBeNull()  // меню действий у плиток
   })
 })
