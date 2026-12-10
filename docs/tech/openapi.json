@@ -1331,6 +1331,40 @@
         "title": "Body_add_before_photo_api_v2_requests__request_number__before_photo_post",
         "type": "object"
       },
+      "Body_add_request_waste_api_v2_requests__request_number__materials_waste_post": {
+        "properties": {
+          "idempotency_key": {
+            "maxLength": 64,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "material_id": {
+            "exclusiveMaximum": 2147483648.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Material Id",
+            "type": "integer"
+          },
+          "photo": {
+            "contentMediaType": "application/octet-stream",
+            "description": "Фото обрезка: JPEG/PNG, до 8 МиБ",
+            "title": "Photo",
+            "type": "string"
+          },
+          "qty": {
+            "maxLength": 20,
+            "title": "Qty",
+            "type": "string"
+          }
+        },
+        "required": [
+          "material_id",
+          "qty",
+          "idempotency_key",
+          "photo"
+        ],
+        "title": "Body_add_request_waste_api_v2_requests__request_number__materials_waste_post",
+        "type": "object"
+      },
       "Body_complete_request_api_v2_requests__request_number__complete_post": {
         "properties": {
           "idempotency_key": {
@@ -10090,6 +10124,18 @@
             ],
             "title": "Building Name"
           },
+          "client_key": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Key"
+          },
           "lines": {
             "items": {
               "$ref": "#/components/schemas/ObjectIssueLineIn"
@@ -14641,6 +14687,49 @@
         "title": "ResidentVerificationRejectIn",
         "type": "object"
       },
+      "ResolveIn": {
+        "properties": {
+          "material_id": {
+            "anyOf": [
+              {
+                "exclusiveMaximum": 2147483648.0,
+                "exclusiveMinimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Material Id"
+          },
+          "outcome": {
+            "enum": [
+              "material",
+              "old_stock",
+              "rejected"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "qty": {
+            "anyOf": [
+              {
+                "maxLength": 20,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Qty"
+          }
+        },
+        "required": [
+          "outcome"
+        ],
+        "title": "ResolveIn",
+        "type": "object"
+      },
       "RespondTransferBody": {
         "properties": {
           "action": {
@@ -15873,6 +15962,61 @@
         "title": "TwaTicketIn",
         "type": "object"
       },
+      "UnresolvedOut": {
+        "description": "Позиция «нет в справочнике» для разбора — цен нет, это ещё не списание.",
+        "properties": {
+          "address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address"
+          },
+          "executed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Executed At"
+          },
+          "line_id": {
+            "title": "Line Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "qty": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Qty",
+            "type": "string"
+          },
+          "request_number": {
+            "title": "Request Number",
+            "type": "string"
+          }
+        },
+        "required": [
+          "line_id",
+          "request_number",
+          "name",
+          "qty",
+          "executed_at",
+          "address"
+        ],
+        "title": "UnresolvedOut",
+        "type": "object"
+      },
       "UpdateProfileBody": {
         "properties": {
           "email": {
@@ -16589,6 +16733,126 @@
           "code"
         ],
         "title": "VerifyOTPRequest",
+        "type": "object"
+      },
+      "WasteDecisionIn": {
+        "properties": {
+          "decision": {
+            "enum": [
+              "confirm",
+              "reject"
+            ],
+            "title": "Decision",
+            "type": "string"
+          },
+          "qty": {
+            "anyOf": [
+              {
+                "maxLength": 20,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Qty"
+          }
+        },
+        "required": [
+          "decision"
+        ],
+        "title": "WasteDecisionIn",
+        "type": "object"
+      },
+      "WasteOut": {
+        "description": "Обрезок на решение: без денег — себестоимость появится в операции `waste`.",
+        "properties": {
+          "address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "line_id": {
+            "title": "Line Id",
+            "type": "string"
+          },
+          "material_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Material Id"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "photo_media_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Photo Media Id"
+          },
+          "qty": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Qty",
+            "type": "string"
+          },
+          "request_number": {
+            "title": "Request Number",
+            "type": "string"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          }
+        },
+        "required": [
+          "line_id",
+          "request_number",
+          "material_id",
+          "name",
+          "unit",
+          "qty",
+          "photo_media_id",
+          "created_at",
+          "address"
+        ],
+        "title": "WasteOut",
         "type": "object"
       },
       "WebTokenResponse": {
@@ -18630,6 +18894,231 @@
           }
         ],
         "summary": "Update Supplier",
+        "tags": [
+          "accounting"
+        ]
+      }
+    },
+    "/api/v2/accounting/unresolved": {
+      "get": {
+        "operationId": "unresolved_queue_api_v2_accounting_unresolved_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/UnresolvedOut"
+                  },
+                  "title": "Response Unresolved Queue Api V2 Accounting Unresolved Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Unresolved Queue",
+        "tags": [
+          "accounting"
+        ]
+      }
+    },
+    "/api/v2/accounting/unresolved/{line_id}": {
+      "post": {
+        "description": "Сопоставить с материалом (списание датой выполнения), «из старых запасов» или отклонить.",
+        "operationId": "resolve_unresolved_api_v2_accounting_unresolved__line_id__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "line_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Line Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResolveIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MaterialLinePublic"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Resolve Unresolved",
+        "tags": [
+          "accounting"
+        ]
+      }
+    },
+    "/api/v2/accounting/waste": {
+      "get": {
+        "operationId": "waste_queue_api_v2_accounting_waste_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/WasteOut"
+                  },
+                  "title": "Response Waste Queue Api V2 Accounting Waste Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Waste Queue",
+        "tags": [
+          "accounting"
+        ]
+      }
+    },
+    "/api/v2/accounting/waste/{line_id}": {
+      "post": {
+        "description": "Подтвердить обрезок (операция `waste` в сервисе) или отклонить.",
+        "operationId": "decide_waste_api_v2_accounting_waste__line_id__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "line_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Line Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WasteDecisionIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MaterialLinePublic"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Decide Waste",
+        "tags": [
+          "accounting"
+        ]
+      }
+    },
+    "/api/v2/accounting/waste/{line_id}/photo": {
+      "get": {
+        "description": "Фото обрезка — по строке, не по заявке: у бухгалтера доступа к заявке нет.",
+        "operationId": "waste_photo_api_v2_accounting_waste__line_id__photo_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "line_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Line Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Waste Photo",
         "tags": [
           "accounting"
         ]
@@ -30360,6 +30849,64 @@
           }
         ],
         "summary": "Add Request Material",
+        "tags": [
+          "requests"
+        ]
+      }
+    },
+    "/api/v2/requests/{request_number}/materials/waste": {
+      "post": {
+        "description": "Мастер: зафиксировать обрезок с фото (Р29) — ждёт решения учётной роли,\nостаток не меняется. Повтор с тем же `idempotency_key` — та же строка.",
+        "operationId": "add_request_waste_api_v2_requests__request_number__materials_waste_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_number",
+            "required": true,
+            "schema": {
+              "title": "Request Number",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_add_request_waste_api_v2_requests__request_number__materials_waste_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MaterialLinePublic"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Add Request Waste",
         "tags": [
           "requests"
         ]
