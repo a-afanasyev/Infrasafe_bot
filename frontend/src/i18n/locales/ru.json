@@ -5019,7 +5019,16 @@
         "byExecutor": "По исполнителям",
         "wasteShare": "Отходы",
         "noPhotoShare": "Без фото (без заявки)",
-        "none": "Нет"
+        "none": "Нет",
+        "similarPhotos": "Похожие фото в разных заявках",
+        "photosUnavailable": "Сервис фото не ответил",
+        "photosOff": "Проверка похожих фото выключена",
+        "photosTruncated": "Показана часть — сузьте период",
+        "photoGroups": {
+          "before_photo": "до",
+          "completion_photo": "после",
+          "materials_photo": "материалы"
+        }
       }
     },
     "forms": {

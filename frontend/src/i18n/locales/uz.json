@@ -4990,7 +4990,16 @@
         "byExecutor": "Ijrochilar bo‘yicha",
         "wasteShare": "Chiqindilar",
         "noPhotoShare": "Fotosiz (arizasiz)",
-        "none": "Yo‘q"
+        "none": "Yo‘q",
+        "similarPhotos": "Turli arizalarda o‘xshash fotosuratlar",
+        "photosUnavailable": "Foto xizmati javob bermadi",
+        "photosOff": "O‘xshash fotosuratlarni tekshirish o‘chirilgan",
+        "photosTruncated": "Bir qismi ko‘rsatildi — davrni qisqartiring",
+        "photoGroups": {
+          "before_photo": "oldin",
+          "completion_photo": "keyin",
+          "materials_photo": "materiallar"
+        }
       }
     },
     "forms": {

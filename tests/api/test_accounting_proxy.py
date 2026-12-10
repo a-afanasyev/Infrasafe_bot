@@ -314,6 +314,19 @@ async def test_reports_signals(client, live, db_session, db_session_factory, mon
     import uk_management_bot.api.accounting.router as accounting_router
 
     monkeypatch.setattr(accounting_router, "AsyncSessionLocal", db_session_factory)
+    import uk_management_bot.integrations as integrations
+
+    photos = {"pairs": [], "truncated": False}
+    windows = []
+
+    class Media:
+        async def similar_photos(self, date_from, date_to):
+            windows.append((date_from, date_to))
+            if len(windows) > 1:
+                raise RuntimeError("media down")
+            return photos
+
+    monkeypatch.setattr(integrations, "get_media_client", lambda: Media())
     executors = [{"executor": "Иванов", "amount": "75.00", "waste_amount": "30.00", "own_issues": 2,
                   "no_photo_issues": 1}]
     seen = _service(monkeypatch, lambda request: httpx.Response(200, json=executors))
@@ -324,10 +337,13 @@ async def test_reports_signals(client, live, db_session, db_session_factory, mon
     await _act_as(db_session, '["manager"]', uid=703)
     r = await client.get(f"/api/v2/accounting/reports/signals?{period}")
     long = await client.get("/api/v2/accounting/reports/signals?date_from=2026-01-01&date_to=2026-11-30")
+    down = await client.get(f"/api/v2/accounting/reports/signals?{period}")
     app.dependency_overrides.pop(get_current_user, None)
     assert long.status_code == 422
     assert r.status_code == 200, r.text
-    assert r.json() == {"no_materials": [], "above_typical": [], "executors": executors}
+    assert r.json() == {"no_materials": [], "above_typical": [], "executors": executors, "similar_photos": photos}
+    assert windows[0][0].startswith("2026-10-31T19:00") and windows[0][1].startswith("2026-11-30T19:00")  # Ташкент
+    assert down.status_code == 200 and down.json()["similar_photos"] is None  # media недоступен — остальное есть
     assert seen[0].url.path.endswith("/reports/executor-signals")
 
 async def test_low_stock_from_any_posting_goes_to_purchasers(client, live, db_session, db_session_factory, monkeypatch):

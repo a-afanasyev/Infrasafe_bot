@@ -54,6 +54,8 @@ class MediaFile(Base):
     mime_type = Column(String(100), nullable=True)   # image/jpeg, video/mp4
     # SHA-256 загруженных байтов (hex) — контроль повторов фото работ (N12).
     content_sha256 = Column(String(64), nullable=True)
+    # dHash 64 бита (migrations/0004) — похожие фото в разных заявках, только сигнал (5.2).
+    content_phash = Column(BigInteger, nullable=True)
 
     # === CONTENT METADATA ===
     title = Column(String(255), nullable=True)       # Заголовок файла

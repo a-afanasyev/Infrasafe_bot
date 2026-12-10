@@ -465,7 +465,13 @@ export interface Signals {
   no_materials: { request_number: string; category: string; executor: string | null; share: number }[]
   above_typical: { request_number: string; category: string; executor: string | null; amount: string; typical: string }[]
   executors: { executor: string; amount: string; waste_amount: string; own_issues: number; no_photo_issues: number }[]
+  similar_photos: {
+    enabled: boolean
+    pairs: { distance: number; a: SimilarPhoto; b: SimilarPhoto }[]
+    truncated: boolean
+  } | null
 }
+export interface SimilarPhoto { id: number; request_number: string; category: string; uploaded_at: string | null }
 const period = (date_from: string, date_to: string) => Boolean(date_from && date_to) && date_from <= date_to
 export const useTurnover = (date_from: string, date_to: string) =>
   useQuery({

@@ -62,6 +62,25 @@ export default function SignalsSection({ from, to }: { from: string; to: string 
           </tbody>
         </table>
       )}
+      <h3 className="text-sm font-medium text-text-primary">{t('accounting.reports.signals.similarPhotos')}</h3>
+      {data.similar_photos === null
+        ? <p className="text-sm text-text-secondary">{t('accounting.reports.signals.photosUnavailable')}</p>
+        : !data.similar_photos.enabled
+          ? <p className="text-sm text-text-secondary">{t('accounting.reports.signals.photosOff')}</p>
+          : data.similar_photos.pairs.length === 0 ? empty : (
+          <ul className="text-sm text-text-primary">
+            {data.similar_photos.pairs.map((p) => (
+              <li key={`${p.a.id}-${p.b.id}`}>
+                {p.a.request_number} ({t(`accounting.reports.signals.photoGroups.${p.a.category}`, p.a.category)})
+                {' ↔ '}
+                {p.b.request_number} ({t(`accounting.reports.signals.photoGroups.${p.b.category}`, p.b.category)})
+              </li>
+            ))}
+          </ul>
+        )}
+      {data.similar_photos?.truncated && (
+        <p className="text-sm text-text-secondary">{t('accounting.reports.signals.photosTruncated')}</p>
+      )}
     </section>
   )
 }

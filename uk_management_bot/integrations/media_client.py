@@ -457,6 +457,12 @@ class MediaServiceClient:
             logger.error(f"Failed to list publication locks: {e}")
             raise
 
+    async def similar_photos(self, date_from: str, date_to: str) -> Dict[str, Any]:
+        """Пары похожих фото работ из разных заявок (5.2). Бросает при сбое — вызывающий решает."""
+        response = await self.client.get("/media/similar-photos", params={"date_from": date_from, "date_to": date_to})
+        response.raise_for_status()
+        return response.json()
+
     async def resolve_stale_transitions(self, older_than_minutes: int = 15) -> Dict[str, Any]:
         """Восстановление строк, зависших в транзиентных статусах
         `archiving`/`deleting` (POST /media/maintenance/resolve-stale-transitions).

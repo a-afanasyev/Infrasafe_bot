@@ -11,6 +11,7 @@
 """
 from __future__ import annotations
 
+import asyncio
 import csv
 import io
 import json
@@ -650,7 +651,25 @@ async def signals_report(request: Request, date_from: date, date_to: date,
     async with AsyncSessionLocal() as db:
         rows = await load_accepted(db, date_from, date_to)
         costs = await get_requests_material_costs(db, [r.request_number for r in rows])
-    return {**category_signals(rows, costs), "executors": executors}
+    return {**category_signals(rows, costs), "executors": executors,
+            "similar_photos": await _similar_photos(date_from, date_to)}
+
+
+SIMILAR_PHOTOS_TIMEOUT = 10.0  # скан до 20000 хэшей; дольше — отчёт отдаём без этого блока
+
+
+async def _similar_photos(date_from: date, date_to: date) -> Optional[dict]:
+    """Похожие фото в разных заявках (media-service); None — сервис недоступен, остальное не ломаем."""
+    from uk_management_bot.integrations import get_media_client
+    from uk_management_bot.utils.business_time import business_days_window
+
+    start, end = business_days_window(date_from, date_to)
+    try:
+        return await asyncio.wait_for(get_media_client().similar_photos(start.isoformat(), end.isoformat()),
+                                      SIMILAR_PHOTOS_TIMEOUT)
+    except Exception as exc:  # noqa: BLE001 — сигнал необязательный
+        _logger.warning("similar photos: media-service не ответил: %s", type(exc).__name__)
+        return None
 
 
 # --- печатные формы (4.4): данные под печать из браузера ---------------------------

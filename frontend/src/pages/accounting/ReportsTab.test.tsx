@@ -39,6 +39,9 @@ describe('Отчёты (4.6)', () => {
         no_materials: [{ request_number: '261201-005', category: 'plumbing', executor: 'Иванов', share: 0.8 }],
         above_typical: [],
         executors: [{ executor: 'Петров', amount: '100.00', waste_amount: '25.00', own_issues: 4, no_photo_issues: 1 }],
+        similar_photos: { enabled: true, truncated: false, pairs: [{ distance: 1,
+          a: { id: 1, request_number: '261201-007', category: 'completion_photo', uploaded_at: null },
+          b: { id: 2, request_number: '261202-003', category: 'before_photo', uploaded_at: null } }] },
       })),
     )
     render(<ReportsTab />)
@@ -48,5 +51,6 @@ describe('Отчёты (4.6)', () => {
     expect(screen.getByText('Петров')).toBeInTheDocument()
     expect(screen.getAllByText('25%')).toHaveLength(2)  // отходы 25 из 100, без фото 1 из 4
     expect(screen.getByText('Нет')).toBeInTheDocument()  // выше типичного — пусто
+    expect(screen.getByText(/261201-007 \(после\) ↔ 261202-003 \(до\)/)).toBeInTheDocument()
   })
 })

@@ -24,7 +24,7 @@ from app.models.media import MediaFile, MediaChannel, MediaTag
 import html
 
 from app.utils.display_tz import display_instant_str, display_now_str
-from app.services import preview_cache
+from app.services import preview_cache, similar_photos
 from app.services.telegram_client import DeleteOutcome, TelegramClientService, get_telegram_client
 from app.core.config import settings, FileCategories, TelegramChannels, ErrorMessages
 from dataclasses import dataclass
@@ -282,11 +282,14 @@ class MediaStorageService:
             )
 
             logger.info(f"Media uploaded successfully: {media_file.id}")
-            return media_file
-
         except Exception as e:
             logger.error(f"Failed to upload media for {request_number}: {e}")
             raise
+        try:  # 5.2: dHash — только сигнал; сбой загрузку не трогает
+            await run_sync(similar_photos.remember, media_file.id, category, content_type, file_data)
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("phash for media %s not stored: %s", media_file.id, type(exc).__name__)
+        return media_file
 
     async def upload_report_media(
         self,
