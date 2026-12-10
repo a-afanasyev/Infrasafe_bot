@@ -10,7 +10,7 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Literal, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -26,7 +26,9 @@ from uk_management_bot.database.models.request_material import (
 )
 from uk_management_bot.database.models.user import User
 from uk_management_bot.database.session import AsyncSessionLocal
+from uk_management_bot.services.executor_completion import COMPLETION_PHOTO_MAX_BYTES
 from uk_management_bot.services.request_materials import lines as materials
+from uk_management_bot.services.request_materials import waste
 
 router = APIRouter()
 
@@ -111,6 +113,25 @@ async def remove_request_material(request: Request, request_number: str, line_id
         raise _refused(exc) from None
 
 
+@router.post("/{request_number}/materials/waste", response_model=MaterialLinePublic, status_code=201,
+             dependencies=[Depends(_require_enabled)])
+@limiter.limit(MATERIALS_RATE_LIMIT)
+async def add_request_waste(request: Request, request_number: str,
+                            material_id: int = Form(..., gt=0, lt=2**31),
+                            qty: str = Form(..., max_length=20),
+                            idempotency_key: str = Form(..., max_length=64),
+                            photo: UploadFile = File(..., description="Фото обрезка: JPEG/PNG, до 8 МиБ"),
+                            user: User = Depends(require_action("requests.materials.own"))):
+    """Мастер: зафиксировать обрезок с фото (Р29) — ждёт решения учётной роли,
+    остаток не меняется. Повтор с тем же `idempotency_key` — та же строка."""
+    photo_bytes = await photo.read(COMPLETION_PHOTO_MAX_BYTES + 1)
+    try:
+        return await waste.add_waste(AsyncSessionLocal, request_number, user, material_id=material_id, qty=qty,
+                                     photo=photo_bytes, attempt_key=idempotency_key)
+    except materials.LinesRefused as exc:
+        raise _refused(exc) from None
+
+
 @router.get("/{request_number}/cost-bearer", response_model=CostBearerOut,
             dependencies=[Depends(_require_enabled)])
 async def get_cost_bearer(request_number: str, db: AsyncSession = Depends(get_db),
@@ -140,7 +161,7 @@ async def set_cost_bearer(request_number: str, body: CostBearerIn, db: AsyncSess
     # После списания плательщик уже в документах сервиса — смена разъехала бы учёт и карточку.
     posted = (await db.execute(select(RequestMaterialLine.line_id).where(
         RequestMaterialLine.request_number == request_number,
-        RequestMaterialLine.state == "posted").limit(1))).first()
+        RequestMaterialLine.state.in_(("posted", "waste_posted"))).limit(1))).first()
     if posted is not None and body.cost_bearer != request.cost_bearer:
         raise HTTPException(status_code=409, detail="cost_bearer_locked")
     request.cost_bearer = body.cost_bearer

@@ -54,7 +54,7 @@ async def list_unresolved(session_factory) -> list[dict]:
             for line, executed_at, address in rows]
 
 
-async def _call(method: str, path: str, actor, **kwargs):
+async def call_service(method: str, path: str, actor, **kwargs):
     """Вызов сервиса с ошибками в кодах ядра (`LinesRefused`)."""
     try:
         return await service_request(method, path, actor, **kwargs)
@@ -65,23 +65,23 @@ async def _call(method: str, path: str, actor, **kwargs):
         raise LinesRefused(_refusal_code(detail), exc.status_code) from None
 
 
-async def _existing_posting(actor, line_id: str) -> Optional[dict]:
-    """Списание этой строки, если сервис его уже провёл (ответ мог потеряться)."""
+async def existing_posting(actor, key: str) -> Optional[dict]:
+    """Проведение по ключу, если сервис его уже провёл (ответ мог потеряться)."""
     try:
-        return await service_request("GET", f"/issues/postings/{posting_key(line_id)}", actor)
+        return await service_request("GET", f"/issues/postings/{key}", actor)
     except HTTPException as exc:
         if exc.status_code == 404:
             return None
         raise LinesRefused("accounting_unavailable", 503) from None
 
 
-def _issued_row(result, line_id: str) -> Optional[dict]:
+def issued_row(result, line_id: str) -> Optional[dict]:
     rows = (result or {}).get("issues") if isinstance(result, dict) else None
     return next((row for row in rows or [] if str(row.get("line_id")) == line_id), None)
 
 
-async def _materials(actor) -> dict[int, dict]:
-    return {m["id"]: m for m in await _call("GET", "/materials", actor) if isinstance(m, dict) and "id" in m}
+async def catalog_by_id(actor) -> dict[int, dict]:
+    return {m["id"]: m for m in await call_service("GET", "/materials", actor) if isinstance(m, dict) and "id" in m}
 
 
 def _mark_posted(line: RequestMaterialLine, material: dict, qty, issue_id: int) -> None:
@@ -107,14 +107,14 @@ async def resolve(session_factory, line_id: str, outcome: Outcome, actor, *,
     if outcome == "material" and material_id is None:
         raise LinesRefused("material_required", 422)
     # Сеть — до транзакции: строку держим под блокировкой только на время проведения.
-    existing = await _existing_posting(actor, line_id)
-    catalog = await _materials(actor) if outcome == "material" or existing else {}
+    existing = await existing_posting(actor, posting_key(line_id))
+    catalog = await catalog_by_id(actor) if outcome == "material" or existing else {}
     async with session_factory() as db:
         async with db.begin():
             line = await _locked_unresolved(db, line_id)
             original = f"«{line.material_name}» — {line.qty.normalize():f}"  # html-raw: комментарий в БД
             if existing is not None:
-                row = _issued_row(existing, line_id)
+                row = issued_row(existing, line_id)
                 if row is None or int(row.get("material_id", 0)) not in catalog:
                     raise LinesRefused("posting_result_invalid", 502)
                 _mark_posted(line, catalog[int(row["material_id"])], parse_qty(row["qty"], is_integer=False),
@@ -139,7 +139,7 @@ async def resolve(session_factory, line_id: str, outcome: Outcome, actor, *,
                         "op_date": business_date_of(request.executed_at).isoformat(),
                         "lines": [{"line_id": line_id, "material_id": material_id, "qty": str(qty)}],
                         **await _snapshot(db, request)}
-                issue_id = (issued_by_line(await _call("POST", "/issues/post", actor, json=body)) or {}).get(line_id)
+                issue_id = (issued_by_line(await call_service("POST", "/issues/post", actor, json=body)) or {}).get(line_id)
                 if issue_id is None:
                     raise LinesRefused("posting_result_invalid", 502)
                 _mark_posted(line, material, qty, issue_id)

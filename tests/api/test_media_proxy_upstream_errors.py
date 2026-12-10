@@ -37,7 +37,8 @@ def wired(monkeypatch, upstream):
     def handler(request: httpx.Request) -> httpx.Response:
         path = request.url.path
         if path.endswith(f"/media/{MEDIA_ID}"):
-            return httpx.Response(upstream["meta_status"], json={"request_number": REQUEST_NUMBER})
+            return httpx.Response(upstream["meta_status"],
+                                  json={"request_number": REQUEST_NUMBER, "category": upstream.get("category")})
         if path.endswith(f"/media/{MEDIA_ID}/file"):
             upstream["file_attempts"] += 1
             if upstream["file_status"] != 200:
@@ -47,7 +48,7 @@ def wired(monkeypatch, upstream):
             upstream["list_requests"].append(request)
             if upstream["list_transport_error"]:
                 raise httpx.ConnectError("media-service недоступен")
-            return httpx.Response(upstream["list_status"], json=[{"id": 1}])
+            return httpx.Response(upstream["list_status"], json=upstream.get("list_items", [{"id": 1}]))
         return httpx.Response(404)
 
     transport = httpx.MockTransport(handler)
@@ -114,11 +115,23 @@ class TestFileStream:
         assert exc.value.status_code == expected
 
 
+class TestWastePhoto:
+    async def test_waste_photo_is_not_served_by_request(self, wired):
+        wired["category"] = "materials_photo"
+        with pytest.raises(HTTPException) as exc:
+            await _file()
+        assert exc.value.status_code == 404 and wired["file_attempts"] == 0
+
+
 class TestList:
     async def test_ok_passes_limit_200_and_meta_timeout(self, wired):
         assert await _list() == [{"id": 1}]
         assert wired["list_requests"][0].url.params.get("limit") == "200"
         assert wired["timeouts"][0] is media_proxy._MEDIA_META_TIMEOUT
+
+    async def test_waste_photos_are_not_request_photos(self, wired):
+        wired["list_items"] = [{"id": 1, "category": "materials_photo"}, {"id": 2, "category": "request_photo"}]
+        assert await _list() == [{"id": 2, "category": "request_photo"}]
 
     @pytest.mark.parametrize("status", [401, 500, 502])
     async def test_upstream_error_is_not_masked_as_empty(self, wired, status):

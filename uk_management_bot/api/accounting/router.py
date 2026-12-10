@@ -19,7 +19,7 @@ from fastapi import APIRouter, Depends, File, HTTPException, Path, Query, Reques
 
 from uk_management_bot.api.accounting.schemas import (
     AccountingStatusOut, CategoryIn, MaterialIn, MaterialPublic, ObjectIssueIn, ReasonIn, ReceiptIn, ResolveIn,
-    SupplierIn, UnresolvedOut,
+    SupplierIn, UnresolvedOut, WasteDecisionIn, WasteOut,
 )
 from uk_management_bot.api.requests.materials import MaterialLinePublic
 from uk_management_bot.api.dependencies import require_action
@@ -31,6 +31,7 @@ from uk_management_bot.database.session import AsyncSessionLocal
 from uk_management_bot.integrations.accounting_client import service_request
 from uk_management_bot.services.request_materials import lines as materials
 from uk_management_bot.services.request_materials import resolve as unresolved
+from uk_management_bot.services.request_materials import waste
 from uk_management_bot.utils.business_time import business_today
 
 ATTACHMENT_MAX_BYTES = 8 * 1024 * 1024
@@ -241,3 +242,37 @@ async def resolve_unresolved(request: Request, body: ResolveIn, line_id: uuid.UU
                                         material_id=body.material_id, qty=body.qty)
     except materials.LinesRefused as exc:
         raise HTTPException(status_code=exc.http_status, detail=exc.code) from None
+
+
+# --- обрезки (Р29) -----------------------------------------------------------
+
+@router.get("/waste", response_model=list[WasteOut])
+@limiter.limit(WRITE_RATE_LIMIT)
+async def waste_queue(request: Request, user: User = Depends(require_action("accounting.waste.decide"))):
+    return await waste.list_pending(AsyncSessionLocal)
+
+
+@router.post("/waste/{line_id}", response_model=MaterialLinePublic)
+@limiter.limit(WRITE_RATE_LIMIT)
+async def decide_waste(request: Request, body: WasteDecisionIn, line_id: uuid.UUID,
+                       user: User = Depends(require_action("accounting.waste.decide"))):
+    """Подтвердить обрезок (операция `waste` в сервисе) или отклонить."""
+    try:
+        return await waste.decide(AsyncSessionLocal, str(line_id), body.decision, user, qty=body.qty)
+    except materials.LinesRefused as exc:
+        raise HTTPException(status_code=exc.http_status, detail=exc.code) from None
+
+
+@router.get("/waste/{line_id}/photo")
+@limiter.limit(WRITE_RATE_LIMIT)
+async def waste_photo(request: Request, line_id: uuid.UUID,
+                      user: User = Depends(require_action("accounting.waste.decide"))):
+    """Фото обрезка — по строке, не по заявке: у бухгалтера доступа к заявке нет."""
+    from uk_management_bot.api.routes.media_proxy import stream_media_file
+    from uk_management_bot.database.models.request_material import RequestMaterialLine
+
+    async with AsyncSessionLocal() as db:
+        line = await db.get(RequestMaterialLine, str(line_id))
+    if line is None or line.kind != "waste" or line.photo_media_id is None:
+        raise HTTPException(status_code=404, detail="not_found")
+    return await stream_media_file(line.photo_media_id)

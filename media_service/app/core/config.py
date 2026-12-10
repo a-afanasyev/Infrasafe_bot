@@ -195,6 +195,8 @@ class FileCategories:
     COMPLETION_VIDEO = "completion_video"
     # Фото исполнителя «до работ» — тот же канал отчётов, что «после»
     BEFORE_PHOTO = "before_photo"
+    # Фото материалов/обрезков (UK «Материалы v2»: /requests/{n}/materials/waste)
+    MATERIALS_PHOTO = "materials_photo"
     # Фото уборки подъезда — канал отчётов; в белый список UK-прокси НЕ входит:
     # грузит только сервер UK своим протоколом (services/cleaning/uploads.py)
     CLEANING_PHOTO = "cleaning_photo"
@@ -228,6 +230,7 @@ class FileCategories:
         COMPLETION_PHOTO: TelegramChannels.REPORTS,
         COMPLETION_VIDEO: TelegramChannels.REPORTS,
         BEFORE_PHOTO: TelegramChannels.REPORTS,
+        MATERIALS_PHOTO: TelegramChannels.REPORTS,
         CLEANING_PHOTO: TelegramChannels.REPORTS,
         PASSPORT_PHOTO: TelegramChannels.REPORTS,
         FEEDBACK_PHOTO: TelegramChannels.REQUESTS,

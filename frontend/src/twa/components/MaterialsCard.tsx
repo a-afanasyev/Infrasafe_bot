@@ -4,9 +4,11 @@ import { useTranslation } from 'react-i18next'
 import { Trash2 } from 'lucide-react'
 import { twaClient } from '../twaClient'
 import { notifyError } from '../utils/errors'
+import WasteForm from './WasteForm'
 
 export interface MaterialLine {
   line_id: string
+  kind?: string
   material_id: number | null
   material_name: string
   unit: string | null
@@ -108,6 +110,9 @@ export default function MaterialsCard({ requestNumber, status, canEdit, finalOnl
                 {line.state === 'posted' && (
                   <span className="ml-1 text-[11px] text-emerald-600">({t('twa.exec.materials.posted')})</span>
                 )}
+                {line.kind === 'waste' && (
+                  <span className="ml-1 text-[11px] text-amber-600">({t(`twa.exec.materials.wasteState.${line.state}`)})</span>
+                )}
               </span>
               {showForm && line.state === 'draft' && (
                 <button
@@ -170,6 +175,9 @@ export default function MaterialsCard({ requestNumber, status, canEdit, finalOnl
           </div>
           <p className="text-[11px] text-gray-400">{t('twa.exec.materials.hint')}</p>
         </div>
+      )}
+      {showForm && catalog.data && catalog.data.length > 0 && (
+        <WasteForm requestNumber={requestNumber} catalog={catalog.data} onDone={refresh} />
       )}
     </div>
   )

@@ -373,6 +373,8 @@ IDOR_COVERAGE: dict[tuple[str, str], str] = {
         "tests/api/test_request_materials.py::test_foreign_applicant_cannot_read_materials",
     ("POST", "/api/v2/requests/{request_number}/materials"):
         "tests/api/test_request_materials.py::test_foreign_request_and_mode",
+    ("POST", "/api/v2/requests/{request_number}/materials/waste"):
+        "tests/api/test_request_materials.py::test_executor_records_waste_once_per_attempt",
     ("DELETE", "/api/v2/requests/{request_number}/materials/{line_id}"):
         "tests/api/test_request_materials.py::test_foreign_executor_cannot_delete_line",
     ("DELETE", "/api/v2/requests/{request_number}/photos/{media_id}"):
@@ -436,7 +438,7 @@ STAFF_WIDE_ACTIONS = frozenset({
     # Учёт материалов: книги одной площадки (склад, справочники, документы) —
     # владельца-жителя у них нет; «за чей счёт» решает менеджер по любой заявке.
     "accounting.panel", "accounting.stock.read", "accounting.catalog.manage", "accounting.receipts.post",
-    "accounting.issues.object", "accounting.issues.reverse", "accounting.issues.resolve",
+    "accounting.issues.object", "accounting.issues.reverse", "accounting.issues.resolve", "accounting.waste.decide",
     "requests.cost_bearer.set",
 })
 

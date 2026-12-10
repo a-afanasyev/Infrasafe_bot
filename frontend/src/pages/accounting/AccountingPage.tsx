@@ -13,9 +13,10 @@ import {
   useStock, useSuppliers, type Material,
 } from '../../features/accounting/api'
 import UnresolvedTab from './UnresolvedTab'
+import WasteTab from './WasteTab'
 import ObjectIssueTab from './ObjectIssueTab'
 
-type Tab = 'stock' | 'catalog' | 'receipt' | 'unresolved' | 'object'
+type Tab = 'stock' | 'catalog' | 'receipt' | 'unresolved' | 'object' | 'waste'
 const fmt = fmtNumber
 const cell = 'px-3 py-2 text-sm text-text-primary'
 
@@ -33,6 +34,7 @@ export default function AccountingPage() {
   const canCatalog = hasAction(actions, 'accounting.catalog.manage')
   const canReceipt = hasAction(actions, 'accounting.receipts.post')
   const canResolve = hasAction(actions, 'accounting.issues.resolve')
+  const canWaste = hasAction(actions, 'accounting.waste.decide')
   const canObject = hasAction(actions, 'accounting.issues.object')
   const [tab, setTab] = useState<Tab>(canStock ? 'stock' : 'catalog')
 
@@ -45,7 +47,7 @@ export default function AccountingPage() {
     ...(canStock ? ['stock' as const] : []), 'catalog',
     ...(live ? [
       ...(canReceipt ? ['receipt' as const] : []), ...(canObject ? ['object' as const] : []),
-      ...(canResolve ? ['unresolved' as const] : []),
+      ...(canResolve ? ['unresolved' as const] : []), ...(canWaste ? ['waste' as const] : []),
     ] : []),
   ]
 
@@ -70,6 +72,7 @@ export default function AccountingPage() {
         <ObjectIssueTab canBackdate={hasAction(actions, 'accounting.issues.backdate')} canAttach={canReceipt} />
       )}
       {tab === 'unresolved' && canResolve && live && <UnresolvedTab />}
+      {tab === 'waste' && canWaste && live && <WasteTab />}
     </div>
   )
 }

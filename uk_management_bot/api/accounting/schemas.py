@@ -115,3 +115,22 @@ class ResolveIn(BaseModel):
     outcome: Literal["material", "old_stock", "rejected"]
     material_id: Optional[Id] = None
     qty: Optional[str] = Field(default=None, max_length=20)
+
+
+class WasteOut(BaseModel):
+    """Обрезок на решение: без денег — себестоимость появится в операции `waste`."""
+
+    line_id: str
+    request_number: str
+    material_id: Optional[int]
+    name: str
+    unit: Optional[str]
+    qty: Decimal
+    photo_media_id: Optional[int]
+    created_at: Optional[datetime]
+    address: Optional[str]
+
+
+class WasteDecisionIn(BaseModel):
+    decision: Literal["confirm", "reject"]
+    qty: Optional[str] = Field(default=None, max_length=20)

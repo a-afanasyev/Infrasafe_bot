@@ -96,6 +96,30 @@ describe('Учётная панель', () => {
     expect(posted[1].body).toMatchObject({ outcome: 'old_stock' })
   })
 
+  it('обрезки: списать в отходы с поправкой количества', async () => {
+    mock()
+    const posted: { id: string; body: unknown }[] = []
+    server.use(
+      http.get('*/api/v2/accounting/waste', () => HttpResponse.json([{ line_id: 'w1', request_number: '261210-001',
+        name: 'Кабель', unit: 'м', qty: '0.700', photo_media_id: 55, address: null }])),
+      http.post('*/api/v2/accounting/waste/:id', async ({ params, request }) => {
+        posted.push({ id: String(params.id), body: await request.json() })
+        return HttpResponse.json({ line_id: 'w1', state: 'waste_posted' })
+      }),
+    )
+    const user = userEvent.setup()
+    render(<AccountingPage />)
+    await user.click(await screen.findByRole('tab', { name: 'Обрезки' }))
+    expect(await screen.findByText(/Кабель — 0.7 м/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Фото обрезка' })).toBeInTheDocument()
+    const qty = screen.getByLabelText('Количество')
+    await user.clear(qty)
+    await user.type(qty, '0,5')
+    await user.click(screen.getByRole('button', { name: 'Списать в отходы' }))
+    await waitFor(() => expect(posted).toHaveLength(1))
+    expect(posted[0]).toMatchObject({ id: 'w1', body: { decision: 'confirm', qty: '0.5' } })
+  })
+
   it('списание без заявки: ключ формы и дата не раньше сегодня без права «задним числом»', async () => {
     as('engineer')
     mock()

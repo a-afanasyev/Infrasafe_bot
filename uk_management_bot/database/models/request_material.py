@@ -17,7 +17,9 @@ LINE_KINDS = ("used", "waste")
 # draft → posting (вошла в незавершённое проведение, правки закрыты) → posted;
 # unresolved — «нет в справочнике» после выполнения; при разборе → posted,
 # old_stock («из старых запасов, без списания», И10) или rejected.
-LINE_STATES = ("draft", "posting", "posted", "unresolved", "old_stock", "rejected")
+LINE_STATES = ("draft", "posting", "posted", "unresolved", "old_stock", "rejected", "waste_pending", "waste_posted")
+# Обрезок: мастер фиксирует с фото → waste_pending (остаток не меняется) →
+# решение учётной роли: waste_posted (операция `waste` в сервисе) или rejected.
 LINE_OPEN_STATES = ("draft", "posting")
 # prepared → posted_external (сервис провёл) → applied (статус заявки сменён);
 # failed — сервис отказал, строки вернулись в draft.
@@ -45,6 +47,8 @@ class RequestMaterialLine(Base):
     state = Column(String(20), nullable=False, default="draft")
     posting_id = Column(String(36), nullable=True)
     issue_id = Column(Integer, nullable=True)
+    # Обрезок (`kind='waste'`): обязательное фото (Р29), media-service.
+    photo_media_id = Column(Integer, nullable=True)
     added_by = Column(Integer, nullable=False)
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     posted_at = Column(DateTime(timezone=True), nullable=True)

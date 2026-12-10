@@ -132,6 +132,25 @@ export interface ResolveBody {
   qty?: string
 }
 
+export interface WasteRow {
+  line_id: string
+  request_number: string
+  name: string
+  unit: string | null
+  qty: string
+  photo_media_id: number | null
+  address: string | null
+}
+
+export const useWasteQueue = () =>
+  useQuery({ queryKey: ['accounting', 'waste'], queryFn: get<WasteRow[]>('/waste') })
+
+export interface WasteDecision {
+  line_id: string
+  decision: 'confirm' | 'reject'
+  qty?: string
+}
+
 export async function uploadAttachment(file: File): Promise<number> {
   const form = new FormData()
   form.append('file', file)

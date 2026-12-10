@@ -409,3 +409,82 @@ async def test_unresolved_lost_response_is_adopted_not_orphaned(client, world, d
     async with db_session_factory() as db:
         line = await db.get(RequestMaterialLine, line_id)
         assert (line.state, line.issue_id, line.material_id, line.material_name) == ("posted", 77, 5, "Кабель")
+
+
+# --- обрезки (Р29) -----------------------------------------------------------
+
+@pytest_asyncio.fixture
+async def waste_world(world, monkeypatch):
+    import uk_management_bot.services.request_materials.waste as waste_module
+    uploads = []
+
+    async def upload(request_number, executor_id, photo, mime, *, category, name_suffix):
+        uploads.append((request_number, category))
+        return 55
+
+    monkeypatch.setattr(waste_module, "upload_executor_photo", upload)
+    monkeypatch.setattr(waste_module, "validate_completion_photo", lambda photo: "image/jpeg")
+    world.uploads = uploads
+    return world
+
+
+def _waste(client, key, number=NUMBER, material_id="5", qty="0.7"):
+    return client.post(f"/api/v2/requests/{number}/materials/waste",
+                       data={"material_id": material_id, "qty": qty, "idempotency_key": key},
+                       files={"photo": ("w.jpg", b"\xff\xd8\xff fake", "image/jpeg")})
+
+
+async def test_executor_records_waste_once_per_attempt(client, waste_world, db_session):
+    await _act_as(db_session, EXECUTOR_ID)
+    key = str(uuid.uuid4())
+    first = await _waste(client, key)
+    assert first.status_code == 201, first.text
+    assert (first.json()["kind"], first.json()["state"]) == ("waste", "waste_pending")
+    again = await _waste(client, key)
+    assert again.json()["line_id"] == first.json()["line_id"]
+    assert waste_world.uploads == [(NUMBER, "materials_photo")]  # повтор — без второй загрузки
+    assert not [c for c in waste_world.calls if c[1] == "/issues/post"]  # остаток не тронут
+    assert (await _waste(client, str(uuid.uuid4()), OTHER_NUMBER)).status_code == 404
+    assert (await _waste(client, "not-a-uuid")).json()["detail"] == "invalid_idempotency_key"
+    half = await _waste(client, str(uuid.uuid4()), material_id="6", qty="0.5")
+    assert half.json()["detail"] == "integer_qty_required"
+
+
+async def test_waste_confirmed_posts_waste_operation_with_photo(client, waste_world, db_session, db_session_factory,
+                                                                manager_user):
+    await _act_as(db_session, EXECUTOR_ID)
+    line_id = (await _waste(client, str(uuid.uuid4()))).json()["line_id"]
+    assert (await client.get("/api/v2/accounting/waste")).status_code == 403  # мастер не решает
+    app.dependency_overrides[get_current_user] = lambda: manager_user
+    queue = (await client.get("/api/v2/accounting/waste")).json()
+    assert [(row["line_id"], row["photo_media_id"]) for row in queue] == [(line_id, 55)]
+    r = await client.post(f"/api/v2/accounting/waste/{line_id}", json={"decision": "confirm"})
+    assert r.status_code == 200 and r.json()["state"] == "waste_posted", r.text
+    body = next(c[2] for c in waste_world.calls if c[1] == "/issues/post")
+    assert (body["doc_type"], body["photo_media_ids"], body["request_number"]) == ("waste", [55], NUMBER)
+    again = await client.post(f"/api/v2/accounting/waste/{line_id}", json={"decision": "reject"})
+    assert again.status_code == 409 and again.json()["detail"] == "already_resolved"
+    async with db_session_factory() as db:
+        trail = (await db.execute(select(RequestComment.comment_text).where(
+            RequestComment.comment_text.like("Обрезок%")))).scalar_one()
+    assert trail == "Обрезок «Кабель» — 0.7 м — списан в отходы (0.7)"
+    locked = await client.put(f"/api/v2/requests/{NUMBER}/cost-bearer", json={"cost_bearer": "resident"})
+    assert locked.status_code == 409 and locked.json()["detail"] == "cost_bearer_locked"
+
+
+async def test_waste_rejected_and_lost_response_adopted(client, waste_world, db_session, db_session_factory,
+                                                        manager_user):
+    import uk_management_bot.services.request_materials.waste as waste_module
+    await _act_as(db_session, EXECUTOR_ID)
+    rejected_id = (await _waste(client, str(uuid.uuid4()))).json()["line_id"]
+    lost_id = (await _waste(client, str(uuid.uuid4()), qty="1.2")).json()["line_id"]
+    app.dependency_overrides[get_current_user] = lambda: manager_user
+    r = await client.post(f"/api/v2/accounting/waste/{rejected_id}", json={"decision": "reject"})
+    assert r.json()["state"] == "rejected"
+    waste_world.posted[waste_module.posting_key(lost_id)] = {
+        "issues": [{"line_id": lost_id, "issue_id": 31, "material_id": 5, "qty": "1.2", "total_cost": "3"}]}
+    r = await client.post(f"/api/v2/accounting/waste/{lost_id}", json={"decision": "reject"})
+    assert r.status_code == 409
+    async with db_session_factory() as db:
+        assert (await db.get(RequestMaterialLine, lost_id)).state == "waste_posted"
+    assert (await client.get("/api/v2/accounting/waste")).json() == []

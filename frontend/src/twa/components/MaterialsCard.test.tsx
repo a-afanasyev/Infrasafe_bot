@@ -11,6 +11,7 @@ const { mockGet, mockPost, mockDelete, toastMock } = vi.hoisted(() => ({
 }))
 vi.mock('../twaClient', () => ({ twaClient: { get: mockGet, post: mockPost, delete: mockDelete } }))
 vi.mock('sonner', () => ({ toast: toastMock }))
+vi.mock('@/utils/downscaleImage', () => ({ downscaleImage: (file: File) => Promise.resolve(file) }))
 
 const N = '261210-001'
 const LINE = { line_id: 'l1', material_id: 5, material_name: 'Кабель', unit: 'м', qty: '2.500', state: 'draft' }
@@ -66,5 +67,23 @@ describe('MaterialsCard', () => {
     render(<MaterialsCard requestNumber={N} status="Выполнена" canEdit />)
     expect(await screen.findByText(/Кабель/)).toBeInTheDocument()
     expect(mockGet).not.toHaveBeenCalledWith('/api/v2/accounting/catalog', expect.anything())
+  })
+
+  it('обрезок: материал, количество, фото — один ключ на повтор той же попытки', async () => {
+    mockPost.mockRejectedValueOnce({ response: { status: 503 } }).mockResolvedValue({ data: LINE })
+    render(<MaterialsCard requestNumber={N} status="В работе" canEdit />)
+    fireEvent.change(await screen.findByRole('combobox', { name: 'Обрезок — материал' }), { target: { value: '5' } })
+    fireEvent.change(screen.getByLabelText('Количество обрезка'), { target: { value: '0,4' } })
+    const input = screen.getByTestId('waste-photo')
+    const photo = new File(['x'], 'w.jpg', { type: 'image/jpeg' })
+    fireEvent.change(input, { target: { files: [photo] } })
+    await waitFor(() => expect(mockPost).toHaveBeenCalledTimes(1))
+    fireEvent.change(input, { target: { files: [photo] } })
+    await waitFor(() => expect(mockPost).toHaveBeenCalledTimes(2))
+    const [url, form] = mockPost.mock.calls[0] as [string, FormData]
+    expect(url).toBe(`/api/v2/requests/${N}/materials/waste`)
+    expect([form.get('material_id'), form.get('qty')]).toEqual(['5', '0.4'])
+    expect((mockPost.mock.calls[1][1] as FormData).get('idempotency_key')).toBe(form.get('idempotency_key'))
+    await waitFor(() => expect(toastMock.success).toHaveBeenCalled())
   })
 })

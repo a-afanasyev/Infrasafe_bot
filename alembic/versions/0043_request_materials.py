@@ -32,6 +32,7 @@ def upgrade() -> None:
         sa.Column("state", sa.String(length=20), nullable=False),
         sa.Column("posting_id", sa.String(length=36), nullable=True),
         sa.Column("issue_id", sa.Integer(), nullable=True),
+        sa.Column("photo_media_id", sa.Integer(), nullable=True),
         sa.Column("added_by", sa.Integer(), nullable=False),
         sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
         sa.Column("posted_at", sa.DateTime(timezone=True), nullable=True),

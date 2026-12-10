@@ -373,7 +373,11 @@ async def proxy_media_list(
             raise HTTPException(status_code=503, detail="Media service unavailable")
         if resp.status_code != 200:
             raise media_upstream_error(resp.status_code, "list", request_number)
-    return await _mark_manager_uploads(db, resp.json())
+    items = resp.json()
+    if isinstance(items, list):
+        # Фото обрезков — не фото заявки: их смотрит учётная роль (`/accounting/waste/{id}/photo`).
+        items = [i for i in items if not (isinstance(i, dict) and i.get("category") == "materials_photo")]
+    return await _mark_manager_uploads(db, items)
 
 
 _WORK_PHOTO_CATEGORIES = frozenset(c.value for c in _COMPLETION_CATEGORIES) | {
@@ -446,12 +450,28 @@ async def proxy_media_file(
             raise HTTPException(status_code=503, detail="Media service unavailable")
         if meta_resp.status_code != 200:
             raise media_upstream_error(meta_resp.status_code, "meta", media_id)
-        request_number = meta_resp.json().get("request_number")
+        meta = meta_resp.json()
+        if meta.get("category") == "materials_photo":
+            # Фото обрезка — по строке через `/accounting/waste/{id}/photo`, не по заявке.
+            raise HTTPException(status_code=404, detail="Not Found")
+        request_number = meta.get("request_number")
         if not request_number:
             raise HTTPException(status_code=404, detail="Media has no associated request")
 
         # Authorization gate — raises 403/404 if the user can't see it.
         await check_request_access(request_number, db, user)
+
+    return await stream_media_file(media_id)
+
+
+async def stream_media_file(media_id: int) -> StreamingResponse:
+    """Байты медиа потоком. Права проверяет вызывающий (заявка, учётная роль)."""
+    media_url = settings.MEDIA_SERVICE_URL.rstrip("/")
+    if not media_url:
+        raise HTTPException(status_code=503, detail="Media service not configured")
+    headers = {}
+    if settings.MEDIA_SERVICE_API_KEY:
+        headers["X-API-Key"] = settings.MEDIA_SERVICE_API_KEY
 
     # 3) AUD5-APIFE-15: байты отдаются ПОТОКОМ, а не через `resp.content`.
     # Раньше файл (до 50 МБ) целиком поднимался в память API-процесса на каждый
