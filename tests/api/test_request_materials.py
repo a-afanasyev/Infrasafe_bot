@@ -656,3 +656,48 @@ async def test_awaiting_stock_unexpected_error_keeps_mark(world, db_session, db_
     assert await awaiting.settle(db_session_factory) == 0
     async with db_session_factory() as db:
         assert (await db.get(Request, NUMBER)).awaiting_stock_by == EXECUTOR_ID
+
+
+async def test_receipt_by_purchase_tells_executor_materials_arrived(client, world, db_session, monkeypatch):
+    """D5: приход по закупке — мастеру незакрытой заявки, чья потребность в закупке; остальным — нет."""
+    import uk_management_bot.services.notification_service as notification_service
+
+    sent = []
+
+    class Bot:
+        async def send_message(self, **kwargs):
+            sent.append(kwargs)
+
+    purchase = {"id": 9, "lines": [
+        {"material_id": 5, "material_name": "Кабель <ВВГ>", "source_kind": "request", "source_ref": NUMBER},
+        {"material_id": 6, "material_name": "Лампа", "source_kind": "request", "source_ref": NUMBER},
+        {"material_id": 5, "material_name": "Кабель", "source_kind": "request", "source_ref": OTHER_NUMBER},
+        {"material_id": 5, "material_name": "Кабель", "source_kind": "stock_up", "source_ref": None}]}
+
+    async def service(method, path, user, **kwargs):
+        return purchase if method == "GET" else {"id": 1, "purchase_id": 9}
+
+    monkeypatch.setattr(accounting_router, "service_request", service)
+    monkeypatch.setattr(notification_service, "_get_shared_bot", lambda: Bot())
+    (await db_session.get(Request, OTHER_NUMBER)).status = C.REQUEST_STATUS_CANCELLED  # закрытой — не шлём
+    db_session.add(User(id=7202, telegram_id=97202, first_name="Кладовщик", roles='["storekeeper"]',
+                        active_role="storekeeper", status="approved"))
+    await db_session.commit()
+    request = await db_session.get(Request, NUMBER)
+    request.status = C.REQUEST_STATUS_PURCHASE
+    await db_session.commit()
+    await _act_as(db_session, EXECUTOR_ID)
+    assert (await _add(client, {"material_id": 5, "qty": "10", "kind": "need"})).status_code == 201
+    await _act_as(db_session, 7202)
+    r = await client.post("/api/v2/accounting/receipts", json={
+        "purchase_id": 9, "doc_date": "2026-12-10", "attachment_media_ids": [1],
+        "lines": [{"material_id": 5, "qty": "10", "amount": "100"}]})
+    assert r.status_code == 200, r.text
+    assert [(m["chat_id"], m["text"]) for m in sent] == [  # пришёл кабель, лампы ещё нет
+        (81000 + EXECUTOR_ID, f"📦 По заявке <b>{NUMBER}</b> материалы поступили на склад: Кабель &lt;ВВГ&gt;")]
+    sent.clear()  # номер заявки без её потребности (source_ref пишет клиент) — не шлём
+    purchase["lines"] = [{"material_id": 6, "material_name": "Лампа", "source_kind": "request", "source_ref": NUMBER}]
+    r = await client.post("/api/v2/accounting/receipts", json={
+        "purchase_id": 9, "doc_date": "2026-12-10", "attachment_media_ids": [1],
+        "lines": [{"material_id": 6, "qty": "1", "amount": "1"}]})
+    assert r.status_code == 200 and sent == []

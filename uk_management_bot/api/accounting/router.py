@@ -13,11 +13,12 @@ from __future__ import annotations
 
 import csv
 import io
+import logging
 import uuid
 from decimal import Decimal
 from typing import Annotated, Literal, Optional
 
-from fastapi import APIRouter, Depends, File, HTTPException, Path, Query, Request, UploadFile
+from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, Path, Query, Request, UploadFile
 from fastapi.responses import Response
 
 from uk_management_bot.api.accounting.schemas import (
@@ -33,6 +34,7 @@ from uk_management_bot.config.settings import settings
 from uk_management_bot.database.models.user import User
 from uk_management_bot.database.session import AsyncSessionLocal
 from uk_management_bot.integrations.accounting_client import service_request
+from uk_management_bot.services.request_materials import arrived as materials_arrived
 from uk_management_bot.services.request_materials import lines as materials
 from uk_management_bot.services.request_materials import resolve as unresolved
 from uk_management_bot.services.request_materials import waste
@@ -56,6 +58,7 @@ def _require_live() -> None:
 
 
 router = APIRouter(dependencies=[Depends(_require_enabled)])
+_logger = logging.getLogger(__name__)
 
 
 @router.get("/status", response_model=AccountingStatusOut)
@@ -184,10 +187,22 @@ async def upload_attachment(request: Request, file: UploadFile = File(...),
 
 @router.post("/receipts")
 @limiter.limit(WRITE_RATE_LIMIT)
-async def post_receipt(request: Request, body: ReceiptIn,
+async def post_receipt(request: Request, body: ReceiptIn, background: BackgroundTasks,
                        user: User = Depends(require_action("accounting.receipts.post"))):
     _require_live()
-    return await service_request("POST", "/receipts", user, json=body.model_dump(mode="json"))
+    result = await service_request("POST", "/receipts", user, json=body.model_dump(mode="json"))
+    if body.purchase_id:  # D5: мастерам заявок, чья потребность в этой закупке
+        background.add_task(_notify_arrived, body.purchase_id, {line.material_id for line in body.lines}, user)
+    return result
+
+
+async def _notify_arrived(purchase_id: int, material_ids: set[int], user: User) -> None:
+    try:
+        purchase = await service_request("GET", f"/purchases/{purchase_id}", user)
+        await materials_arrived.notify(AsyncSessionLocal, purchase, material_ids)
+    except Exception as exc:  # noqa: BLE001 — уведомление best-effort, приход уже проведён
+        _logger.warning("materials arrived: закупка %s — уведомление не отправлено: %s",
+                        purchase_id, getattr(exc, "status_code", type(exc).__name__))
 
 
 @router.post("/receipts/{doc_id}/reverse")
