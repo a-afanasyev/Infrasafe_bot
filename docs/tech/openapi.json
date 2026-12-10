@@ -3,6 +3,11 @@
     "schemas": {
       "AccountOwnersImportOut": {
         "properties": {
+          "kind": {
+            "default": "owners",
+            "title": "Kind",
+            "type": "string"
+          },
           "linked": {
             "title": "Linked",
             "type": "integer"
@@ -40,6 +45,16 @@
           },
           "linked": {
             "title": "Linked",
+            "type": "integer"
+          },
+          "phones_linked": {
+            "default": 0,
+            "title": "Phones Linked",
+            "type": "integer"
+          },
+          "phones_total": {
+            "default": 0,
+            "title": "Phones Total",
             "type": "integer"
           },
           "total": {
@@ -1359,7 +1374,7 @@
         "properties": {
           "file": {
             "contentMediaType": "application/octet-stream",
-            "description": "CSV «Лицевой счёт;ФИО» из Mening Uyim, до 5 МБ",
+            "description": "CSV из Mening Uyim до 5 МБ: «Лицевой счёт;ФИО» или «account_number;phone»",
             "title": "File",
             "type": "string"
           }
@@ -10352,6 +10367,17 @@
               }
             ],
             "title": "Owner Name"
+          },
+          "phone_match": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone Match"
           },
           "status": {
             "title": "Status",
@@ -20367,7 +20393,7 @@
     },
     "/api/v2/addresses/account-owners/import": {
       "post": {
-        "description": "Загрузить владельцев лицевых счетов; заменяет предыдущую загрузку.",
+        "description": "Загрузить владельцев (ФИО) или их телефоны; заменяет предыдущую загрузку того же вида.",
         "operationId": "import_owners_api_v2_addresses_account_owners_import_post",
         "requestBody": {
           "content": {

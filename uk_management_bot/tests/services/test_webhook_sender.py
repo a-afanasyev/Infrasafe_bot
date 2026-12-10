@@ -315,7 +315,46 @@ class TestSendWebhook:
 
         assert success is False
         assert retryable is True
+        assert retry_after == 0  # без заголовка — обычный бэкофф воркера
         assert "503" in error
+
+    @pytest.mark.asyncio
+    async def test_503_honours_retry_after(self):
+        # ISR-01: InfraSafe при сбое хранилища защиты от повторов отвечает 503 + Retry-After: 30;
+        # без учёта заголовка три попытки сгорали за ~6 с и событие уходило в failed.
+        client = AsyncMock()
+        client.post.return_value = self._make_response(503, headers={"Retry-After": "30"})
+
+        with patch("uk_management_bot.services.webhook_sender.settings") as ms:
+            ms.INFRASAFE_WEBHOOK_TIMEOUT = 10
+            success, error, retryable, retry_after = await send_webhook(
+                "https://example.com/webhook",
+                {"event": "test"},
+                "secret",
+                client,
+            )
+
+        assert success is False
+        assert retryable is True
+        assert retry_after == 30
+        assert "503" in error
+
+    @pytest.mark.asyncio
+    async def test_503_unparseable_retry_after_falls_back_to_backoff(self):
+        client = AsyncMock()
+        client.post.return_value = self._make_response(503, headers={"Retry-After": "Wed, 21 Oct 2026 07:28:00 GMT"})
+
+        with patch("uk_management_bot.services.webhook_sender.settings") as ms:
+            ms.INFRASAFE_WEBHOOK_TIMEOUT = 10
+            _, _, retryable, retry_after = await send_webhook(
+                "https://example.com/webhook",
+                {"event": "test"},
+                "secret",
+                client,
+            )
+
+        assert retryable is True
+        assert retry_after == 0
 
     @pytest.mark.asyncio
     async def test_500_returns_retryable(self):

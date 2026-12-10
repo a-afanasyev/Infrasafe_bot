@@ -445,7 +445,8 @@ export function useImportAccountOwners() {
       return apiClient.post('/api/v2/addresses/account-owners/import', form).then(r => r.data)
     },
     onSuccess: (r) => {
-      toast.success(i18n.t('accountOwners.imported', { total: r.total, linked: r.linked, skipped: r.skipped }))
+      toast.success(i18n.t(r.kind === 'phones' ? 'accountOwners.phonesImported' : 'accountOwners.imported',
+        { total: r.total, linked: r.linked, skipped: r.skipped }))
       // Сверка живёт в очереди и в карточках жителей.
       for (const key of [['account-owners'], ['moderation'], ['resident']]) {
         queryClient.invalidateQueries({ queryKey: key })

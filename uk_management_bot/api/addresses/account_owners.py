@@ -29,15 +29,21 @@ async def owners_summary(
 @limiter.limit("10/minute")
 async def import_owners(
     request: Request,
-    file: UploadFile = File(..., description="CSV «Лицевой счёт;ФИО» из Mening Uyim, до 5 МБ"),
+    file: UploadFile = File(
+        ..., description="CSV из Mening Uyim до 5 МБ: «Лицевой счёт;ФИО» или «account_number;phone»",
+    ),
     db: AsyncSession = Depends(get_db),
     user: User = Depends(require_action("addresses.manage")),
 ):
-    """Загрузить владельцев лицевых счетов; заменяет предыдущую загрузку."""
+    """Загрузить владельцев (ФИО) или их телефоны; заменяет предыдущую загрузку того же вида."""
     raw = await file.read(service.MAX_BYTES + 1)
     try:
+        if service.is_phones_file(raw):
+            phones, skipped = service.parse_phones_csv(raw)
+            summary = await service.replace_phones(db, phones, skipped, actor_id=user.id)
+            return AccountOwnersImportOut(kind="phones", **summary.__dict__)
         owners, skipped = service.parse_owners_csv(raw)
     except service.OwnersFileError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from None
     summary = await service.replace_owners(db, owners, skipped, actor_id=user.id)
-    return AccountOwnersImportOut(**summary.__dict__)
+    return AccountOwnersImportOut(kind="owners", **summary.__dict__)

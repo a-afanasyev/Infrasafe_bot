@@ -264,3 +264,27 @@ async def test_oversized_and_out_of_range_input_is_422_not_500(client, seeded, a
         resp = await client.patch(f"{BASE}/buildings/1", json={"expected_version": 0, **body})
         assert resp.status_code == 422, (body.keys(), resp.status_code)
     assert (await client.get(f"{BASE}/buildings/1")).json()["version"] == 0
+
+
+@pytest.mark.asyncio
+async def test_first_write_race_is_retried_not_reported_as_stale(client, seeded, act_as, monkeypatch):
+    """Две первые правки подряд: вторая попала на создание строки паспорта — сервер повторяет сам."""
+    from uk_management_bot.services.building_passport import service as svc
+    from uk_management_bot.services.building_passport.service import PassportError
+
+    real, calls = svc.patch, []
+
+    async def flaky(*args, **kwargs):
+        calls.append(1)
+        if len(calls) == 1:
+            raise PassportError("stale", 409)  # так отвечает гонка создания строки
+        return await real(*args, **kwargs)
+
+    monkeypatch.setattr(svc, "patch", flaky)
+    act_as(_as('["manager"]'))
+    saved = await client.patch(f"{BASE}/buildings/1", json={"expected_version": 0, "values": {"floors": 9}})
+    assert saved.status_code == 200 and saved.json()["values"]["floors"] == 9 and len(calls) == 2
+
+    monkeypatch.setattr(svc, "patch", real)
+    stale = await client.patch(f"{BASE}/buildings/1", json={"expected_version": 0, "values": {"floors": 12}})
+    assert stale.status_code == 409 and stale.json()["detail"]["keys"] == ["floors"], "настоящий конфликт пункта остаётся отказом"

@@ -86,7 +86,7 @@ from .building_passport import (
 from .rbac import RbacRole, RbacRolePermission, RbacState
 
 # Владельцы лицевых счетов из выгрузки Mening Uyim (подсказка при проверке жителя)
-from .account_owner import AccountOwner
+from .account_owner import AccountOwner, AccountOwnerPhone
 
 __all__ = [
     'User',
@@ -140,6 +140,7 @@ __all__ = [
     'RbacRolePermission',
     'RbacState',
     'AccountOwner',
+    'AccountOwnerPhone',
     'CleaningAssignment',
     'CleaningBuildingSettings',
     'CleaningComplaint',

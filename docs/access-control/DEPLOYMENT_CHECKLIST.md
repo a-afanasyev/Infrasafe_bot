@@ -30,7 +30,7 @@
 **Дата составления:** 29 июня 2026
 **Источник:** факты сверены с кодом на `main` (`99ce636`): `env.example`, `Caddyfile`, `docker-compose.yml`, `media_service/app/core/config.py`, `uk_management_bot/main.py`.
 
-**Статус прод-деплоя (2026-06-29, хост `95.46.96.105:/home/infrasafe/uk`):**
+**Статус прод-деплоя (2026-06-29, хост `infrasafe105:~/uk`):**
 
 - [x] **A1 — секреты в прод-`.env`** (4 `ACCESS_*` + `MEDIA_API_KEY`), + добавлены `ACCESS_EVENT_BROKER=redis`, `ACCESS_NONCE_BACKEND=redis`, `ACCESS_ENABLE_DOCS=false`.
 - [x] **Код стека обновлён** `a0b66ea` (#162) → `99ce636` (#167) через `git pull --ff-only`.

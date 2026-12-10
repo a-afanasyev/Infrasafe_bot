@@ -565,6 +565,7 @@ services:
   migrate:
     logging: *default-logging
     security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
     build:
       context: .
       dockerfile: Dockerfile.api
@@ -634,6 +635,10 @@ services:
   frontend:
     logging: *default-logging
     security_opt: [no-new-privileges:true]
+    # A13-11: nginx стартует от root (порт 80), рабочие процессы уходят на
+    # пользователя nginx — ровно эти права, остальные сброшены.
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, SETGID, SETUID, NET_BIND_SERVICE]
     build:
       context: ./frontend
       dockerfile: Dockerfile
@@ -720,6 +725,7 @@ services:
   resource-migrate:
     logging: *default-logging
     security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
     build: ./resource-accounting/backend
     profiles: ["tools"]
     entrypoint: ["/bin/sh", "-c", "alembic upgrade head && python -m app.seed"]
@@ -814,6 +820,7 @@ services:
   news-watcher:
     logging: *default-logging
     security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
     build:
       context: .
       dockerfile: news_watcher/Dockerfile

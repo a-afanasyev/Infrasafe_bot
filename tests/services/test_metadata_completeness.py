@@ -47,6 +47,7 @@ _EXPECTED_TABLES = frozenset({
     "access_passes",
     "access_rights",
     "access_rules",
+    "account_owner_phones",
     "account_owners",
     "apartments",
     "audit_logs",

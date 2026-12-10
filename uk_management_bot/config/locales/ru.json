@@ -2373,7 +2373,8 @@
       "owner_check": {
         "found": "🏠 Mening Uyim (л/с {account}): владелец {owner}",
         "no_account": "ℹ️ Mening Uyim: у квартиры не указан лицевой счёт",
-        "not_in_list": "ℹ️ Mening Uyim: л/с {account} нет в выгрузке владельцев"
+        "not_in_list": "ℹ️ Mening Uyim: л/с {account} нет в выгрузке владельцев",
+        "phone_match": "✅ Номер Telegram совпадает с телефоном владельца в Mening Uyim: {phone}"
       }
     }
   },

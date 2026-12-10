@@ -2374,7 +2374,8 @@
       "owner_check": {
         "found": "🏠 Mening Uyim (hisob {account}): egasi {owner}",
         "no_account": "ℹ️ Mening Uyim: xonadonning shaxsiy hisobi ko‘rsatilmagan",
-        "not_in_list": "ℹ️ Mening Uyim: {account} hisobi egalar ro‘yxatida yo‘q"
+        "not_in_list": "ℹ️ Mening Uyim: {account} hisobi egalar ro‘yxatida yo‘q",
+        "phone_match": "✅ Telegram raqami Mening Uyim bo‘yicha egasining telefoniga mos: {phone}"
       }
     }
   },

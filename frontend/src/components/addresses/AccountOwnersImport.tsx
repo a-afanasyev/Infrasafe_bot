@@ -21,6 +21,9 @@ export default function AccountOwnersImport() {
               date: data.imported_at ? formatDate(data.imported_at, { dateStyle: 'short' }) : '—',
             })
           : t('accountOwners.empty')}
+        {data?.phones_total
+          ? ` · ${t('accountOwners.phonesSummary', { total: data.phones_total, linked: data.phones_linked ?? 0 })}`
+          : ''}
       </span>
       <input
         ref={input}

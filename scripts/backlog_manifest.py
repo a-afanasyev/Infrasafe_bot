@@ -401,13 +401,12 @@ ASSIGNMENT: dict[str, dict] = {
     "A12-02": A(pkg="AUD12-PD", status="deferred", method="owner-decision-2026-11-16", services="api, bot", note="понижен до P3: в ИИ-модель идёт только текст заявки с маскированными телефонами; остаток — назвать передачу в политике (A12-13)"),
     "A12-09": A(pkg="AUD12-PD", status="calendar", method="owner-decision-2026-12-08", services="api, bot, media-service, Redis", note="TTL диалогов 7 дней и очистка уведомлений (режим подсчёта) — сделано; остаток: события пропусков к 2027-06 (access-api), текст/фото заявок к 2031"),
     "A12-10": A(pkg="AUD12-EXT", status="actionable", method="audit12-2026-11-16", services="InfraSafe", note="внешнее репо: бессрочное хранение payload заявок UK в журнале интеграции"),
-    "A12-12": A(pkg="AUD12-PD", status="no-pr", method="audit12-2026-11-16", services="хосты, задание бэкапа", note="локальные копии БД не шифруются (копии у пира — шифруются)"),
+    "A12-12": A(pkg="AUD12-PD", status="deferred", method="owner-decision-2026-12-09", services="хосты, задание бэкапа", note="решение 2026-12-09: локальные копии пока не шифровать (восстановление без ключа владельца; вариант — открытой держать последнюю копию 24 ч)"),
     "A12-13": A(pkg="AUD12-PD", status="no-pr", method="audit12-2026-11-16", services="—", note="документы по ПДн: политика, перечень баз, ответственный, регламент — владелец/юрист"),
     "A12-14": A(pkg="AUD12-PD", status="no-pr", method="code-2026-12-05", services="group-intake-bot", note="смягчено PR #754 (приём из одной темы, режим тега); остаток — закреп-уведомление при запуске в группе жителей"),
     "A12-16": A(pkg="AUD12-EXT", status="actionable", method="audit12-2026-11-16", services="InfraSafe", note="внешнее репо: администратор с известным паролем в dev-сиде"),
     "A12-LEG-01": A(pkg="AUD12-PD", status="no-pr", method="audit12-2026-11-16", services="—", note="регистрация базы ПДн в Государственном реестре (уведомление через my.gov.uz) либо решение не регистрировать"),
     "A12-P3-01": A(pkg="AUD12-CODE", status="actionable", method="verified-code-2026-12-08", services="api, bot, resource-accounting, media-service", note="низкие находки по коду пакетом: бюджеты ИИ, лимиты частоты, блокировка строки при модерации, окружение учёта ресурсов по умолчанию"),
-    "A12-P3-02": A(pkg="AUD12-CODE", status="actionable", method="verified-code-2026-12-08", services="документация", note="адреса прод-хостов, пользователь и порт SSH в публичных документах"),
     "A12-P3-03": A(pkg="AUD12-EXT", status="actionable", method="audit12-2026-11-16", services="InfraSafe", note="внешнее репо: низкие находки пакетом"),
     "A12-P3-04": A(pkg="AUD12-EXT", status="actionable", method="audit13-2026-11-25", services="InfraSafe edge, DNS", note="периметр: версия в ответе, 429 без Retry-After, 200 на любой путь, префиксы мимо allowlist, почтовое имя без сертификата"),
     # Аудит #13 (2026-11-25, хосты и периметр). Закрыты: A13-01, A13-07; A13-05 — частично (остаток ведётся).
@@ -417,12 +416,15 @@ ASSIGNMENT: dict[str, dict] = {
     "A13-06": A(pkg="AUD13-CODE", status="deferred", method="owner-decision-2026-12-09", services="api, БД", note="механизм есть (PR #775, dbops.anonymize_deleted); решение 2026-12-09: уже удалённых пока не трогать (105: 3, profk: 9)"),
     "A13-08": A(pkg="AUD13-CODE", status="actionable", method="audit13-2026-11-25", services="compose, settings", note="секреты сервисам без разделения; мешает общая eager-валидация settings"),
     "A13-09": A(pkg="AUD13-HOST", status="no-pr", method="audit13-2026-11-25", services="хосты", note="остаток: копии authorized_keys на profk и старые файлы секретов на 105"),
-    "A13-11": A(pkg="AUD13-CODE", status="actionable", method="audit13-2026-11-25", services="compose", note="сервисы без cap_drop/no-new-privileges"),
     "A13-12": A(pkg="AUD13-HOST", status="no-pr", method="audit13-2026-11-25", services="хосты, стек наблюдения", note="устаревшие образы наблюдения; версии PostgreSQL площадок расходятся"),
     "A13-13": A(pkg="AUD13-HOST", status="no-pr", method="verified-host-2026-12-08", services="хосты", note="ожидающие обновления пакетов; auditd не запущен"),
     "A13-14": A(pkg="AUD13-HOST", status="no-pr", method="audit13-2026-11-25", services="хост 105", note="права на файлы секретов стороннего стека"),
     "A13-15": A(pkg="AUD13-HOST", status="decision", method="owner-decision-2026-12-08", services="прод-БД profk", note="решение 2026-12-08: сначала показать владельцу список тестовых учёток (роль, статус, заявки)"),
     "A13-18": A(pkg="AUD13-EXT", status="actionable", method="audit13-2026-11-25", services="InfraSafe edge, api", note="внешнее репо (A13-18/19): X-Forwarded-For и телефоны в журнале доступа"),
+    # Ответ InfraSafe по интеграции 2026-12-08.
+    # ISR-01 закрыт 2026-12-09: Retry-After читается и у 503 (общий _retry_after в webhook_sender).
+    "ISR-02": A(pkg="ISR", status="calendar", method="ext-2026-12-08", services="profk, InfraSafe", note="после ближайшего цикла сверки — 0 расхождений (InfraSafe убрал 49 номеров)"),
+    "ISR-03": A(pkg="ISR", status="deferred", method="ext-2026-12-08", services="frontend, api, bot, edge", note="переезд на uk.<домен> с /uk/ (N-04 InfraSafe); ждём срок от InfraSafe"),
     # A10-INT-15 закрыт 2026-11-05: тест есть: test_registration_applicant.py::test_applicant_privileged_pending_rejected_403.
     # A9-P3-32 закрыт 2026-09-23 (PR #621).
     # A9-P3-31 закрыт 2026-09-23 (PR #626).

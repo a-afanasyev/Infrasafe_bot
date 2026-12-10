@@ -11,8 +11,23 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from uk_management_bot.api.dependencies import get_current_user
 from uk_management_bot.api.main import app
-from uk_management_bot.database.models import AccountOwner, Apartment, Building, User, UserApartment, Yard
-from uk_management_bot.services.account_owners import OwnersFileError, parse_owners_csv
+from uk_management_bot.database.models import (
+    AccountOwner,
+    AccountOwnerPhone,
+    Apartment,
+    Building,
+    User,
+    UserApartment,
+    Yard,
+)
+from uk_management_bot.services.account_owners import (
+    OwnersFileError,
+    is_phones_file,
+    national_phone,
+    owner_check,
+    parse_owners_csv,
+    parse_phones_csv,
+)
 
 BASE = "/api/v2/addresses/account-owners"
 SAMPLE = (
@@ -85,7 +100,7 @@ async def test_import_replaces_snapshot_and_counts_linked(
 ):
     r = await client.post(f"{BASE}/import", files=_upload(SAMPLE))
     assert r.status_code == 200, r.text
-    assert r.json() == {"total": 2, "skipped": 1, "linked": 1}
+    assert r.json() == {"kind": "owners", "total": 2, "skipped": 1, "linked": 1}
 
     # Файл балансов вместо владельцев — отказ, прежний снимок цел.
     r = await client.post(f"{BASE}/import", files=_upload("Hisob raqami;Balans\n1;100\n".encode()))
@@ -93,7 +108,7 @@ async def test_import_replaces_snapshot_and_counts_linked(
     assert "ФИО" in r.json()["detail"]
 
     r = await client.post(f"{BASE}/import", files=_upload("л/с;ФИО\n5;Новый Владелец\n".encode()))
-    assert r.json() == {"total": 1, "skipped": 0, "linked": 0}
+    assert r.json() == {"kind": "owners", "total": 1, "skipped": 0, "linked": 0}
     rows =(await db_session.execute(select(AccountOwner.account_number))).scalars().all()
     assert rows == ["5"]
 
@@ -116,9 +131,9 @@ async def test_owner_in_moderation_and_resident_card(
     not_listed = await _applicant(db_session, 7005, "Нет Списка", flat[2])
     expected = {
         tenant: {"status": "found", "account_number": "1385963552",
-                 "owner_name": "Fayziyev Sohib Savriyevich"},
-        no_account: {"status": "no_account", "account_number": None, "owner_name": None},
-        not_listed: {"status": "not_in_list", "account_number": "9999", "owner_name": None},
+                 "owner_name": "Fayziyev Sohib Savriyevich", "phone_match": None},
+        no_account: {"status": "no_account", "account_number": None, "owner_name": None, "phone_match": None},
+        not_listed: {"status": "not_in_list", "account_number": "9999", "owner_name": None, "phone_match": None},
     }
 
     queue = (await client.get("/api/v2/addresses/moderation")).json()
@@ -138,3 +153,83 @@ async def test_import_audit_details_is_object_without_names(client: AsyncClient,
     row = (await db_session.execute(
         select(AuditLog).where(AuditLog.action == "account_owners_imported"))).scalars().one()
     assert row.details == {"total": 2, "skipped": 1, "linked": 1}
+
+
+# ── телефоны владельцев ─────────────────────────────────────────────
+
+PHONES = (
+    "account_number;phone;valid\n"
+    "1385963552;998901234567;1\n"
+    "1385963552;998931112233;1\n"
+    "9999;99890123456;0\n"
+    "битый;998901234567;1\n"
+).encode("utf-8")
+
+
+def test_national_phone_formats():
+    assert national_phone("+998 (90) 123-45-67") == "901234567"
+    assert national_phone("998901234567") == "901234567"
+    assert national_phone("901234567") == "901234567"
+    assert national_phone("99890123456") is None  # 11 цифр — битый
+    assert national_phone("+7 916 123-45-67") is None
+    assert national_phone(None) is None
+
+
+def test_parse_phones_groups_by_account_and_skips_invalid():
+    assert is_phones_file(PHONES) and not is_phones_file(SAMPLE)
+    phones, skipped = parse_phones_csv(PHONES)
+    assert phones == {"1385963552": {"901234567", "931112233"}}
+    assert skipped == 2
+
+
+def test_parse_phones_rejects_file_without_rows():
+    with pytest.raises(OwnersFileError):
+        parse_phones_csv(b"account_number;phone;valid\n1;123;1\n")
+
+
+def test_owner_check_phone_match():
+    found = ("1", "Ali Valiyev", frozenset({"901234567"}))
+    assert owner_check(found, "+998901234567").phone_match == "+998901234567"
+    assert owner_check(found, "+998907654321").phone_match is None
+    assert owner_check(found, None).phone_match is None
+    # Номер совпал, хотя ФИО по счёту не загружено.
+    check = owner_check(("1", None, frozenset({"901234567"})), "+998901234567")
+    assert (check.status, check.phone_match) == ("not_in_list", "+998901234567")
+
+
+async def test_phones_import_keeps_owners_and_shows_match(
+    client: AsyncClient, db_session: AsyncSession, flat
+):
+    from uk_management_bot.database.models.audit import AuditLog
+
+    await client.post(f"{BASE}/import", files=_upload(SAMPLE))
+    r = await client.post(f"{BASE}/import", files=_upload(PHONES))
+    assert r.status_code == 200, r.text
+    assert r.json() == {"kind": "phones", "total": 1, "skipped": 2, "linked": 1}
+    # ФИО не стёрты загрузкой телефонов.
+    assert len((await db_session.execute(select(AccountOwner))).scalars().all()) == 2
+    stored = (await db_session.execute(select(AccountOwnerPhone.phone))).scalars().all()
+    assert sorted(stored) == ["901234567", "931112233"]
+    audit = (await db_session.execute(
+        select(AuditLog).where(AuditLog.action == "account_owner_phones_imported"))).scalars().one()
+    assert audit.details == {"total": 1, "skipped": 2, "linked": 1}  # без номеров
+
+    owner_id = await _applicant(db_session, 7101, "Совпал Номер", flat[0])
+    other_id = await _applicant(db_session, 7102, "Чужой Номер", flat[0])
+    for uid, phone in ((owner_id, "+998931112233"), (other_id, "+998900000000")):
+        (await db_session.get(User, uid)).phone = phone
+    await db_session.commit()
+
+    queue = {i["user_id"]: i["owner_check"]["phone_match"]
+             for i in (await client.get("/api/v2/addresses/moderation")).json()}
+    assert queue == {owner_id: "+998931112233", other_id: None}
+    card = (await client.get(f"/api/v2/residents/{owner_id}")).json()
+    assert card["apartments"][0]["owner_check"]["phone_match"] == "+998931112233"
+
+    summary = (await client.get(f"{BASE}/summary")).json()
+    assert summary["phones_total"] == 1 and summary["phones_linked"] == 1
+
+    # Повторная загрузка заменяет снимок телефонов целиком.
+    await client.post(f"{BASE}/import", files=_upload(b"account_number;phone\n5;998911111111\n"))
+    stored = (await db_session.execute(select(AccountOwnerPhone.account_number))).scalars().all()
+    assert stored == ["5"]
