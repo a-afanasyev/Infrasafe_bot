@@ -1,0 +1,5 @@
+# Ложные срабатывания gitleaks в истории (коммит:файл:правило:строка). Только проверенные:
+# UUID ключа идемпотентности client_key в тесте (не секрет)
+f29ac40e10212e713a9192a1d478c2280aae1231:tests/api/test_accounting_proxy.py:generic-api-key:167
+# комментарий со списком compose-файлов и именем гейта test_compose_secret_env_ssot.py
+22a6f5259fde4bed0cc4b7b183b0357115ac672d:scripts/test-ci-local.sh:generic-api-key:66
