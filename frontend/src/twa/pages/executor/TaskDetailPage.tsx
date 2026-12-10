@@ -213,6 +213,12 @@ export default function TaskDetailPage() {
           />
           <MediaGallery
             requestNumber={number}
+            kind="materials"
+            title={t('twa.detail.materialsPhotos')}
+            onLightboxChange={setLightboxClose}
+          />
+          <MediaGallery
+            requestNumber={number}
             kind="completion"
             title={t('twa.detail.photoReport')}
             onLightboxChange={setLightboxClose}

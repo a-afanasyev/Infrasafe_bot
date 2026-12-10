@@ -442,7 +442,7 @@ async def test_executor_records_waste_once_per_attempt(client, waste_world, db_s
     assert (first.json()["kind"], first.json()["state"]) == ("waste", "waste_pending")
     again = await _waste(client, key)
     assert again.json()["line_id"] == first.json()["line_id"]
-    assert waste_world.uploads == [(NUMBER, "materials_photo")]  # повтор — без второй загрузки
+    assert [(n[:3], c) for n, c in waste_world.uploads] == [("ws-", "materials_photo")]  # псевдономер; повтор — без второй загрузки
     assert not [c for c in waste_world.calls if c[1] == "/issues/post"]  # остаток не тронут
     assert (await _waste(client, str(uuid.uuid4()), OTHER_NUMBER)).status_code == 404
     assert (await _waste(client, "not-a-uuid")).json()["detail"] == "invalid_idempotency_key"

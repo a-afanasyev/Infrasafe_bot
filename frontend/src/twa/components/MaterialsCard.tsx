@@ -1,10 +1,16 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { Trash2 } from 'lucide-react'
+import { Camera, Trash2 } from 'lucide-react'
+import { toast } from 'sonner'
 import { twaClient } from '../twaClient'
 import { notifyError } from '../utils/errors'
 import WasteForm from './WasteForm'
+import { downscaleImage } from '@/utils/downscaleImage'
+import { detailOf, newIdempotencyKey } from '../simple/queue/policy'
+
+const DOWNSCALE = { maxDimension: 1280, thresholdBytes: 400_000 }
+const UPLOAD_TIMEOUT_MS = 60_000
 
 export interface MaterialLine {
   line_id: string
@@ -81,6 +87,23 @@ export default function MaterialsCard({ requestNumber, status, canEdit, finalOnl
       refresh()
     },
     onError: (err) => notifyError(err, t('twa.exec.materials.addFailed')),
+  })
+  const photoInput = useRef<HTMLInputElement>(null)
+  const photo = useMutation({
+    // Фото материалов (N2): обязательно для «Готово», если материалы внесены. Ключ — на файл.
+    mutationFn: async (file: File) => {
+      const form = new FormData()
+      form.append('photo', await downscaleImage(file, DOWNSCALE))
+      form.append('idempotency_key', newIdempotencyKey())
+      return twaClient.post(`/api/v2/requests/${encodeURIComponent(requestNumber)}/materials-photo`, form,
+        { timeout: UPLOAD_TIMEOUT_MS })
+    },
+    onSuccess: () => {
+      toast.success(t('twa.exec.materials.photoSent'))
+      void queryClient.invalidateQueries({ queryKey: ['twa', 'media', requestNumber] })
+    },
+    onError: (err) => notifyError(err, t(detailOf(err) === 'materials_photo_limit'
+      ? 'twa.exec.materials.photoLimit' : 'twa.exec.materials.photoFailed')),
   })
   const remove = useMutation({
     mutationFn: (lineId: string) => twaClient.delete(`${base}/${lineId}`),
@@ -175,6 +198,31 @@ export default function MaterialsCard({ requestNumber, status, canEdit, finalOnl
           </div>
           <p className="text-[11px] text-gray-400">{t('twa.exec.materials.hint')}</p>
         </div>
+      )}
+      {editable && items.some((line) => line.kind !== 'waste' && line.state === 'draft') && (
+        <>
+          <input
+            ref={photoInput}
+            type="file"
+            accept="image/*"
+            className="hidden"
+            data-testid="materials-photo"
+            onChange={(e) => {
+              const file = e.target.files?.[0]
+              e.target.value = ''
+              if (file) photo.mutate(file)
+            }}
+          />
+          <button
+            type="button"
+            disabled={photo.isPending}
+            onClick={() => photoInput.current?.click()}
+            className="w-full mt-3 py-2 rounded-xl text-[13px] font-semibold border border-sky-500 text-sky-600 flex items-center justify-center gap-2 disabled:opacity-50"
+          >
+            <Camera size={16} aria-hidden />
+            {photo.isPending ? t('twa.exec.before.uploading') : t('twa.exec.materials.photo')}
+          </button>
+        </>
       )}
       {showForm && catalog.data && catalog.data.length > 0 && (
         <WasteForm requestNumber={requestNumber} catalog={catalog.data} onDone={refresh} />

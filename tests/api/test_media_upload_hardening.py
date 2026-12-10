@@ -312,11 +312,12 @@ async def test_manager_uploads_completion(client, db_session, monkeypatch):
 # ── Фото «до» за мастера и отметка «загружено менеджером» (Р26) ─────────
 
 @pytest.mark.asyncio
-async def test_manager_uploads_before_photo(client, db_session, monkeypatch):
+@pytest.mark.parametrize("category", ["before_photo", "materials_photo"])
+async def test_manager_uploads_before_photo(client, db_session, monkeypatch, category):
     await _seed_request(db_session)
     captured = _install_media_stub(monkeypatch)
 
-    resp = await _upload(client, category="before_photo")
+    resp = await _upload(client, category=category)
 
     assert resp.status_code == 200, resp.text
     assert captured["calls"] == 1
@@ -325,14 +326,15 @@ async def test_manager_uploads_before_photo(client, db_session, monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_assigned_executor_cannot_upload_before_photo_via_proxy(client, db_session, monkeypatch):
-    """Мастер грузит «до» своим эндпоинтом (лимит, идемпотентность) — не в обход."""
+@pytest.mark.parametrize("category", ["before_photo", "materials_photo"])
+async def test_assigned_executor_cannot_upload_before_photo_via_proxy(client, db_session, monkeypatch, category):
+    """Мастер грузит «до» и материалы своими эндпоинтами (лимит, идемпотентность) — не в обход."""
     executor = await _add_user(db_session, telegram_id=7010, roles=["executor"])
     await _seed_request(db_session, executor_id=executor.id)
     captured = _install_media_stub(monkeypatch)
     _act_as(executor)
 
-    resp = await _upload(client, category="before_photo")
+    resp = await _upload(client, category=category)
 
     assert resp.status_code == 403, resp.text
     assert captured["calls"] == 0

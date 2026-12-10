@@ -289,6 +289,9 @@ class PhotoFacts:
     (`services/photo_rules`). Считаются только фото, видео — нет (Р44)."""
     before: int = 0
     after: int = 0
+    # Фото материалов нужны, только если мастер внёс израсходованные материалы.
+    materials: int = 0
+    has_materials: bool = False
     # Момент включения правила на площадке: заявка, взятая в работу раньше,
     # фото «до» не требует (Р27). None — «до» требуется всегда.
     rules_from: Optional[datetime] = None

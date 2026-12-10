@@ -373,6 +373,8 @@ IDOR_COVERAGE: dict[tuple[str, str], str] = {
         "tests/api/test_request_materials.py::test_foreign_applicant_cannot_read_materials",
     ("POST", "/api/v2/requests/{request_number}/materials"):
         "tests/api/test_request_materials.py::test_foreign_request_and_mode",
+    ("POST", "/api/v2/requests/{request_number}/materials-photo"):
+        "tests/api/test_request_before_photo.py::test_materials_photo_is_its_own_group",
     ("POST", "/api/v2/requests/{request_number}/materials/waste"):
         "tests/api/test_request_materials.py::test_executor_records_waste_once_per_attempt",
     ("DELETE", "/api/v2/requests/{request_number}/materials/{line_id}"):

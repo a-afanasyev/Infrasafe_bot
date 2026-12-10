@@ -51,7 +51,8 @@ LOCK_TTL_SECONDS = 90
 # ключей «Готово» не менялись — живые записи переживают деплой.
 OP_COMPLETE = "exec_complete"
 OP_BEFORE = "exec_before"
-_OPS = frozenset({OP_COMPLETE, OP_BEFORE})
+OP_MATERIALS = "exec_materials_photo"
+_OPS = frozenset({OP_COMPLETE, OP_BEFORE, OP_MATERIALS})
 
 
 class IdempotencyUnavailable(Exception):

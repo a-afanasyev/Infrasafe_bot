@@ -86,4 +86,23 @@ describe('MaterialsCard', () => {
     expect((mockPost.mock.calls[1][1] as FormData).get('idempotency_key')).toBe(form.get('idempotency_key'))
     await waitFor(() => expect(toastMock.success).toHaveBeenCalled())
   })
+
+  it('фото материалов (N2): кнопка при черновике, своя загрузка с ключом', async () => {
+    mockPost.mockResolvedValue({ data: { media_id: 7, count: 1 } })
+    render(<MaterialsCard requestNumber={N} status="В работе" canEdit />)
+    expect(await screen.findByRole('button', { name: /Фото материалов/ })).toBeInTheDocument()
+    fireEvent.change(screen.getByTestId('materials-photo'),
+      { target: { files: [new File(['x'], 'm.jpg', { type: 'image/jpeg' })] } })
+    await waitFor(() => expect(mockPost).toHaveBeenCalledTimes(1))
+    const [url, form] = mockPost.mock.calls[0] as [string, FormData]
+    expect(url).toBe(`/api/v2/requests/${N}/materials-photo`)
+    expect(form.get('idempotency_key')).toBeTruthy()
+    await waitFor(() => expect(toastMock.success).toHaveBeenCalled())
+  })
+
+  it('фото материалов не предлагается в закрытой заявке', async () => {
+    render(<MaterialsCard requestNumber={N} status="Выполнена" canEdit />)
+    expect(await screen.findByText(/Кабель/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Фото материалов/ })).toBeNull()
+  })
 })

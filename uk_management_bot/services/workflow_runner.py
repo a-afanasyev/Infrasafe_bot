@@ -37,6 +37,7 @@ from uk_management_bot.database.models.rating import Rating
 from uk_management_bot.database.models.request import Request
 from uk_management_bot.database.models.request_assignment import RequestAssignment
 from uk_management_bot.database.models.request_comment import RequestComment
+from uk_management_bot.database.models.request_material import LINE_OPEN_STATES, RequestMaterialLine
 from uk_management_bot.database.models.user import User
 from uk_management_bot.services.webhook_payloads import (
     emit_request_status_changed,
@@ -432,6 +433,25 @@ def _apply_domain_op_sync(db: Session, req: Request, dop, actor: ActorContext) -
                          no_visit=bool(dop.data.get("no_visit")))
 
 
+def _open_materials_query(request_number: str):
+    """Израсходованные материалы в черновике — правило N2 требует их фото."""
+    return select(RequestMaterialLine.line_id).where(
+        RequestMaterialLine.request_number == request_number, RequestMaterialLine.kind == "used",
+        RequestMaterialLine.state.in_(LINE_OPEN_STATES)).limit(1)
+
+
+def _has_open_materials_sync(db: Session, request_number: str) -> bool:
+    return db.execute(_open_materials_query(request_number)).first() is not None
+
+
+async def _has_open_materials_async(db: AsyncSession, request_number: str) -> bool:
+    return (await db.execute(_open_materials_query(request_number))).first() is not None
+
+
+def _with_materials(photos: Optional[PhotoFacts], has_materials: bool) -> Optional[PhotoFacts]:
+    return None if photos is None else replace(photos, has_materials=has_materials)
+
+
 def run_command_sync(session_factory, request_number: str,
                      principal: PrincipalRef, command: Command,
                      now: Optional[datetime] = None, *,
@@ -452,7 +472,8 @@ def run_command_sync(session_factory, request_number: str,
         if req is None:
             raise RequestNotFound(request_number)
         actor = _load_actor_context_sync(db, principal)
-        snap = replace(_build_snapshot_sync(db, req, actor), photos=photos)
+        snap = replace(_build_snapshot_sync(db, req, actor),
+                       photos=_with_materials(photos, _has_open_materials_sync(db, request_number)))
         cmd = command
         if isinstance(cmd, LegacyStatusIntent):
             cmd = resolve_command(snap, actor, cmd)
@@ -686,6 +707,7 @@ async def preflight_command_async(session_factory, request_number: str,
             raise RequestNotFound(request_number)
         actor = await _load_actor_context_async(db, principal)
         snap = await _build_snapshot_async(db, req, actor)
+        has_materials = await _has_open_materials_async(db, request_number)
     try:
         # Факты о фото — после сессии (сеть) и внутри try: сбой media-service
         # возвращается как ошибка канона вместе со снимком. `pending_photos` —
@@ -693,8 +715,8 @@ async def preflight_command_async(session_factory, request_number: str,
         # PATCH канбана приходит интентом «в статус X» — как в run_command_async.
         if isinstance(command, LegacyStatusIntent):
             command = resolve_command(snap, actor, command)
-        snap = replace(snap, photos=await photo_facts_for(
-            command, request_number, pending_photos))
+        snap = replace(snap, photos=_with_materials(await photo_facts_for(
+            command, request_number, pending_photos), has_materials))
         _decide(snap, command, actor, principal, now)
     except WorkflowError as exc:
         return Preflight(snap, actor, exc)
@@ -765,7 +787,8 @@ async def run_command_async(session_factory, request_number: str,
         if req is None:
             raise RequestNotFound(request_number)
         actor = await _load_actor_context_async(db, principal)
-        snap = replace(await _build_snapshot_async(db, req, actor), photos=photos)
+        snap = replace(await _build_snapshot_async(db, req, actor),
+                       photos=_with_materials(photos, await _has_open_materials_async(db, request_number)))
         cmd = command
         if isinstance(cmd, LegacyStatusIntent):
             cmd = resolve_command(snap, actor, cmd)

@@ -3450,6 +3450,20 @@
     "_require_enabled"
    ]
   },
+  "POST /api/v2/requests/{request_number}/materials-photo": {
+   "auth": "roles",
+   "allow": [
+    "executor",
+    "executor+inspector",
+    "executor+resource_meter_entry",
+    "executor+engineer",
+    "executor+inspector+manager",
+    "applicant+executor+manager",
+    "applicant+executor+manager+system_admin",
+    "superuser7",
+    "executor@pending"
+   ]
+  },
   "POST /api/v2/requests/{request_number}/materials/waste": {
    "auth": "roles",
    "allow": [

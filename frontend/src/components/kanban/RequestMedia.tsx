@@ -10,6 +10,7 @@ import WorkPhotoEditor from './WorkPhotoEditor'
 // Категории фотоотчёта — зеркалят FileCategories media-прокси (SEC-021 whitelist).
 const COMPLETION_CATEGORIES = new Set(['completion_photo', 'completion_video', 'completion_document'])
 const BEFORE_CATEGORY = 'before_photo'
+const MATERIALS_CATEGORY = 'materials_photo'
 
 /**
  * Медиа карточки заявки: фото заявки + фотоотчёт (менеджер может дозагрузить).
@@ -30,7 +31,8 @@ export default function RequestMedia({ requestNumber }: { requestNumber: string 
 
   const uploadRequest = useRequestMediaUpload({ requestNumber, kind: 'request' })
 
-  const requestItems = items.filter((m) => !COMPLETION_CATEGORIES.has(m.category ?? '') && m.category !== BEFORE_CATEGORY)
+  const requestItems = items.filter((m) => !COMPLETION_CATEGORIES.has(m.category ?? '')
+    && m.category !== BEFORE_CATEGORY && m.category !== MATERIALS_CATEGORY)
 
   // Сбой media-service — не «фото нет»: прокси отвечает ошибкой, а не [].
   if (items.length === 0 && !canUpload && !isError) return null
@@ -94,9 +96,11 @@ function WorkPhotoGroups({ requestNumber, items, onOpen }: WorkPhotoGroupsProps)
   const canUploadBefore = useCan('management.decide')
   const uploadBefore = useRequestMediaUpload({ requestNumber, kind: 'before' })
   const uploadCompletion = useRequestMediaUpload({ requestNumber, kind: 'completion' })
+  const uploadMaterials = useRequestMediaUpload({ requestNumber, kind: 'materials' })
 
   const beforeItems = items.filter((m) => m.category === BEFORE_CATEGORY)
   const completionItems = items.filter((m) => COMPLETION_CATEGORIES.has(m.category ?? ''))
+  const materialsItems = items.filter((m) => m.category === MATERIALS_CATEGORY)
   // Удалить/заменить фото работ (N7) — менеджер; фото, а не видео.
   const canManagePhotos = useCan('requests.photos.manage')
   const [editingId, setEditingId] = useState<number | null>(null)
@@ -152,6 +156,23 @@ function WorkPhotoGroups({ requestNumber, items, onOpen }: WorkPhotoGroupsProps)
                 testId="completion-upload-input"
                 disabled={uploadCompletion.isPending}
                 onFiles={(files) => uploadCompletion.mutate(files)}
+              />
+            )}
+          </div>
+        </div>
+      )}
+      {(materialsItems.length > 0 || canUploadBefore) && (
+        <div data-testid="materials-photos">
+          <div className={SECTION_TITLE}>{t('kanban.materialsPhotos')}</div>
+          <div className="flex flex-wrap gap-2">
+            {materialsItems.map(thumb)}
+            {canUploadBefore && (
+              <MediaUploadTile
+                label={t('photoRules.addMaterialsPhotos')}
+                testId="materials-upload-input"
+                accept={BEFORE_ACCEPT}
+                disabled={uploadMaterials.isPending}
+                onFiles={(files) => uploadMaterials.mutate(files)}
               />
             )}
           </div>

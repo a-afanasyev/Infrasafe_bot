@@ -856,7 +856,7 @@
     "request_in_work": "✅ Ariza ishda",
     "executor_not_authorized": "❌ Buni qila olmaysiz: ariza sizga berilmagan yoki siz smenada emassiz.",
     "executor_status_conflict": "❌ Ariza hozir bu holatda, buni qilib bo‘lmaydi.",
-    "photos_required": "❌ Arizani «oldin» va «keyin» suratlarisiz bajarib bo‘lmaydi. Yetishmayotgan suratlarni qo‘shib, qayta urinib ko‘ring.",
+    "photos_required": "❌ Arizani «oldin» va «keyin» suratlarisiz (materiallar kiritilgan bo‘lsa — ularning suratisiz ham) bajarib bo‘lmaydi. Yetishmayotgan suratlarni qo‘shib, qayta urinib ko‘ring.",
     "photos_check_unavailable": "❌ Ariza suratlarini tekshirib bo‘lmadi. Bir daqiqadan so‘ng qayta urinib ko‘ring.",
     "page_not_found": "Sahifa topilmadi",
     "active_requests_title": "Faol arizalar",

@@ -130,6 +130,28 @@ async def add_before_photo(
     return BeforePhotoOut(media_id=result.media_id, count=result.count)
 
 
+@router.post("/{request_number}/materials-photo", response_model=BeforePhotoOut, status_code=201)
+@limiter.limit(COMPLETE_RATE_LIMIT)
+async def add_materials_photo(
+    request: Request,
+    request_number: str,
+    photo: UploadFile = File(..., description="Фото израсходованных материалов: JPEG/PNG, до 8 МиБ"),
+    idempotency_key: str = Form(..., description="UUID попытки; повтор с ним же безопасен"),
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(require_action("requests.execute")),
+):
+    """«Фото материалов» (N2): обязательно для «Выполнена», если внесены материалы.
+    До 4 на заявку; ответы — как у `before-photo`, лимит — `materials_photo_limit`."""
+    photo_bytes = await photo.read(COMPLETION_PHOTO_MAX_BYTES + 1)
+    await db.close()
+    try:
+        result = await upload_before_photo(
+            AsyncSessionLocal, request_number, user.id, photo_bytes, idempotency_key, group="materials")
+    except CompletionRefused as exc:
+        raise HTTPException(status_code=exc.http_status, detail=exc.code)
+    return BeforePhotoOut(media_id=result.media_id, count=result.count)
+
+
 @router.post("/{request_number}/problem", response_model=CommentOut, status_code=201)
 @limiter.limit(PROBLEM_RATE_LIMIT)
 async def report_problem(

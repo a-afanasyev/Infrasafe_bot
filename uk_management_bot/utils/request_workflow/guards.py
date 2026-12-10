@@ -202,6 +202,8 @@ def missing_photo_groups(snap: WorkflowSnapshot) -> tuple[str, ...]:
         missing.append("before")
     if facts.after <= 0:
         missing.append("after")
+    if facts.has_materials and facts.materials <= 0:
+        missing.append("materials")
     return tuple(missing)
 
 

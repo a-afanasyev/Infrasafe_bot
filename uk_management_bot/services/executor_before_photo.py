@@ -1,4 +1,6 @@
-"""Фото «до работ» исполнителя: одно фото за вызов → media-service, статус не меняется.
+"""Фото «до работ» и фото материалов исполнителя: одно фото за вызов → media-service,
+статус не меняется. Группы различаются категорией, лимитом и пространством ключей
+(`PHOTO_GROUPS`); фото материалов обязательно, если внесены материалы (N2).
 
 Решение владельца (2026-10-31): необязательно (не блокирует «Готово»), снимать
 можно в любом незакрытом статусе назначенному исполнителю, до 4 фото на заявку,
@@ -47,6 +49,20 @@ logger = logging.getLogger(__name__)
 BEFORE_CATEGORY = "before_photo"
 # = MAX_MEDIA_PER_SIDE отчётов о работах: больше в отчёт всё равно не попадёт.
 BEFORE_PHOTO_LIMIT = 4
+
+
+@dataclass(frozen=True)
+class PhotoGroup:
+    category: str
+    limit: int
+    op: str
+    limit_code: str
+
+
+PHOTO_GROUPS = {
+    "before": PhotoGroup(BEFORE_CATEGORY, BEFORE_PHOTO_LIMIT, idem.OP_BEFORE, "before_limit"),
+    "materials": PhotoGroup("materials_photo", BEFORE_PHOTO_LIMIT, idem.OP_MATERIALS, "materials_photo_limit"),
+}
 # Работа сдана или заявка снята — «до» уже не снимают. Шире TERMINAL_STATUSES
 # workflow: «Выполнена» туда не входит (её можно вернуть), но работа уже сделана.
 CLOSED_STATUSES = frozenset({
@@ -61,12 +77,12 @@ class BeforePhotoResult:
     count: int
 
 
-async def _count(request_number: str) -> int:
+async def _count(request_number: str, category: str = BEFORE_CATEGORY) -> int:
     client = get_media_client()
     if client is None:
         raise CompletionRefused("media_unavailable", 503)
     try:
-        items = await client.get_request_media(request_number, category=BEFORE_CATEGORY) or []
+        items = await client.get_request_media(request_number, category=category) or []
     except Exception as exc:  # noqa: BLE001 — сеть/таймаут = сервис недоступен
         logger.warning("before %s: список фото не получен: %s", request_number, type(exc).__name__)
         raise CompletionRefused("media_unavailable", 503) from None
@@ -91,42 +107,44 @@ async def check_before_access(session_factory, request_number: str, executor_id:
             raise CompletionRefused("invalid_status", 409)
 
 
-async def _load(executor_id: int, request_number: str, key: str):
+async def _load(executor_id: int, request_number: str, key: str, op: str = idem.OP_BEFORE):
     try:
-        return await idem.load(executor_id, request_number, key, op=idem.OP_BEFORE, strict=True)
+        return await idem.load(executor_id, request_number, key, op=op, strict=True)
     except idem.IdempotencyUnavailable:
         raise CompletionRefused("idempotency_unavailable", 503) from None
 
 
 async def upload_before_photo(session_factory, request_number: str, executor_id: int,
-                              photo_bytes: bytes, idempotency_key: str) -> BeforePhotoResult:
-    """Приложить фото «до» (см. докстринг модуля)."""
+                              photo_bytes: bytes, idempotency_key: str, *,
+                              group: str = "before") -> BeforePhotoResult:
+    """Приложить фото группы `group` (см. докстринг модуля)."""
+    spec = PHOTO_GROUPS[group]
     key = parse_idempotency_key(idempotency_key)
     mime = validate_completion_photo(photo_bytes)
 
-    record = await _load(executor_id, request_number, key)
+    record = await _load(executor_id, request_number, key, spec.op)
     if record is not None and record.state == idem.STATE_DONE and record.media_id:
-        return BeforePhotoResult(record.media_id, await _count(request_number))
+        return BeforePhotoResult(record.media_id, await _count(request_number, spec.category))
 
-    lock = await idem.acquire_lock(request_number, op=idem.OP_BEFORE)
+    lock = await idem.acquire_lock(request_number, op=spec.op)
     if lock.degraded:
         raise CompletionRefused("idempotency_unavailable", 503)
     if not lock.acquired:
         raise CompletionRefused("in_progress", 409)
     try:
-        record = await _load(executor_id, request_number, key)
+        record = await _load(executor_id, request_number, key, spec.op)
         if record is not None and record.state == idem.STATE_DONE and record.media_id:
-            return BeforePhotoResult(record.media_id, await _count(request_number))
+            return BeforePhotoResult(record.media_id, await _count(request_number, spec.category))
 
         await check_before_access(session_factory, request_number, executor_id)
-        count = await _count(request_number)
-        if count >= BEFORE_PHOTO_LIMIT:
-            raise CompletionRefused("before_limit", 409)
+        count = await _count(request_number, spec.category)
+        if count >= spec.limit:
+            raise CompletionRefused(spec.limit_code, 409)
 
         media_id = await upload_executor_photo(
             request_number, executor_id, photo_bytes, mime,
-            category=BEFORE_CATEGORY, name_suffix="before")
-        await idem.save(executor_id, request_number, key, idem.STATE_DONE, media_id, op=idem.OP_BEFORE)
+            category=spec.category, name_suffix=group)
+        await idem.save(executor_id, request_number, key, idem.STATE_DONE, media_id, op=spec.op)
         return BeforePhotoResult(media_id, count + 1)
     finally:
         await idem.release_lock(lock)

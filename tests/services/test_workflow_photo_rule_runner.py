@@ -112,6 +112,23 @@ def test_flag_on_with_photos_completes(factory, rule_on):
     assert out.new_status == C.REQUEST_STATUS_EXECUTED
 
 
+def test_materials_in_draft_need_materials_photo(factory, rule_on):
+    """N2: в черновике израсходованный материал — без его фото «Выполнена» нельзя.
+    Наличие материалов раннер берёт из БД заявки, не из фактов адаптера."""
+    from uk_management_bot.database.models.request_material import RequestMaterialLine
+    s = factory()
+    s.add(RequestMaterialLine(line_id="m1", request_number=NUMBER, kind="used", material_id=None,
+                              material_name="Хомут", qty=1, state="draft", added_by=1))
+    s.commit()
+    s.close()
+    with pytest.raises(PhotosRequired) as exc:
+        run_command_sync(factory, NUMBER, MANAGER, COMPLETE, photos=PhotoFacts(before=1, after=1))
+    assert exc.value.missing == ("materials",)
+    out = run_command_sync(factory, NUMBER, MANAGER, COMPLETE,
+                           photos=PhotoFacts(before=1, after=1, materials=1))
+    assert out.new_status == C.REQUEST_STATUS_EXECUTED
+
+
 def test_legacy_status_intent_is_covered(factory, rule_on):
     """PATCH {status: Выполнена} — тот же переход, то же правило."""
     intent = LegacyStatusIntent("p1", C.REQUEST_STATUS_EXECUTED, {})
@@ -138,7 +155,7 @@ async def test_collect_counts_groups_and_pending(monkeypatch, rule_on):
     facts = await photo_rules.collect_photo_facts(NUMBER)
     assert facts == PhotoFacts(before=1, after=0, rules_from=rules_from)
     asked = {c.kwargs["category"] for c in client.get_request_media.await_args_list}
-    assert asked == {"before_photo", "completion_photo"}
+    assert asked == {"before_photo", "completion_photo", "materials_photo"}
 
     facts = await photo_rules.collect_photo_facts(NUMBER, {"after": 1})
     assert (facts.before, facts.after) == (1, 1)

@@ -1,10 +1,10 @@
 import { getI18n } from 'react-i18next'
 
 /** Группы фото правила N2 (канон: `photos_required:before,after`). */
-export type PhotoGroup = 'before' | 'after'
+export type PhotoGroup = 'before' | 'after' | 'materials'
 
 const PREFIX = 'photos_required:'
-const KNOWN: readonly PhotoGroup[] = ['before', 'after']
+const KNOWN: readonly PhotoGroup[] = ['before', 'after', 'materials']
 
 /** Недостающие группы фото из отказа сервера либо null, если отказ не об этом. */
 export function missingPhotoGroups(error: unknown): PhotoGroup[] | null {
@@ -23,10 +23,14 @@ function isDuplicatePhoto(error: unknown): boolean {
 /** Понятный текст отказа правил фото (нет обязательных / повтор) на текущем языке либо null. */
 export function photosRequiredMessage(error: unknown): string | null {
   const missing = missingPhotoGroups(error)
-  const key = missing
-    ? `photoRules.missing.${missing.length === 1 ? missing[0] : 'both'}`
-    : isDuplicatePhoto(error) ? 'photoRules.duplicate' : null
-  if (key === null) return null
+  const work = missing?.filter((g) => g !== 'materials') ?? []
+  const keys = missing
+    ? [
+        ...(work.length ? [`photoRules.missing.${work.length === 1 ? work[0] : 'both'}`] : []),
+        ...(missing.includes('materials') ? ['photoRules.missing.materials'] : []),
+      ]
+    : isDuplicatePhoto(error) ? ['photoRules.duplicate'] : []
+  if (!keys.length) return null
   const i18n = getI18n()
-  return i18n?.isInitialized ? i18n.t(key) : key
+  return keys.map((key) => (i18n?.isInitialized ? i18n.t(key) : key)).join(' ')
 }

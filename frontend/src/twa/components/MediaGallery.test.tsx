@@ -21,6 +21,7 @@ describe('MediaGallery', () => {
     ['request', [1, 4]],
     ['before', [2]],
     ['completion', [3]],
+    ['materials', [5]],
   ] as const)('kind=%s показывает только свои категории', async (kind, ids) => {
     mockGet.mockImplementation((url: string) =>
       url.endsWith('/request/260928-001')
@@ -29,6 +30,7 @@ describe('MediaGallery', () => {
           { id: 2, file_type: 'photo', mime_type: 'image/jpeg', category: 'before_photo' },
           { id: 3, file_type: 'photo', mime_type: 'image/jpeg', category: 'completion_photo' },
           { id: 4, file_type: 'video', mime_type: 'video/mp4', category: 'request_video' },
+          { id: 5, file_type: 'photo', mime_type: 'image/jpeg', category: 'materials_photo' },
         ] })
         : new Promise(() => {}),
     )

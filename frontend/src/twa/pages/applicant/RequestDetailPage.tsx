@@ -132,6 +132,12 @@ export default function RequestDetailPage() {
             onLightboxChange={setLightboxClose}
           />
           <MaterialsCard requestNumber={number} status={request.status} canEdit={false} finalOnly />
+          <MediaGallery
+            requestNumber={number}
+            kind="materials"
+            title={t('twa.detail.materialsPhotos')}
+            onLightboxChange={setLightboxClose}
+          />
         </>
       )}
 

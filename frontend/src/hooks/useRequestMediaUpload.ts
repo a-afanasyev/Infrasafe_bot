@@ -16,7 +16,7 @@ import { requestMediaQueryKey } from './useRequestMedia'
  * Последовательно и best-effort (как TWA CompletionReport): падение одного
  * файла не отменяет остальные; частичный успех тоже инвалидирует список.
  */
-export type RequestMediaKind = 'request' | 'completion' | 'before'
+export type RequestMediaKind = 'request' | 'completion' | 'before' | 'materials'
 
 /** «До работ» — только фото (видео в группу не входит, сервер ответит 415). */
 export const BEFORE_ACCEPT = 'image/jpeg,image/png'
@@ -30,12 +30,15 @@ const CATEGORY: Record<RequestMediaKind, { photo: string; video: string }> = {
   completion: { photo: 'completion_photo', video: 'completion_video' },
   // Менеджер прикладывает «до» за мастера (Р26); видео-категории у группы нет.
   before: { photo: 'before_photo', video: 'before_photo' },
+  // Фото материалов за мастера (N2) — как «до»: только фото.
+  materials: { photo: 'materials_photo', video: 'materials_photo' },
 }
 
 const TOAST_KEYS: Record<RequestMediaKind, { ok: string; fail: string }> = {
   request: { ok: 'toast.requestPhotosUploaded', fail: 'toast.requestPhotosUploadFailed' },
   completion: { ok: 'toast.workPhotosUploaded', fail: 'toast.workPhotosUploadFailed' },
   before: { ok: 'photoRules.beforePhotosUploaded', fail: 'photoRules.beforePhotosUploadFailed' },
+  materials: { ok: 'photoRules.materialsPhotosUploaded', fail: 'photoRules.materialsPhotosUploadFailed' },
 }
 
 export function uploadErrorHint(error: unknown, t: (k: string) => string): string {

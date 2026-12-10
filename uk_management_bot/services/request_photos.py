@@ -44,7 +44,7 @@ from uk_management_bot.utils.request_workflow import normalize_status
 
 logger = logging.getLogger(__name__)
 
-WORK_PHOTO_CATEGORIES = frozenset({"before_photo", "completion_photo"})
+WORK_PHOTO_CATEGORIES = frozenset({"before_photo", "completion_photo", "materials_photo"})
 _OPEN_STATUSES = frozenset({
     REQUEST_STATUS_IN_PROGRESS, REQUEST_STATUS_PURCHASE, REQUEST_STATUS_CLARIFICATION})
 _DONE_STATUSES = frozenset({

@@ -74,7 +74,10 @@ async def add_waste(session_factory, request_number: str, user, *, material_id: 
     if existing is not None:
         return _replayed(existing, request_number)  # повтор попытки — без второй загрузки
     try:
-        media_id = await upload_executor_photo(request_number, user.id, photo, validate_completion_photo(photo),
+        # Псевдономер, как у накладных (`rc-…`): фото обрезка не попадает в галерею заявки
+        # и `/media/{id}/file` (там доступ по заявке), его открывает только учётная панель.
+        media_id = await upload_executor_photo(f"ws-{line_id.replace('-', '')[:16]}", user.id, photo,
+                                               validate_completion_photo(photo),
                                                category=MATERIALS_PHOTO, name_suffix="waste")
     except CompletionRefused as exc:
         raise LinesRefused(exc.code, exc.http_status) from None

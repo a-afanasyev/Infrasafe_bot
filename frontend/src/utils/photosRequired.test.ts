@@ -31,4 +31,12 @@ describe('photosRequired', () => {
     expect(getErrorMessage(err('photos_required:before'), 'fallback')).toBe(before)
     expect(safeErrorMessage(err('duplicate_photo', 409), 'fallback')).toContain('уже приложено к другой заявке')
   })
+
+  it('фото материалов (N2) — отдельной фразой, в том числе вместе с «после»', () => {
+    expect(photosRequiredMessage(err('photos_required:materials'))).toBe(
+      'Внесены материалы — добавьте их фото («Материалы» → «Фото материалов»).')
+    const both = photosRequiredMessage(err('photos_required:after,materials'))
+    expect(both).toContain('фото результата')
+    expect(both).toContain('Внесены материалы')
+  })
 })

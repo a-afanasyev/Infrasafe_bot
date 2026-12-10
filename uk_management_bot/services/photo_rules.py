@@ -28,6 +28,7 @@ logger = logging.getLogger(__name__)
 PHOTO_GROUP_CATEGORIES: Mapping[str, str] = {
     "before": "before_photo",
     "after": "completion_photo",
+    "materials": "materials_photo",
 }
 _COMPLETING_ACTIONS = frozenset({Action.EXECUTOR_COMPLETE, Action.MANAGER_COMPLETE})
 
@@ -61,9 +62,9 @@ async def collect_photo_facts(
     if client is None:
         raise PhotoFactsUnavailable("photo_facts_unavailable")
     try:
-        before, after = await asyncio.gather(*(
+        before, after, materials = await asyncio.gather(*(
             _count(client, request_number, PHOTO_GROUP_CATEGORIES[group])
-            for group in ("before", "after")))
+            for group in ("before", "after", "materials")))
     except Exception as exc:  # noqa: BLE001 — любой сбой чтения = фактов нет
         logger.error("photo rules %s: media-service недоступен: %s",
                      request_number, type(exc).__name__)
@@ -72,6 +73,7 @@ async def collect_photo_facts(
     return PhotoFacts(
         before=before + int(pending.get("before", 0)),
         after=after + int(pending.get("after", 0)),
+        materials=materials + int(pending.get("materials", 0)),
         rules_from=settings.PHOTO_RULES_FROM,
     )
 

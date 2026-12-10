@@ -1808,7 +1808,8 @@
     "categorySpecMismatch": "Joriy ijrochining mutaxassisligi yangi kategoriyaga mos kelmaydi",
     "categoryLeftUnassigned": "Ariza guruhsiz «Yangi» holatida qoldi — ijrochi tayinlang",
     "mediaListError": "Rasmlarni yuklab bo'lmadi — keyinroq urinib ko'ring",
-    "beforePhotos": "Ishdan oldin"
+    "beforePhotos": "Ishdan oldin",
+    "materialsPhotos": "Materiallar"
   },
   "addressPicker": {
     "yard": "Hovli *",
@@ -3454,6 +3455,7 @@
       "comments": "Izohlar",
       "media": "Fotosuratlar",
       "photoReport": "Foto-hisobot",
+      "materialsPhotos": "Materiallar surati",
       "clarification": "Aniqlashtirish",
       "report": "Bajarish hisoboti",
       "dialog": "Muloqot",
@@ -3599,6 +3601,10 @@
         "add": "Qo'shish",
         "remove": "Olib tashlash",
         "notInCatalog": "ma'lumotnomada yo'q",
+        "photo": "Materiallar surati",
+        "photoLimit": "Materiallarning 4 ta surati bor — boshqa qo‘shib bo‘lmaydi",
+        "photoSent": "Materiallar surati qo‘shildi",
+        "photoFailed": "Materiallar suratini yuborib bo‘lmadi",
         "wasteHint": "Qoldiq: material, miqdor va surat — menejer tekshirib hisobdan chiqaradi",
         "wasteQty": "Qoldiq miqdori",
         "wastePick": "Qoldiq — material",
@@ -4964,7 +4970,8 @@
     "missing": {
       "before": "Arizani «ishdan oldin» suratisiz bajarib bo‘lmaydi. Surat qo‘shib, qayta urinib ko‘ring.",
       "after": "Arizani natija suratisiz bajarib bo‘lmaydi. Surat qo‘shib, qayta urinib ko‘ring.",
-      "both": "Arizani «ishdan oldin» va natija suratlarisiz bajarib bo‘lmaydi. Suratlarni qo‘shib, qayta urinib ko‘ring."
+      "both": "Arizani «ishdan oldin» va natija suratlarisiz bajarib bo‘lmaydi. Suratlarni qo‘shib, qayta urinib ko‘ring.",
+      "materials": "Materiallar kiritilgan — ularning suratini qo‘shing («Materiallar» → «Materiallar surati»)."
     },
     "duplicate": "Bu surat boshqa arizaga biriktirilgan. Yangisini oling.",
     "change": {
@@ -4987,6 +4994,9 @@
     "addBeforePhotos": "«Oldin» suratini qo‘shish",
     "beforePhotosUploaded": "«Ishdan oldin» suratlari yuklandi",
     "beforePhotosUploadFailed": "«Ishdan oldin» suratlarini yuklab bo‘lmadi",
+    "addMaterialsPhotos": "Materiallar suratini qo‘shish",
+    "materialsPhotosUploaded": "Materiallar suratlari yuklandi",
+    "materialsPhotosUploadFailed": "Materiallar suratlarini yuklab bo‘lmadi",
     "photosNotUploaded": "№{{numbers}} surat(lar) yuklanmadi — ariza yopilmadi. Qayta yuboring."
   },
   "accounting": {
