@@ -43,7 +43,8 @@ def test_accountant_and_engineer_follow_the_matrix():
     assert "dashboard.use" in engineer, "И1: инженер сохраняет дашборд"
     assert engineer & ACCOUNTING == ACCOUNTING - {
         "accounting.purchases.approve", "accounting.issues.backdate", "accounting.issues.reverse",
-        "accounting.inventory.manage", "accounting.inventory.unlock", "accounting.periods.close"}
+        "accounting.inventory.manage", "accounting.inventory.post", "accounting.inventory.unlock",
+        "accounting.periods.close"}
 
 
 @pytest.mark.parametrize("role", WEB_ONLY_ROLES)

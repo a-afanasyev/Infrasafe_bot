@@ -16,6 +16,8 @@ METER_ENTRY_ROLE = "resource_meter_entry"
 # рабочей кнопкой; у сотрудника с другими ролями та же кнопка в его меню.
 DISPATCHER_ROLE = "dispatcher"
 DISPATCH_ACTION = "callcenter.use"
+#: Склад в TWA (учёт материалов 3.4) — то же право, что вход в учётную панель.
+STOCK_ACTION = "accounting.panel"
 
 
 #: Режимы, где живёт админ-панель.
@@ -45,6 +47,22 @@ def _add_dispatch_button(builder: ReplyKeyboardBuilder, roles: list[str],
         return
     if _can(roles, DISPATCH_ACTION):
         builder.add(KeyboardButton(text=get_text("base.handlers.btn_dispatch", language=language)))
+
+
+def _add_capability_webapp_buttons(builder: ReplyKeyboardBuilder, roles: list[str], language: str) -> None:
+    """Кнопки Mini App по роли/праву, независимо от active_role.
+
+    Текстовые, БЕЗ web_app (reply web_app не передаёт initData) — ссылку шлёт
+    handlers/webapp_buttons.py inline-кнопкой по нажатию.
+    """
+    if not settings.FRONTEND_URL:
+        return
+    # Ввод показаний (Mini App «Учёт ресурсов») — капабилити-роль контролёра.
+    if METER_ENTRY_ROLE in roles:
+        builder.add(KeyboardButton(text=get_text("base.handlers.btn_meter_entry", language=language)))
+    # Склад (кладовщик/инженер/бухгалтер): учётная панель в TWA (материалы v2, 3.4).
+    if settings.ACCOUNTING_MODE != "off" and _can(roles, STOCK_ACTION):
+        builder.add(KeyboardButton(text=get_text("base.handlers.btn_stock", language=language)))
 
 
 def is_menu_mode(role: str) -> bool:
@@ -231,12 +249,7 @@ def get_main_keyboard_for_role(
         builder.add(KeyboardButton(text=get_text("main_menu.profile", language=language)))
         builder.add(KeyboardButton(text=get_text("main_menu.help", language=language)))
 
-    # Ввод показаний (Mini App «Учёт ресурсов») — капабилити-роль контролёра,
-    # показываем по факту наличия роли, независимо от active_role. Кнопка
-    # текстовая, БЕЗ web_app (reply web_app не передаёт initData) — ссылку
-    # шлёт handlers/webapp_buttons.py inline-кнопкой по нажатию.
-    if METER_ENTRY_ROLE in unique_roles and settings.FRONTEND_URL:
-        builder.add(KeyboardButton(text=get_text("base.handlers.btn_meter_entry", language=language)))
+    _add_capability_webapp_buttons(builder, unique_roles, language)
 
     # «Заявка по звонку» в меню других режимов — сотруднику с ролью диспетчера
     # не нужно переключать режим, чтобы принять звонок.

@@ -46,6 +46,8 @@ def test_runtime_role_has_no_ddl_and_no_alembic_version(app_engine):
         assert db.execute(text("SELECT has_table_privilege(current_user, 'alembic_version', 'INSERT')")).scalar() is False
         assert db.execute(text("SELECT has_schema_privilege(current_user, 'public', 'CREATE')")).scalar() is False
         assert db.execute(text("SELECT has_table_privilege(current_user, 'batches', 'UPDATE')")).scalar() is True
+        # правка черновика закупки заменяет позиции (3.2)
+        assert db.execute(text("SELECT has_table_privilege(current_user, 'purchase_lines', 'DELETE')")).scalar() is True
 
 
 def test_closed_period_entries_cannot_be_written(owner, app_engine):

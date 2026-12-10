@@ -1,5 +1,5 @@
 """Reply-кнопки, открывающие Mini App: «Регистрация (форма)», «Ввод показаний»,
-«Заявка по звонку».
+«Заявка по звонку», «Склад».
 
 Почему не `KeyboardButton(web_app=…)`: Telegram не передаёт initData в Mini App,
 открытое с reply-кнопки (WebAppInitData «is empty if the Mini App was launched
@@ -17,11 +17,12 @@ from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, Message, W
 
 from uk_management_bot.config.settings import settings
 from uk_management_bot.authz import has_action_roles
-from uk_management_bot.keyboards.base import DISPATCH_ACTION, METER_ENTRY_ROLE
+from uk_management_bot.keyboards.base import DISPATCH_ACTION, METER_ENTRY_ROLE, STOCK_ACTION
 from uk_management_bot.utils.button_texts import (
     get_dispatch_texts,
     get_meter_entry_texts,
     get_register_webapp_texts,
+    get_stock_texts,
 )
 from uk_management_bot.utils.helpers import get_text
 
@@ -32,10 +33,12 @@ router = Router()
 REGISTER_WEBAPP_TEXTS = get_register_webapp_texts()
 METER_ENTRY_TEXTS = get_meter_entry_texts()
 DISPATCH_TEXTS = get_dispatch_texts()
+STOCK_TEXTS = get_stock_texts()
 
 REGISTER_PATH = "/uk/register"
 METER_ENTRY_PATH = "/uk/twa/meter-entry"
 DISPATCH_PATH = "/uk/twa/dispatch"
+STOCK_PATH = "/uk/twa/stock"
 
 
 def _open_webapp_markup(path: str, language: str) -> InlineKeyboardMarkup:
@@ -96,3 +99,15 @@ async def open_dispatch_webapp(
         await message.answer(get_text("errors.permission_denied", language=language))
         return
     await _answer_with_webapp(message, "base.handlers.dispatch_prompt", DISPATCH_PATH, language)
+
+
+@router.message(F.text.in_(STOCK_TEXTS))
+async def open_stock_webapp(
+    message: Message, roles: list[str] | None = None, language: str = "ru", **_kwargs
+) -> None:
+    """«📦 Склад» → inline-кнопка на учётную панель в TWA (право — как у API панели)."""
+    if settings.ACCOUNTING_MODE == "off" or not roles or not has_action_roles(roles, STOCK_ACTION):
+        logger.warning("stock webapp requested without right by tg=%s", message.from_user.id)
+        await message.answer(get_text("errors.permission_denied", language=language))
+        return
+    await _answer_with_webapp(message, "base.handlers.stock_prompt", STOCK_PATH, language)

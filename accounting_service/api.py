@@ -13,7 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
 from accounting_service.models import Material, MaterialCategory, Supplier
-from accounting_service.ops import catalog, issues, purchases, receipts
+from accounting_service.ops import catalog, inventory, issues, purchases, receipts
 from accounting_service.ops.common import Actor, OpError
 
 Name = Field(min_length=1, max_length=300)
@@ -369,3 +369,87 @@ def purchase_action(purchase_id: PathId, action: Literal["submit", "approve", "r
         row = {"submit": purchases.submit, "approve": purchases.approve, "close": purchases.close}[action](
             db, who, purchase_id)
     return purchases.view(db, row)
+
+
+class InventoryLineOut(BaseModel):
+    material_id: int
+    material_name: str
+    unit: str
+    is_integer: bool
+    qty_book: Decimal
+    qty_in_requests: Decimal | None
+    qty_fact: Decimal | None
+    surplus_decision: str | None
+    surplus_price: Decimal | None
+
+
+class InventoryOut(BaseModel):
+    id: int
+    status: str
+    warehouse_id: int
+    started_by_name: str
+    started_at: datetime
+    closed_at: datetime | None
+    abort_reason: str | None
+    lines: list[InventoryLineOut]
+
+
+class InventoryStartIn(BaseModel):
+    warehouse_id: Id | None = None
+
+
+class FactIn(BaseModel):
+    material_id: Id
+    qty_fact: Decimal | None
+
+
+class FactsIn(BaseModel):
+    facts: list[FactIn] = Field(max_length=2000)
+
+
+class InRequestsIn(BaseModel):
+    material_id: Id
+    qty: Decimal = Field(ge=0)
+
+
+class SurplusDecisionIn(BaseModel):
+    material_id: Id
+    decision: Literal["post", "ignore"]
+    price: Decimal | None = None
+
+
+class InventoryPostIn(BaseModel):
+    in_requests: list[InRequestsIn] = Field(default_factory=list, max_length=2000)
+    decisions: list[SurplusDecisionIn] = Field(default_factory=list, max_length=2000)
+
+
+@router.get("/inventories", response_model=list[InventoryOut])
+def list_inventories(db: Session = DB):
+    return [inventory.view(db, row, with_lines=False) for row in inventory.list_inventories(db)]
+
+
+@router.get("/inventories/{inventory_id}", response_model=InventoryOut)
+def get_inventory(inventory_id: PathId, db: Session = DB):
+    return inventory.view(db, inventory.get(db, inventory_id))
+
+
+@router.post("/inventories", response_model=InventoryOut)
+def start_inventory(body: InventoryStartIn, who: Actor = Depends(actor), db: Session = DB):
+    return inventory.view(db, inventory.start(db, who, body.warehouse_id))
+
+
+@router.put("/inventories/{inventory_id}/facts", response_model=InventoryOut)
+def set_facts(inventory_id: PathId, body: FactsIn, who: Actor = Depends(actor), db: Session = DB):
+    return inventory.view(db, inventory.set_facts(db, who, inventory_id, body.model_dump()["facts"]))
+
+
+@router.post("/inventories/{inventory_id}/post", response_model=InventoryOut)
+def post_inventory(inventory_id: PathId, body: InventoryPostIn, who: Actor = Depends(actor), db: Session = DB):
+    in_requests = {row.material_id: row.qty for row in body.in_requests}
+    decisions = {row.material_id: row.model_dump() for row in body.decisions}
+    return inventory.view(db, inventory.post(db, who, inventory_id, in_requests, decisions))
+
+
+@router.post("/inventories/{inventory_id}/abort", response_model=InventoryOut)
+def abort_inventory(inventory_id: PathId, body: ReasonIn, who: Actor = Depends(actor), db: Session = DB):
+    return inventory.view(db, inventory.abort(db, who, inventory_id, body.reason))

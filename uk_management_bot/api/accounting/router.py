@@ -14,13 +14,15 @@ from __future__ import annotations
 import csv
 import io
 import uuid
+from decimal import Decimal
 from typing import Annotated, Literal, Optional
 
 from fastapi import APIRouter, Depends, File, HTTPException, Path, Query, Request, UploadFile
 from fastapi.responses import Response
 
 from uk_management_bot.api.accounting.schemas import (
-    AccountingStatusOut, CategoryIn, MaterialIn, MaterialPublic, ObjectIssueIn, PurchaseIn, ReasonIn, ReceiptIn,
+    AccountingStatusOut, CategoryIn, FactsIn, InventoryPostIn, MaterialIn, MaterialPublic, ObjectIssueIn,
+    PurchaseIn, ReasonIn, ReceiptIn,
     RequestNeedOut, ResolveIn, SupplierIn, UnresolvedOut, WasteDecisionIn, WasteOut,
 )
 from uk_management_bot.api.requests.materials import MaterialLinePublic
@@ -367,3 +369,67 @@ async def export_purchase(purchase_id: PathId, user: User = Depends(require_acti
                          _cell(line["qty"])])
     return Response("\ufeff" + out.getvalue(), media_type="text/csv; charset=utf-8",
                     headers={"Content-Disposition": f'attachment; filename="purchase-{purchase_id}.csv"'})
+
+
+# --- инвентаризация (3.3, design 4.1) ----------------------------------------
+
+async def _in_requests() -> dict[int, Decimal]:
+    async with AsyncSessionLocal() as db:
+        return await materials.held_by_requests(db)
+
+
+async def _with_requests(sheet: dict) -> dict:
+    """Ведомость + «сейчас в заявках» для предпросмотра сличения (фиксируется при проведении)."""
+    if sheet.get("status") == "counting":
+        held = await _in_requests()
+        for line in sheet.get("lines") or []:
+            line["qty_in_requests"] = str(held.get(line["material_id"], Decimal(0)))
+    return sheet
+
+
+@router.get("/inventories")
+async def list_inventories(user: User = Depends(require_action("accounting.stock.read"))):
+    return await service_request("GET", "/inventories", user)
+
+
+@router.get("/inventories/{inventory_id}")
+async def get_inventory(inventory_id: PathId, user: User = Depends(require_action("accounting.stock.read"))):
+    return await _with_requests(await service_request("GET", f"/inventories/{inventory_id}", user))
+
+
+@router.post("/inventories")
+@limiter.limit(WRITE_RATE_LIMIT)
+async def start_inventory(request: Request, user: User = Depends(require_action("accounting.inventory.manage"))):
+    """Старт: склад заблокирован — приход и расход закрыты до проведения или снятия."""
+    _require_live()
+    return await _with_requests(await service_request("POST", "/inventories", user, json={}))
+
+
+@router.put("/inventories/{inventory_id}/facts")
+@limiter.limit(WRITE_RATE_LIMIT)
+async def set_inventory_facts(request: Request, body: FactsIn, inventory_id: PathId,
+                              user: User = Depends(require_action("accounting.inventory.manage"))):
+    _require_live()
+    return await _with_requests(await service_request(
+        "PUT", f"/inventories/{inventory_id}/facts", user, json=body.model_dump(mode="json")))
+
+
+@router.post("/inventories/{inventory_id}/post")
+@limiter.limit(WRITE_RATE_LIMIT)
+async def post_inventory(request: Request, body: InventoryPostIn, inventory_id: PathId,
+                         user: User = Depends(require_action("accounting.inventory.post"))):
+    """Проведение: «в заявках» считает ядро в момент проведения (И14), а не клиент."""
+    _require_live()
+    held = await _in_requests()
+    command = {"in_requests": [{"material_id": mid, "qty": str(qty)} for mid, qty in held.items()],
+               **body.model_dump(mode="json")}
+    return await service_request("POST", f"/inventories/{inventory_id}/post", user, json=command)
+
+
+@router.post("/inventories/{inventory_id}/abort")
+@limiter.limit(WRITE_RATE_LIMIT)
+async def abort_inventory(request: Request, body: ReasonIn, inventory_id: PathId,
+                          user: User = Depends(require_action("accounting.inventory.unlock"))):
+    """Снять зависшую блокировку (Р54): ведомость отменяется."""
+    _require_live()
+    return await service_request("POST", f"/inventories/{inventory_id}/abort", user, json=body.model_dump())

@@ -90,6 +90,7 @@ async def lifespan(app: FastAPI):
         # «Материалы v2», design 2.1: доведение проведений, оставшихся `prepared`
         # без ответа сервиса учёта (сбой связи на шаге «Готово»).
         from uk_management_bot.database.session import AsyncSessionLocal
+        from uk_management_bot.services.request_materials import awaiting
         from uk_management_bot.services.request_materials.posting import reconcile_stale
 
         while True:
@@ -100,6 +101,12 @@ async def lifespan(app: FastAPI):
                     _logger.info("materials posting reconcile: %s stale", checked)
             except Exception:
                 _logger.exception("materials posting reconcile error")
+            try:  # И5: заявки «ждёт склад» после снятия блокировки
+                closed = await awaiting.settle(AsyncSessionLocal)
+                if closed:
+                    _logger.info("materials awaiting stock: %s closed", closed)
+            except Exception:
+                _logger.exception("materials awaiting stock error")
 
     async def _outbox_retention_loop():
         # OPS-105: purge old 'sent' outbox records daily. Sleep first so we

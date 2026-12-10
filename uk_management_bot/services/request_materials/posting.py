@@ -25,7 +25,7 @@ import json
 import logging
 import uuid
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from types import SimpleNamespace
 from typing import Optional
 
@@ -105,7 +105,8 @@ def _body(posting: MaterialPosting) -> dict:
             "lines": posting.lines, **posting.snapshot}
 
 
-async def prepare(session_factory, request_number: str, actor_id: int) -> Optional[Prepared]:
+async def prepare(session_factory, request_number: str, actor_id: int,
+                  op_date: Optional[date] = None) -> Optional[Prepared]:
     """Шаг 1: открыть posting по строкам `draft` из справочника либо продолжить
     незавершённый. None — проводить нечего (нет материалов из справочника)."""
     async with session_factory() as db:
@@ -132,7 +133,7 @@ async def prepare(session_factory, request_number: str, actor_id: int) -> Option
             lines = [{"line_id": line.line_id, "material_id": line.material_id,
                       "qty": format(line.qty, "f")} for line in drafts]
             posting = MaterialPosting(posting_id=str(uuid.uuid4()), request_number=request_number,
-                                      state="prepared", op_date=business_today(), lines=lines,
+                                      state="prepared", op_date=op_date or business_today(), lines=lines,
                                       snapshot=await _snapshot(db, request), lines_hash=_lines_hash(lines),
                                       actor_id=actor_id, sent_at=_now())
             db.add(posting)
@@ -205,7 +206,8 @@ async def send(session_factory, prepared: Prepared, actor) -> None:
     await _posted(session_factory, prepared.posting_id, result)
 
 
-async def post_for_completion(session_factory, request_number: str, actor) -> Optional[str]:
+async def post_for_completion(session_factory, request_number: str, actor,
+                              op_date: Optional[date] = None) -> Optional[str]:
     """Провести материалы перед «Выполнена»; `posting_id` для команды или None.
 
     Вне режима `live` материалы не проводятся: черновик заводится только в live,
@@ -213,7 +215,7 @@ async def post_for_completion(session_factory, request_number: str, actor) -> Op
     """
     if settings.ACCOUNTING_MODE != "live":
         return None
-    prepared = await prepare(session_factory, request_number, actor.id)
+    prepared = await prepare(session_factory, request_number, actor.id, op_date)
     if prepared is None:
         return None
     if await _state(session_factory, prepared.posting_id) == "prepared":

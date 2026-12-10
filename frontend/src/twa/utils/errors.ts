@@ -8,6 +8,7 @@ import { photosRequiredMessage } from '../../utils/photosRequired'
 const MATERIAL_ERROR_CODES = new Set([
   'insufficient_stock', 'posting_in_progress', 'accounting_unavailable', 'materials_not_posted',
   'accounting_not_live', 'integer_qty_required', 'too_many_lines', 'material_not_found', 'warehouse_locked', 'period_closed',
+  'awaiting_stock',
 ])
 // Общие коды (есть и у других экранов) — только для запросов черновика материалов.
 const MATERIAL_ONLY_ON_LINES = new Set(['invalid_qty', 'invalid_status'])

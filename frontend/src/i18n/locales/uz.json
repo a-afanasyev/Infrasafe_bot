@@ -3622,6 +3622,7 @@
           "insufficient_stock": "Omborda material yetarli emas — miqdorni kamaytiring yoki omborchidan aniqlang",
           "posting_in_progress": "Materiallar hisobdan chiqarilmoqda — bir daqiqa kuting",
           "accounting_unavailable": "Materiallar hisobi mavjud emas — keyinroq urinib ko'ring",
+          "awaiting_stock": "Omborda inventarizatsiya — suratlar saqlandi, ariza qayta sanoqdan so‘ng o‘zi yopiladi",
           "materials_not_posted": "Materiallar hisobdan chiqarilmadi — «Tayyor»ni yana bosing",
           "accounting_not_live": "Materiallar hisobi hali yoqilmagan",
           "integer_qty_required": "Bu material donalab hisoblanadi — butun son kiriting",
@@ -4525,6 +4526,7 @@
       "accounting.issues.reverse": "Materiallar hisobi: storno",
       "accounting.waste.decide": "Materiallar hisobi: qoldiq bo'laklar va chiqindilar bo'yicha qaror",
       "accounting.inventory.manage": "Materiallar hisobi: inventarizatsiya",
+      "accounting.inventory.post": "Materiallar hisobi: inventarizatsiya qaydnomasini o‘tkazish",
       "accounting.inventory.unlock": "Materiallar hisobi: ombor blokini yechish",
       "accounting.periods.close": "Materiallar hisobi: oyni yopish, dalolatnomalar, eksport",
       "accounting.reports.read": "Materiallar hisobi: registrlar va hisobotlar",
@@ -4877,6 +4879,7 @@
     "unavailable": "Materiallar hisobi mavjud emas",
     "prepareMode": "Tayyorlash rejimi: ombor amallarisiz ma'lumotnomalar",
     "tabs": {
+    "inventory": "Inventarizatsiya",
     "purchases": "Xaridlar",
     "waste": "Qoldiqlar",
       "stock": "Ombor",
@@ -4949,6 +4952,32 @@
         "request": "ariza",
         "deficit": "taqchillik",
         "stock_up": "zaxiraga"
+      }
+    },
+    "inventory": {
+      "start": "Inventarizatsiyani boshlash",
+      "startHint": "Ombor bloklanadi: qaydnoma o‘tkazilgunga qadar kirim va chiqim yopiq. Ustalarni olganlarini arizalarga kiritishga ogohlantiring.",
+      "started": "Inventarizatsiya boshlandi, ombor bloklandi",
+      "sheet": "Qaydnoma №{{id}}",
+      "locked": "Ombor bloklangan. Materialli «Tayyor» blok olingandan so‘ng o‘zi yopiladi.",
+      "book": "Hisob",
+      "inRequests": "Arizalarda",
+      "fact": "Haqiqiy",
+      "diff": "Farq",
+      "surplus": "Ortiqcha",
+      "surplusPost": "Kirim qilish",
+      "surplusIgnore": "Eski zaxira — hisobga olinmasin",
+      "price": "Birlik narxi",
+      "saveFacts": "Haqiqiyni saqlash",
+      "post": "Qaydnomani o‘tkazish",
+      "posted": "Qaydnoma o‘tkazildi, ombor ochiq",
+      "abort": "Blokni olib tashlash",
+      "abortReason": "Sababi",
+      "aborted": "Blok olindi, qaydnoma bekor qilindi",
+      "status": {
+        "counting": "Sanoq ketmoqda",
+        "posted": "O‘tkazilgan",
+        "aborted": "Bekor qilingan"
       }
     },
     "lineKind": {

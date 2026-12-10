@@ -5,9 +5,8 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import LoadingSpinner from '../../components/shared/LoadingSpinner'
 import EmptyState from '../../components/shared/EmptyState'
-import { apiClient } from '../../api/client'
 import {
-  ACCOUNTING_BASE, accountingError, fmtNumber, isDecimal, normalizeDecimal, useAccountingWrite, useMaterials,
+  ACCOUNTING_BASE, accountingHttp, inTwa, accountingError, fmtNumber, isDecimal, normalizeDecimal, useAccountingWrite, useMaterials,
   usePurchaseNeeds, usePurchases, useSuppliers, type Purchase, type PurchaseLineBody,
 } from '../../features/accounting/api'
 
@@ -137,14 +136,14 @@ function PurchaseCard({ purchase, canManage, canApprove }: { purchase: Purchase;
   })
   const exportCsv = async () => {
     try {
-      const { data } = await apiClient.get<Blob>(`${ACCOUNTING_BASE}/purchases/${purchase.id}/export.csv`,
+      const { data } = await accountingHttp().get<Blob>(`${ACCOUNTING_BASE}/purchases/${purchase.id}/export.csv`,
         { responseType: 'blob' })
       const url = URL.createObjectURL(data)
       const a = document.createElement('a')
       a.href = url
       a.download = `purchase-${purchase.id}.csv`
       a.click()
-      URL.revokeObjectURL(url)
+      setTimeout(() => URL.revokeObjectURL(url), 1000)
     } catch (err) {
       toast.error(accountingError(err, t('accounting.errors.generic'), t))
     }
@@ -232,7 +231,8 @@ function PurchaseCard({ purchase, canManage, canApprove }: { purchase: Purchase;
             {t('accounting.purchases.close')}
           </Button>
         )}
-        {canManage && purchase.status !== 'draft' && (
+        {/* в Telegram WebView скачивание blob не работает — файл поставщику только из дашборда */}
+        {canManage && purchase.status !== 'draft' && !inTwa() && (
           <Button size="sm" variant="outline" onClick={() => void exportCsv()}>{t('accounting.purchases.export')}</Button>
         )}
       </div>

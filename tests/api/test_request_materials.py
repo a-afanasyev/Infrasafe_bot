@@ -24,6 +24,7 @@ from uk_management_bot.database.models.request_material import MaterialPosting, 
 from uk_management_bot.database.models.user import User
 from uk_management_bot.services.workflow_runner import run_command_async
 from uk_management_bot.utils import constants as C
+from uk_management_bot.utils.business_time import business_date_of
 from uk_management_bot.utils.request_workflow import Action, ActionCommand, PrincipalRef, WorkflowError
 
 pytestmark = pytest.mark.asyncio
@@ -369,7 +370,6 @@ async def test_unresolved_matched_to_material_is_posted_on_execution_date(
     assert (r.json()["state"], r.json()["material_name"], r.json()["unit"]) == ("posted", "Кабель", "м")
     body = next(c[2] for c in world.calls if c[1] == "/issues/post")
     executed = (await db_session.get(Request, NUMBER)).executed_at
-    from uk_management_bot.utils.business_time import business_date_of
     assert body["op_date"] == business_date_of(executed).isoformat() and body["request_number"] == NUMBER
     assert body["posting_id"] == str(uuid.uuid5(resolve_module.RESOLVE_NS, line_id))  # повтор не спишет дважды
     async with db_session_factory() as db:
@@ -536,3 +536,123 @@ async def test_purchase_needs_and_supplier_csv(client, world, db_session, monkey
         ("Кабель", "10.000", True), ("Хомут", "4.000", True)]
     csv_text = (await client.get("/api/v2/accounting/purchases/3/export.csv")).text
     assert csv_text.splitlines()[1] == """"'=HYPERLINK(""x"")";'-1;шт;2"""
+
+
+async def test_inventory_post_sends_what_requests_hold(client, world, db_session, monkeypatch):
+    """3.3, И14: «в заявках» для сличения считает ядро в момент проведения, клиент не подставит."""
+    await _act_as(db_session, EXECUTOR_ID)
+    await _add(client, {"material_id": 5, "qty": "2.5"})
+    await _add(client, {"material_id": 5, "qty": "9", "kind": "need"})  # потребность — не на руках
+    calls = []
+
+    async def service(method, path, user, **kwargs):
+        calls.append((path, kwargs.get("json")))
+        return {"status": "posted", "lines": []}
+
+    monkeypatch.setattr(accounting_router, "service_request", service)
+    assert (await client.post("/api/v2/accounting/inventories/4/post", json={})).status_code == 403
+    db_session.add(User(id=7200, telegram_id=97200, first_name="Кладовщик", roles='["storekeeper"]',
+                        active_role="storekeeper", status="approved"))
+    db_session.add(User(id=7201, telegram_id=97201, first_name="Бухгалтер", roles='["material_accountant"]',
+                        active_role="material_accountant", status="approved"))
+    await db_session.commit()
+    await _act_as(db_session, 7200)
+    denied = await client.post("/api/v2/accounting/inventories/4/post", json={})
+    assert denied.status_code == 403  # кладовщик считает, проводит бухгалтер (design 4.1)
+    await _act_as(db_session, 7201)
+    r = await client.post("/api/v2/accounting/inventories/4/post", json={
+        "in_requests": [{"material_id": 5, "qty": "0"}],
+        "decisions": [{"material_id": 6, "decision": "ignore"}]})
+    assert r.status_code == 200, r.text
+    assert calls[-1] == ("/inventories/4/post", {
+        "in_requests": [{"material_id": 5, "qty": "2.500"}],
+        "decisions": [{"material_id": 6, "decision": "ignore", "price": None}]})
+    abort = await client.post("/api/v2/accounting/inventories/4/abort", json={"reason": "зависла"})
+    assert abort.status_code == 403  # снимает блокировку менеджер (Р54)
+
+
+async def test_awaiting_stock_closes_after_unlock_with_press_time(client, world, db_session, db_session_factory,
+                                                                  monkeypatch):
+    """И5/И13: «Готово» при инвентаризации — «ждёт склад»; после снятия блокировки
+    материалы проводятся датой нажатия, заявка «Выполнена» с временем нажатия."""
+    import uk_management_bot.services.workflow_notifications as notifications
+    from uk_management_bot.services import executor_completion
+    from uk_management_bot.services.request_materials import awaiting
+
+    async def no_notify(*args, **kwargs):
+        return None
+
+    monkeypatch.setattr(notifications, "dispatch_notify_intents_detached", no_notify)
+    await _act_as(db_session, EXECUTOR_ID)
+    await _add(client, {"material_id": 5, "qty": "2"})
+    world.refuse = {"code": "warehouse_locked"}
+    with pytest.raises(executor_completion.CompletionRefused, match="awaiting_stock"):
+        await executor_completion._post_materials(db_session_factory, NUMBER, EXECUTOR_ID)
+    pressed = datetime.now(timezone.utc) - timedelta(days=1)  # нажатие было вчера
+    async with db_session_factory() as db:
+        request = await db.get(Request, NUMBER)
+        assert request.awaiting_stock_at is not None and request.status == C.REQUEST_STATUS_IN_PROGRESS
+        assert request.awaiting_stock_by == EXECUTOR_ID
+        request.awaiting_stock_at = pressed
+        await db.commit()
+
+    assert await awaiting.settle(db_session_factory) == 0  # склад ещё закрыт — ждём
+    async with db_session_factory() as db:
+        assert (await db.get(Request, NUMBER)).awaiting_stock_by == EXECUTOR_ID  # пометка возвращена
+    world.refuse = None
+    assert await awaiting.settle(db_session_factory) == 1
+    async with db_session_factory() as db:
+        request = await db.get(Request, NUMBER)
+        assert request.status == C.REQUEST_STATUS_EXECUTED and request.awaiting_stock_at is None
+        assert request.executed_at.replace(tzinfo=timezone.utc) == pressed
+    body = [c[2] for c in world.calls if c[1] == "/issues/post"][-1]
+    assert body["op_date"] == business_date_of(pressed).isoformat()
+
+
+async def test_awaiting_stock_gives_up_on_shortage(client, world, db_session, db_session_factory):
+    from uk_management_bot.services.request_materials import awaiting
+
+    await _act_as(db_session, EXECUTOR_ID)
+    await _add(client, {"material_id": 5, "qty": "2"})
+    request = await db_session.get(Request, NUMBER)
+    request.awaiting_stock_at, request.awaiting_stock_by = datetime.now(timezone.utc), EXECUTOR_ID
+    await db_session.commit()
+    world.refuse = {"code": "insufficient_stock", "material_id": 5, "available": "1"}
+    assert await awaiting.settle(db_session_factory) == 0
+    async with db_session_factory() as db:
+        request = await db.get(Request, NUMBER)
+        assert request.awaiting_stock_at is None and request.status == C.REQUEST_STATUS_IN_PROGRESS
+        note = (await db.execute(select(RequestComment.comment_text).where(
+            RequestComment.request_number == NUMBER))).scalar_one()
+    assert note == "Заявка ждала склад, но не закрылась: insufficient_stock"
+
+
+async def test_awaiting_stock_not_closed_by_reassigned_executor(client, world, db_session, db_session_factory):
+    """Сек-ревью 3.3: заявку переназначили, пока склад был закрыт — новый исполнитель её не закрывает."""
+    from uk_management_bot.services.request_materials import awaiting
+
+    request = await db_session.get(Request, NUMBER)
+    request.awaiting_stock_at, request.awaiting_stock_by = datetime.now(timezone.utc), EXECUTOR_ID + 1
+    await db_session.commit()
+    assert await awaiting.settle(db_session_factory) == 0
+    async with db_session_factory() as db:
+        request = await db.get(Request, NUMBER)
+        assert request.status == C.REQUEST_STATUS_IN_PROGRESS and request.awaiting_stock_at is None
+    assert not [c for c in world.calls if c[1] == "/issues/post"]
+
+
+async def test_awaiting_stock_unexpected_error_keeps_mark(world, db_session, db_session_factory, monkeypatch):
+    """Ревью 3.4: сбой доведения (не отказ сервиса) — пометка возвращается, цикл не падает."""
+    from uk_management_bot.services.request_materials import awaiting
+    from uk_management_bot.services.request_materials import posting as materials_posting
+
+    async def boom(*args, **kwargs):
+        raise RuntimeError("db down")
+
+    monkeypatch.setattr(materials_posting, "post_for_completion", boom)
+    request = await db_session.get(Request, NUMBER)
+    request.awaiting_stock_at, request.awaiting_stock_by = datetime.now(timezone.utc), EXECUTOR_ID
+    await db_session.commit()
+    assert await awaiting.settle(db_session_factory) == 0
+    async with db_session_factory() as db:
+        assert (await db.get(Request, NUMBER)).awaiting_stock_by == EXECUTOR_ID

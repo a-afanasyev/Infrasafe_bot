@@ -37,6 +37,7 @@ import httpx
 
 from uk_management_bot.integrations import get_media_client
 from uk_management_bot.services import completion_idempotency as idem
+from uk_management_bot.services.request_materials import awaiting as awaiting_stock
 from uk_management_bot.services.request_materials import posting as materials_posting
 from uk_management_bot.services.request_materials.close import MaterialsNotPosted
 from uk_management_bot.services.request_media_markers import extract_media_id
@@ -142,6 +143,9 @@ async def _post_materials(session_factory, request_number: str, executor_id: int
         actor = await materials_posting.actor_of(session_factory, executor_id)
         return await materials_posting.post_for_completion(session_factory, request_number, actor)
     except materials_posting.PostingRefused as exc:
+        if exc.code == "warehouse_locked":  # И5: заявка закроется сама после инвентаризации
+            await awaiting_stock.mark(session_factory, request_number, executor_id)
+            raise CompletionRefused("awaiting_stock", 409) from None
         raise CompletionRefused(exc.code, exc.http_status) from None
 
 

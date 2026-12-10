@@ -130,6 +130,14 @@
       "superadmin_only": false,
       "title": "Учёт материалов: инвентаризация"
     },
+    "accounting.inventory.post": {
+      "roles": [
+        "material_accountant"
+      ],
+      "approved_only": true,
+      "superadmin_only": false,
+      "title": "Учёт материалов: провести ведомость инвентаризации"
+    },
     "accounting.inventory.unlock": {
       "roles": [
         "manager"

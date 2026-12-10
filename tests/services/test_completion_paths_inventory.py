@@ -21,6 +21,7 @@ EXPECTED = {
     # PATCH статуса (api/requests/router.py) команду не называет: статус →
     # команда выводит канон (LegacyStatusIntent), исполняет run_command_async.
     "services/executor_completion.py": "«Готово» (API и бот-фото) → preflight + run_command_async",
+    "services/request_materials/awaiting.py": "«ждёт склад»: «Готово» после инвентаризации → run_command_async",
     "handlers/requests/executor.py": "бот исполнителя → _photo_facts_or_error + sync(photos=)",
     "handlers/admin/actions.py": "бот менеджера → photo_facts_for + sync(photos=)",
     "keyboards/admin.py": "кнопка mgr_complete_ → handlers/admin/actions.py",

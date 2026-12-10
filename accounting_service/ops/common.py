@@ -27,6 +27,9 @@ DEFAULT_POSTING_RULES = (
     ("issue", "object", "2010", "1010"),
     ("issue", "general", "2510", "1010"),
     ("issue", "waste", "2010", "1010"),
+    # Инвентаризация (НСБУ: 5910 — недостачи и потери, 9390 — прочие доходы); счета подтверждает бухгалтер.
+    ("issue", "shortage", "5910", "1010"),
+    ("receipt", "surplus", "1010", "9390"),
 )
 DEFAULT_WAREHOUSE = "Основной склад"
 
@@ -140,10 +143,10 @@ def ensure_defaults(db: Session) -> None:
 
     `ON CONFLICT DO NOTHING`: несколько воркеров стартуют одновременно, и
     второй не должен падать на уникальности. Правило, которое бухгалтер уже
-    поменял, не перезаписывается — вставляются только отсутствующие пары."""
+    поменял, не перезаписывается — вставляются только отсутствующие пары
+    (поэтому удалённая пара по умолчанию вернётся при следующем старте)."""
     if db.execute(select(Warehouse.id).limit(1)).first() is None:
         db.execute(_insert(db, Warehouse).values(name=DEFAULT_WAREHOUSE).on_conflict_do_nothing())
-    if db.execute(select(PostingRule.id).limit(1)).first() is None:
-        db.execute(_insert(db, PostingRule).values([
-            {"op_type": t, "purpose": p, "debit": d, "credit": c} for t, p, d, c in DEFAULT_POSTING_RULES
-        ]).on_conflict_do_nothing())
+    db.execute(_insert(db, PostingRule).values([
+        {"op_type": t, "purpose": p, "debit": d, "credit": c} for t, p, d, c in DEFAULT_POSTING_RULES
+    ]).on_conflict_do_nothing())

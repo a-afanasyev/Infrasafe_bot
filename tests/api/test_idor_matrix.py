@@ -442,6 +442,9 @@ STAFF_WIDE_ACTIONS = frozenset({
     "accounting.panel", "accounting.stock.read", "accounting.catalog.manage", "accounting.receipts.post",
     "accounting.issues.object", "accounting.issues.reverse", "accounting.issues.resolve", "accounting.waste.decide",
     "requests.cost_bearer.set",
+    # Закупки и инвентаризация (этап 3) — документы склада площадки, владельца-жителя нет.
+    "accounting.purchases.manage", "accounting.purchases.approve",
+    "accounting.inventory.manage", "accounting.inventory.post", "accounting.inventory.unlock",
 })
 
 

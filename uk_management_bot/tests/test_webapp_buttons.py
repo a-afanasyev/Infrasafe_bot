@@ -215,3 +215,47 @@ def test_dispatch_button_text_routes_to_webapp_handler(lang):
         roles=["dispatcher"], user=None, user_status="approved", active_role="dispatcher",
     )
     assert winner == (H, "open_dispatch_webapp"), winner
+
+
+# ─── Склад: учётная панель в TWA (/twa/stock, материалы v2 3.4) ─────────────
+
+STOCK_KEY = "base.handlers.btn_stock"
+
+
+@pytest.mark.parametrize("mode,roles,shown", [
+    ("live", ["executor", "storekeeper"], True),
+    ("prepare", ["executor", "material_accountant"], True),
+    ("off", ["executor", "storekeeper"], False),       # учёт выключен — кнопки нет
+    ("live", ["executor"], False),                      # нет права панели
+])
+def test_stock_button(monkeypatch, mode, roles, shown):
+    from uk_management_bot.keyboards import base as keyboards_base
+
+    monkeypatch.setattr(keyboards_base.settings, "ACCOUNTING_MODE", mode)  # через потребителя — см. фикстуру
+    kb = get_main_keyboard_for_role("executor", roles, "approved", language="ru")
+    assert (get_text(STOCK_KEY, language="ru") in [b.text for b in _reply_buttons(kb)]) is shown
+
+
+@pytest.mark.asyncio
+async def test_stock_text_answers_with_inline_webapp_button_only_with_right(monkeypatch):
+    from uk_management_bot.handlers import webapp_buttons
+    from uk_management_bot.handlers.webapp_buttons import open_stock_webapp
+
+    monkeypatch.setattr(webapp_buttons.settings, "ACCOUNTING_MODE", "live")
+    msg = _message(get_text(STOCK_KEY, language="ru"))
+    await open_stock_webapp(msg, roles=["storekeeper"], language="ru")
+    markup = msg.answer.call_args.kwargs["reply_markup"]
+    assert [b.web_app.url for b in _inline_buttons(markup) if b.web_app] == [f"{FRONTEND}/uk/twa/stock"]
+
+    denied = _message(get_text(STOCK_KEY, language="ru"))
+    await open_stock_webapp(denied, roles=["executor"], language="ru")
+    assert denied.answer.call_args.args[0] == get_text("errors.permission_denied", language="ru")
+
+
+@pytest.mark.parametrize("lang", ["ru", "uz"])
+def test_stock_button_text_routes_to_webapp_handler(lang):
+    winner = resolve_ctx(
+        _main_routers(), make_message(get_text(STOCK_KEY, language=lang)), "message",
+        roles=["storekeeper"], user=None, user_status="approved", active_role="executor",
+    )
+    assert winner == (H, "open_stock_webapp"), winner

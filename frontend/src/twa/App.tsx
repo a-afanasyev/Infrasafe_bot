@@ -36,6 +36,7 @@ import InspectorCreatePage from './pages/inspector/CreatePage'
 
 // Диспетчер: заявка по телефону
 import DispatchPage from './pages/dispatch/DispatchPage'
+import StockPage from './pages/stock/StockPage'
 
 // Executor pages
 import TasksPage from './pages/executor/TasksPage'
@@ -136,6 +137,8 @@ function TWAContent() {
 
         {/* Диспетчер — приём заявки по телефону; открывается кнопкой бота. */}
         <Route path="/dispatch" element={<RoleGuard required="dispatcher" fallback="/twa"><DispatchPage /></RoleGuard>} />
+        {/* Склад (учёт материалов 3.4): гейт по праву accounting.panel внутри страницы. */}
+        {import.meta.env.VITE_ACCOUNTING_ENABLED === 'true' && <Route path="/stock" element={<StockPage />} />}
 
         {/* Executor routes — wrapped in RoleGuard (TWA-12) so an applicant
             opening /twa/exec/* gets sent back to /twa/app rather than seeing

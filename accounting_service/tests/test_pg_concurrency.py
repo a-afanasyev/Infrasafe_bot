@@ -31,8 +31,10 @@ def client():
     # Чистка — владельцем: у рантайм-роли нет DELETE на операции (append-only).
     engine = create_engine(OWNER_URL)
     with engine.begin() as db:
+        db.execute(text("UPDATE warehouses SET inventory_lock_id = NULL"))
         db.execute(text("TRUNCATE ledger_entries, issue_allocations, issues, issue_postings, batches, "
-                        "receipt_docs, materials, material_categories, periods, audit_log CASCADE"))
+                        "receipt_docs, inventory_lines, inventories, purchase_lines, purchases, materials, "
+                        "material_categories, periods, audit_log CASCADE"))
     engine.dispose()
 
 
@@ -99,3 +101,25 @@ def test_reversal_against_posting(client, material):
     assert reversal.status_code == 200
     # Списание прошло, только если сторно успело вернуть штуку раньше.
     assert stock_of(client, material) == ("0" if post.status_code == 200 else "1.000")
+
+
+def test_inventory_start_against_posting(client, material):
+    """3.3: списание либо успело до блокировки (и ведомость его видит), либо отказано."""
+    start, post = race(client, ("/v1/inventories", {"json": {}}), body(material))
+    assert start.status_code == 200, start.text
+    book = {line["material_id"]: line["qty_book"] for line in start.json()["lines"]}[material]
+    if post.status_code == 200:
+        assert book == "0.000"
+    else:
+        assert post.json()["detail"]["code"] == "warehouse_locked" and book == "1.000"
+    aborted = client.post(f"/v1/inventories/{start.json()['id']}/abort", json={"reason": "тест гонки"})
+    assert aborted.status_code == 200, aborted.text
+
+
+def test_purchase_draft_edit_replaces_lines(client, material):
+    """Рантайм-роль может заменить позиции черновика (DELETE на purchase_lines, accounting_0002)."""
+    line = {"material_id": material, "qty": "1", "source_kind": "stock_up"}
+    draft = client.post("/v1/purchases", json={"lines": [line]}).json()
+    edited = client.put(f"/v1/purchases/{draft['id']}", json={"lines": [{**line, "qty": "2"}]})
+    assert edited.status_code == 200, edited.text
+    assert [ln["qty"] for ln in edited.json()["lines"]] == ["2.000"]

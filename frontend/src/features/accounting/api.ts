@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { useTranslation } from 'react-i18next'
 import { apiClient } from '../../api/client'
+import { twaClient } from '../../twa/twaClient'
 import { safeErrorMessage } from '../../utils/errorMessage'
 
 /**
@@ -10,6 +11,10 @@ import { safeErrorMessage } from '../../utils/errorMessage'
  */
 
 export const ACCOUNTING_BASE = '/api/v2/accounting'
+
+/** Панель открыта и в дашборде, и в TWA (склад, 3.4): у каждого свой клиент и токен. */
+export const inTwa = () => window.location.pathname.startsWith(`${import.meta.env.BASE_URL.replace(/\/$/, '')}/twa/`)
+export const accountingHttp = () => (inTwa() ? twaClient : apiClient)
 
 /** Ввод количества/суммы: запятая → точка; только неотрицательное число без «1e3»/минуса. */
 export const normalizeDecimal = (raw: string) => raw.trim().replace(',', '.')
@@ -82,7 +87,7 @@ export function accountingError(error: unknown, fallback: string, t?: (key: stri
   return known || safeErrorMessage(error, fallback)
 }
 
-const get = <T,>(path: string) => () => apiClient.get<T>(`${ACCOUNTING_BASE}${path}`).then((r) => r.data)
+const get = <T,>(path: string) => () => accountingHttp().get<T>(`${ACCOUNTING_BASE}${path}`).then((r) => r.data)
 
 export const useAccountingStatus = () =>
   useQuery({ queryKey: ['accounting', 'status'], queryFn: get<AccountingStatus>('/status'), retry: false })
@@ -104,7 +109,7 @@ export function useAccountingWrite<TBody>(method: 'post' | 'put', path: (body: T
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (body: TBody) => apiClient[method](`${ACCOUNTING_BASE}${path(body)}`, body).then((r) => r.data),
+    mutationFn: (body: TBody) => accountingHttp()[method](`${ACCOUNTING_BASE}${path(body)}`, body).then((r) => r.data),
     onSuccess: () => {
       toast.success(t(okKey))
       void queryClient.invalidateQueries({ queryKey: ['accounting'] })
@@ -154,7 +159,7 @@ export interface WasteDecision {
 export async function uploadAttachment(file: File): Promise<number> {
   const form = new FormData()
   form.append('file', file)
-  const { data } = await apiClient.post<{ media_id: number }>(`${ACCOUNTING_BASE}/attachments`, form)
+  const { data } = await accountingHttp().post<{ media_id: number }>(`${ACCOUNTING_BASE}/attachments`, form)
   return data.media_id
 }
 
@@ -173,7 +178,7 @@ const requestBase = (n: string) => `/api/v2/requests/${encodeURIComponent(n)}`
 export const useRequestMaterialLines = (requestNumber: string, enabled: boolean) =>
   useQuery({
     queryKey: ['accounting-request-lines', requestNumber],
-    queryFn: () => apiClient.get<RequestMaterialLine[]>(`${requestBase(requestNumber)}/materials`).then((r) => r.data),
+    queryFn: () => accountingHttp().get<RequestMaterialLine[]>(`${requestBase(requestNumber)}/materials`).then((r) => r.data),
     enabled,
   })
 
@@ -181,7 +186,7 @@ export const useCostBearer = (requestNumber: string, enabled: boolean) =>
   useQuery({
     queryKey: ['request-cost-bearer', requestNumber],
     queryFn: () =>
-      apiClient.get<{ cost_bearer: string }>(`${requestBase(requestNumber)}/cost-bearer`).then((r) => r.data),
+      accountingHttp().get<{ cost_bearer: string }>(`${requestBase(requestNumber)}/cost-bearer`).then((r) => r.data),
     enabled,
   })
 
@@ -189,7 +194,7 @@ export function useSetCostBearer(requestNumber: string) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (value: string) => apiClient.put(`${requestBase(requestNumber)}/cost-bearer`, { cost_bearer: value }),
+    mutationFn: (value: string) => accountingHttp().put(`${requestBase(requestNumber)}/cost-bearer`, { cost_bearer: value }),
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['request-cost-bearer', requestNumber] }),
     onError: (err) => toast.error(accountingError(err, t('accounting.errors.generic'), t)),
   })
@@ -200,7 +205,7 @@ export function useReverseIssue(requestNumber: string, onDone: () => void) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: ({ id, reason }: { id: number; reason: string }) =>
-      apiClient.post(`${ACCOUNTING_BASE}/issues/${id}/reverse`, { reason }),
+      accountingHttp().post(`${ACCOUNTING_BASE}/issues/${id}/reverse`, { reason }),
     onSuccess: () => {
       onDone()
       toast.success(t('accounting.reversed'))
@@ -251,3 +256,26 @@ export const usePurchases = (status?: Purchase['status']) =>
     queryFn: get<Purchase[]>(status ? `/purchases?status=${status}` : '/purchases') })
 export const usePurchaseNeeds = () =>
   useQuery({ queryKey: ['accounting', 'purchase-needs'], queryFn: get<PurchaseNeeds>('/purchases/needs') })
+
+export interface InventoryLine {
+  material_id: number
+  material_name: string
+  unit: string
+  is_integer: boolean
+  qty_book: string
+  qty_in_requests: string | null
+  qty_fact: string | null
+}
+
+export interface Inventory {
+  id: number
+  status: 'counting' | 'posted' | 'aborted'
+  started_by_name: string
+  abort_reason: string | null
+  lines: InventoryLine[]
+}
+
+export const useInventories = () =>
+  useQuery({ queryKey: ['accounting', 'inventories'], queryFn: get<Inventory[]>('/inventories') })
+export const useInventory = (id: number) =>
+  useQuery({ queryKey: ['accounting', 'inventory', id], queryFn: get<Inventory>(`/inventories/${id}`) })

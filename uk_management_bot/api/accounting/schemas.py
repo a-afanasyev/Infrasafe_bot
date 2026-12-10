@@ -159,3 +159,22 @@ class RequestNeedOut(BaseModel):
     unit: Optional[str]
     qty: Decimal
     ordered: bool
+
+
+class FactIn(BaseModel):
+    material_id: Id
+    qty_fact: Optional[Decimal] = None
+
+
+class FactsIn(BaseModel):
+    facts: list[FactIn] = Field(min_length=1, max_length=2000)
+
+
+class SurplusDecisionIn(BaseModel):
+    material_id: Id
+    decision: Literal["post", "ignore"]
+    price: Optional[Decimal] = None
+
+
+class InventoryPostIn(BaseModel):
+    decisions: list[SurplusDecisionIn] = Field(default_factory=list, max_length=2000)

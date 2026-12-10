@@ -197,6 +197,9 @@ _ACTIONS: tuple[Action, ...] = (
     _action("accounting.waste.decide", {_EN, _M, _MA}, "Учёт материалов: решение по обрезкам и отходам",
             approved_only=True),
     _action("accounting.inventory.manage", {_SK, _MA}, "Учёт материалов: инвентаризация", approved_only=True),
+    # Кладовщик считает, бухгалтер проводит (design 4.1): цену излишка ставит бухгалтер.
+    _action("accounting.inventory.post", {_MA}, "Учёт материалов: провести ведомость инвентаризации",
+            approved_only=True),
     _action("accounting.inventory.unlock", {_M}, "Учёт материалов: снять блокировку склада",
             approved_only=True),
     _action("accounting.periods.close", {_MA}, "Учёт материалов: закрытие месяца, акты, выгрузка",

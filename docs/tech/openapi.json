@@ -7241,6 +7241,54 @@
         "title": "ExecutorRow",
         "type": "object"
       },
+      "FactIn": {
+        "properties": {
+          "material_id": {
+            "exclusiveMaximum": 2147483648.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Material Id",
+            "type": "integer"
+          },
+          "qty_fact": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Qty Fact"
+          }
+        },
+        "required": [
+          "material_id"
+        ],
+        "title": "FactIn",
+        "type": "object"
+      },
+      "FactsIn": {
+        "properties": {
+          "facts": {
+            "items": {
+              "$ref": "#/components/schemas/FactIn"
+            },
+            "maxItems": 2000,
+            "minItems": 1,
+            "title": "Facts",
+            "type": "array"
+          }
+        },
+        "required": [
+          "facts"
+        ],
+        "title": "FactsIn",
+        "type": "object"
+      },
       "FeedbackDetailOut": {
         "properties": {
           "author_name": {
@@ -7799,6 +7847,20 @@
           "created"
         ],
         "title": "InboxOut",
+        "type": "object"
+      },
+      "InventoryPostIn": {
+        "properties": {
+          "decisions": {
+            "items": {
+              "$ref": "#/components/schemas/SurplusDecisionIn"
+            },
+            "maxItems": 2000,
+            "title": "Decisions",
+            "type": "array"
+          }
+        },
+        "title": "InventoryPostIn",
         "type": "object"
       },
       "KanbanColumn": {
@@ -14873,6 +14935,45 @@
         "title": "SupplierIn",
         "type": "object"
       },
+      "SurplusDecisionIn": {
+        "properties": {
+          "decision": {
+            "enum": [
+              "post",
+              "ignore"
+            ],
+            "title": "Decision",
+            "type": "string"
+          },
+          "material_id": {
+            "exclusiveMaximum": 2147483648.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Material Id",
+            "type": "integer"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price"
+          }
+        },
+        "required": [
+          "material_id",
+          "decision"
+        ],
+        "title": "SurplusDecisionIn",
+        "type": "object"
+      },
       "TWALogin": {
         "properties": {
           "init_data": {
@@ -17537,6 +17638,273 @@
           }
         ],
         "summary": "Update Category",
+        "tags": [
+          "accounting"
+        ]
+      }
+    },
+    "/api/v2/accounting/inventories": {
+      "get": {
+        "operationId": "list_inventories_api_v2_accounting_inventories_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Inventories",
+        "tags": [
+          "accounting"
+        ]
+      },
+      "post": {
+        "description": "Старт: склад заблокирован — приход и расход закрыты до проведения или снятия.",
+        "operationId": "start_inventory_api_v2_accounting_inventories_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Start Inventory",
+        "tags": [
+          "accounting"
+        ]
+      }
+    },
+    "/api/v2/accounting/inventories/{inventory_id}": {
+      "get": {
+        "operationId": "get_inventory_api_v2_accounting_inventories__inventory_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "inventory_id",
+            "required": true,
+            "schema": {
+              "exclusiveMaximum": 2147483648,
+              "exclusiveMinimum": 0,
+              "title": "Inventory Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Inventory",
+        "tags": [
+          "accounting"
+        ]
+      }
+    },
+    "/api/v2/accounting/inventories/{inventory_id}/abort": {
+      "post": {
+        "description": "Снять зависшую блокировку (Р54): ведомость отменяется.",
+        "operationId": "abort_inventory_api_v2_accounting_inventories__inventory_id__abort_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "inventory_id",
+            "required": true,
+            "schema": {
+              "exclusiveMaximum": 2147483648,
+              "exclusiveMinimum": 0,
+              "title": "Inventory Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReasonIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Abort Inventory",
+        "tags": [
+          "accounting"
+        ]
+      }
+    },
+    "/api/v2/accounting/inventories/{inventory_id}/facts": {
+      "put": {
+        "operationId": "set_inventory_facts_api_v2_accounting_inventories__inventory_id__facts_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "inventory_id",
+            "required": true,
+            "schema": {
+              "exclusiveMaximum": 2147483648,
+              "exclusiveMinimum": 0,
+              "title": "Inventory Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FactsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Set Inventory Facts",
+        "tags": [
+          "accounting"
+        ]
+      }
+    },
+    "/api/v2/accounting/inventories/{inventory_id}/post": {
+      "post": {
+        "description": "Проведение: «в заявках» считает ядро в момент проведения (И14), а не клиент.",
+        "operationId": "post_inventory_api_v2_accounting_inventories__inventory_id__post_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "inventory_id",
+            "required": true,
+            "schema": {
+              "exclusiveMaximum": 2147483648,
+              "exclusiveMinimum": 0,
+              "title": "Inventory Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InventoryPostIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Post Inventory",
         "tags": [
           "accounting"
         ]

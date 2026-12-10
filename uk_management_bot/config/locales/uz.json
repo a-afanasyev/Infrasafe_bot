@@ -2427,6 +2427,8 @@
     "handlers": {
       "admin_password_prompt": "<b>Administrator tayinlash</b>\n\nMenejer huquqlarini olish uchun administrator parolini kiriting:",
       "bot_restarted": "Bot qayta ishga tushirildi!",
+      "btn_stock": "📦 Ombor",
+      "stock_prompt": "📦 Ombor — quyidagi tugmani bosing:",
       "btn_dispatch": "📞 Qo'ng'iroq bo'yicha ariza",
       "dispatch_prompt": "📞 Qo'ng'iroq bo'yicha ariza — quyidagi tugmani bosing:",
       "btn_meter_entry": "📊 Ko'rsatkich kiritish",

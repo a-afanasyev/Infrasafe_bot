@@ -16,8 +16,9 @@ import UnresolvedTab from './UnresolvedTab'
 import WasteTab from './WasteTab'
 import ObjectIssueTab from './ObjectIssueTab'
 import PurchasesTab from './PurchasesTab'
+import InventoryTab from './InventoryTab'
 
-type Tab = 'stock' | 'catalog' | 'receipt' | 'purchases' | 'unresolved' | 'object' | 'waste'
+type Tab = 'stock' | 'catalog' | 'receipt' | 'purchases' | 'inventory' | 'unresolved' | 'object' | 'waste'
 const fmt = fmtNumber
 const cell = 'px-3 py-2 text-sm text-text-primary'
 
@@ -26,10 +27,11 @@ const cell = 'px-3 py-2 text-sm text-text-primary'
  * фото накладной. Вход — `accounting.panel`; кладовщику и бухгалтеру
  * `dashboard.use` не нужен. Кнопки — по действиям, решает сервер.
  */
-export default function AccountingPage() {
+export default function AccountingPage({ actions: given }: { actions?: string[] } = {}) {
   const { t } = useTranslation()
   usePageTitle(t('accounting.title'))
-  const actions = useAuthStore((s) => s.user?.actions)
+  const stored = useAuthStore((s) => s.user?.actions)
+  const actions = given ?? stored  // в TWA (склад) — из профиля
   const status = useAccountingStatus()
   const canStock = hasAction(actions, 'accounting.stock.read')
   const canCatalog = hasAction(actions, 'accounting.catalog.manage')
@@ -39,6 +41,9 @@ export default function AccountingPage() {
   const canObject = hasAction(actions, 'accounting.issues.object')
   const canPurchase = hasAction(actions, 'accounting.purchases.manage')
   const canApprove = hasAction(actions, 'accounting.purchases.approve')
+  const canInventory = hasAction(actions, 'accounting.inventory.manage')
+  const canUnlock = hasAction(actions, 'accounting.inventory.unlock')
+  const canPostInventory = hasAction(actions, 'accounting.inventory.post')
   const [tab, setTab] = useState<Tab>(canStock ? 'stock' : 'catalog')
 
   if (status.isLoading) return <LoadingSpinner />
@@ -51,6 +56,7 @@ export default function AccountingPage() {
     ...(live ? [
       ...(canReceipt ? ['receipt' as const] : []),
       ...(canStock && (canPurchase || canApprove) ? ['purchases' as const] : []),
+      ...(canStock && (canInventory || canUnlock || canPostInventory) ? ['inventory' as const] : []),
       ...(canObject ? ['object' as const] : []),
       ...(canResolve ? ['unresolved' as const] : []), ...(canWaste ? ['waste' as const] : []),
     ] : []),
@@ -74,6 +80,7 @@ export default function AccountingPage() {
       {tab === 'catalog' && <CatalogTab canEdit={canCatalog} />}
       {tab === 'receipt' && canReceipt && live && <ReceiptTab />}
       {tab === 'purchases' && canStock && live && <PurchasesTab canManage={canPurchase} canApprove={canApprove} />}
+      {tab === 'inventory' && canStock && live && <InventoryTab canManage={canInventory} canPost={canPostInventory} canUnlock={canUnlock} />}
       {tab === 'object' && canObject && live && (
         <ObjectIssueTab canBackdate={hasAction(actions, 'accounting.issues.backdate')} canAttach={canReceipt} />
       )}

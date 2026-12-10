@@ -143,6 +143,21 @@ async def list_lines(db, request_number: str) -> list[RequestMaterialLine]:
         .order_by(RequestMaterialLine.created_at, RequestMaterialLine.line_id))).scalars())
 
 
+async def held_by_requests(db, exclude_request: Optional[str] = None) -> dict[int, Decimal]:
+    """Внесено в незакрытые заявки по материалам: свободный остаток мастера и
+    сличение инвентаризации (И14). Черновик отменённой/закрытой заявки не держит."""
+    query = (select(RequestMaterialLine.material_id, func.sum(RequestMaterialLine.qty))
+             .join(Request, Request.request_number == RequestMaterialLine.request_number)
+             .where(RequestMaterialLine.kind == "used",  # потребность остаток не держит
+                    RequestMaterialLine.state.in_(LINE_OPEN_STATES),
+                    RequestMaterialLine.material_id.is_not(None),
+                    or_(RequestMaterialLine.state != "draft", status_in_clause(EDITABLE_STATUSES)))
+             .group_by(RequestMaterialLine.material_id))
+    if exclude_request:
+        query = query.where(RequestMaterialLine.request_number != exclude_request)
+    return {mid: Decimal(str(qty)) for mid, qty in (await db.execute(query)).all()}
+
+
 async def catalog_for_executor(session_factory, user, request_number: Optional[str]) -> list[CatalogItem]:
     """Свободный остаток = склад − черновики других незакрытых заявок (развилка 8).
     Жёсткой брони нет: окончательная проверка — при проведении (Р24)."""
@@ -150,19 +165,10 @@ async def catalog_for_executor(session_factory, user, request_number: Optional[s
     items = await service_request("GET", "/materials", user, params={"active_only": "true"})
     stock = {row["material_id"]: Decimal(row["qty"]) for row in await service_request("GET", "/stock", user)}
     async with session_factory() as db:
-        # Черновик отменённой/закрытой заявки остаток не держит (иначе занижен навсегда).
-        query = (select(RequestMaterialLine.material_id, func.sum(RequestMaterialLine.qty))
-                 .join(Request, Request.request_number == RequestMaterialLine.request_number)
-                 .where(RequestMaterialLine.kind == "used",  # потребность остаток не держит
-                        RequestMaterialLine.state.in_(LINE_OPEN_STATES),
-                        RequestMaterialLine.material_id.is_not(None),
-                        or_(RequestMaterialLine.state != "draft", status_in_clause(EDITABLE_STATUSES)))
-                 .group_by(RequestMaterialLine.material_id))
         own = request_number and await db.scalar(select(Request.request_number).where(
             Request.request_number == request_number, Request.executor_id == user.id))
-        if own:  # своё не вычитаем; чужой номер ничего не меняет (не раскрываем чужой черновик)
-            query = query.where(RequestMaterialLine.request_number != request_number)
-        held = {mid: Decimal(str(qty)) for mid, qty in (await db.execute(query)).all()}
+        # своё не вычитаем; чужой номер ничего не меняет (не раскрываем чужой черновик)
+        held = await held_by_requests(db, exclude_request=request_number if own else None)
     return [CatalogItem(id=item["id"], name=item["name"], unit=item["unit"], is_integer=item["is_integer"],
                         free_qty=max(stock.get(item["id"], Decimal(0)) - held.get(item["id"], Decimal(0)),
                                      Decimal(0)))

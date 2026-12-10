@@ -177,6 +177,10 @@ class Request(Base):
     # За чей счёт материалы (Р46): uk / resident / contractor_warranty. Ставит
     # менеджер (`requests.cost_bearer.set`); уходит в операции сервиса учёта.
     cost_bearer = Column(String(30), nullable=False, default="uk", server_default="uk")
+    # «Ждёт склад» (И5, alembic 044): момент «Готово» при идущей инвентаризации;
+    # заявка закроется сама этим временем после снятия блокировки.
+    awaiting_stock_at = Column(DateTime(timezone=True), nullable=True)
+    awaiting_stock_by = Column(Integer, nullable=True)  # нажавший исполнитель: закрывает только он
     # ARCH-010: версия статуса для детерминированного event_id
     # (request.status_changed); бампается только при фактической смене статуса.
     status_version = Column(Integer, nullable=False, server_default="0", default=0)
