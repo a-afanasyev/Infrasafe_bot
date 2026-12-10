@@ -3,7 +3,11 @@ import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import LoadingSpinner from '../../components/shared/LoadingSpinner'
-import { fmtNumber, useAccountingWrite, usePeriodBlockers, usePeriods, type PeriodBlocker } from '../../features/accounting/api'
+import { toast } from 'sonner'
+import {
+  accountingError, downloadAccountingFile, fmtNumber, inTwa, useAccountingWrite, useExports, usePeriodBlockers, usePeriods,
+  type PeriodBlocker,
+} from '../../features/accounting/api'
 import { todayInDisplayTz } from '../../utils/timezone'
 
 /** Прошлый месяц `YYYY-MM` — обычный кандидат на закрытие. */
@@ -27,6 +31,20 @@ export default function PeriodsView({ canEdit }: { canEdit: boolean }) {
   // переоткрыть можно только последний закрытый месяц
   const laterClosed = (periods.data ?? []).some((p) => p.closed_at && p.month.slice(0, 7) > month)
   const blocking = blockers.data?.blockers ?? []
+  const exports = useExports(canEdit)
+  const versions = (exports.data ?? []).filter((b) => b.month.startsWith(month))
+  const [exporting, setExporting] = useState(false)
+  const download = async (format: 'xlsx' | 'json') => {
+    setExporting(true)
+    try {
+      await downloadAccountingFile('post', '/exports', { month: `${month}-01`, format }, `uk-materials-${month}.${format}`)
+      void exports.refetch()
+    } catch (err) {
+      toast.error(accountingError(err, t('accounting.errors.generic'), t))
+    } finally {
+      setExporting(false)
+    }
+  }
   return (
     <div className="flex flex-col gap-4 max-w-3xl">
       <label className="text-sm">{t('accounting.ledger.periods.month')}
@@ -56,6 +74,22 @@ export default function PeriodsView({ canEdit }: { canEdit: boolean }) {
             onClick={() => reopen.mutate({ month: `${month}-01`, reason: reason.trim() }, { onSuccess: () => setReason('') })}>
             {t('accounting.ledger.periods.reopen')}
           </Button>
+        </div>
+      )}
+      {canEdit && closed && !inTwa() && (
+        <div className="flex flex-col gap-2 rounded-lg border border-border p-3">
+          <p className="text-sm text-text-secondary">{t('accounting.ledger.exports.hint')}</p>
+          <div className="flex gap-2">
+            <Button size="sm" disabled={exporting} onClick={() => void download('xlsx')}>{t('accounting.ledger.exports.xlsx')}</Button>
+            <Button size="sm" variant="outline" disabled={exporting} onClick={() => void download('json')}>JSON</Button>
+          </div>
+          {versions.length > 0 && (
+            <ul className="text-sm text-text-secondary">
+              {versions.map((b) => (
+                <li key={b.version}>{t('accounting.ledger.exports.version', { version: b.version, by: b.created_by, at: b.created_at.slice(0, 10) })}</li>
+              ))}
+            </ul>
+          )}
         </div>
       )}
       {(current?.reopen_log ?? []).length > 0 && (

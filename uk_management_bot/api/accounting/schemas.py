@@ -27,6 +27,7 @@ class AccountingStatusOut(BaseModel):
     mode: Literal["prepare", "live"]
     service: Literal["ok", "unavailable"]
     ledger: bool = False  # бухгалтерия (ACCOUNTING_LEDGER_ENABLED)
+    signers: dict[str, str | list[str]] = {}  # подписанты печатных форм (ACCOUNTING_FORM_SIGNERS)
 
 
 Account = Annotated[str, Field(pattern=r"^\d{4,10}$")]
@@ -39,6 +40,10 @@ class PostingRuleIn(BaseModel):
 
 class MonthIn(BaseModel):
     month: date
+
+
+class ExportIn(MonthIn):
+    format: Literal["xlsx", "json"] = "xlsx"
 
 
 class ReopenIn(MonthIn):

@@ -4880,7 +4880,8 @@
     "prepareMode": "Tayyorlash rejimi: ombor amallarisiz ma'lumotnomalar",
     "tabs": {
     "inventory": "Inventarizatsiya",
-    "ledger": "Buxgalteriya",
+    "forms": "Bosma shakllar",
+      "ledger": "Buxgalteriya",
     "purchases": "Xaridlar",
     "waste": "Qoldiqlar",
       "stock": "Ombor",
@@ -4955,6 +4956,55 @@
         "stock_up": "zaxiraga"
       }
     },
+    "forms": {
+      "acts": "Hisobdan chiqarish dalolatnomalari",
+      "inventories": "Inventarizatsiyalar",
+      "notFound": "Hujjat topilmadi",
+      "print": "Chop etish",
+      "supplier": "Yetkazib beruvchi",
+      "inn": "STIR",
+      "invoice": "Yuk xati",
+      "warehouse": "Ombor",
+      "reversalOf": "Hujjat storno",
+      "reversal": "storno",
+      "material": "Material",
+      "unit": "O‘lch.",
+      "qty": "Miqdor",
+      "amount": "Summa",
+      "total": "Jami",
+      "date": "Sana",
+      "basis": "Asos",
+      "request": "Ariza",
+      "address": "Manzil",
+      "executor": "Ijrochi",
+      "period": "Davr",
+      "status": "Holat",
+      "fact": "Haqiqatda",
+      "book": "Hisob bo‘yicha",
+      "surplus": "Ortiqcha",
+      "shortage": "Kamomad",
+      "inventory": "Inventarizatsiya",
+      "title": {
+        "receipt": "Kirim orderi",
+        "request": "Ariza bo‘yicha materiallarni hisobdan chiqarish dalolatnomasi",
+        "summary": "Materiallarni hisobdan chiqarish yig‘ma dalolatnomasi",
+        "waste": "Chiqindilarni hisobdan chiqarish dalolatnomasi",
+        "inventory": "Inventarizatsiya ro‘yxati",
+        "compare": "Solishtirma qaydnoma"
+      },
+      "inventoryStatus": {
+        "counting": "qayta sanalmoqda",
+        "posted": "o‘tkazildi",
+        "aborted": "bekor qilindi"
+      },
+      "signer": {
+        "director": "Direktor",
+        "accountant": "Buxgalter",
+        "storekeeper": "Omborchi",
+        "engineer": "Muhandis",
+        "commission": "Komissiya a’zosi"
+      }
+    },
     "ledger": {
       "from": "Dan",
       "to": "Gacha",
@@ -4963,6 +5013,7 @@
         "journal": "Provodkalar jurnali",
         "card": "Hisob kartochkasi",
         "balance": "Aylanma-saldo qaydnomasi",
+        "receipts": "Kirimlar (EHF)",
         "rules": "Provodka qoidalari",
         "periods": "Oyni yopish"
       },
@@ -4999,6 +5050,17 @@
           "postings_unfinished": "Arizalar bo‘yicha tugallanmagan o‘tkazmalar: {{count}}",
           "unresolved_lines": "«Ma’lumotnomada yo‘q» ajratilmagan pozitsiyalar: {{count}}"
         }
+      },
+      "exports": {
+        "hint": "«PROFK Учёт» uchun fayl: u tomonda oy to‘liq almashtiriladi. Yangi versiya — faqat qayta ochilgandan keyin.",
+        "xlsx": "XLSX yuklab olish",
+        "version": "Versiya {{version}} — {{by}}, {{at}}"
+      },
+      "receipts": {
+        "number": "Hujjat raqami",
+        "supplier": "Yetkazib beruvchi",
+        "inn": "STIR",
+        "empty": "Davr uchun kirimlar yo‘q"
       },
       "operation": "Operatsiya",
       "save": "Saqlash",

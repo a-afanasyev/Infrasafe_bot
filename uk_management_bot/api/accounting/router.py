@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import csv
 import io
+import json
 import logging
 import uuid
 from datetime import date
@@ -20,11 +21,12 @@ from decimal import Decimal
 from typing import Annotated, Literal, Optional
 
 from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, Path, Query, Request, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import Response
 
 from uk_management_bot.api.accounting.schemas import (
     Account, AccountingStatusOut, CategoryIn, FactsIn, InventoryPostIn, MaterialIn, MaterialPublic, ObjectIssueIn,
-    MonthIn, PostingRuleIn, PurchaseIn, ReasonIn, ReceiptIn, ReopenIn,
+    ExportIn, MonthIn, PostingRuleIn, PurchaseIn, ReasonIn, ReceiptIn, ReopenIn,
     RequestNeedOut, ResolveIn, SupplierIn, UnresolvedOut, WasteDecisionIn, WasteOut,
 )
 from uk_management_bot.api.requests.materials import MaterialLinePublic
@@ -37,7 +39,7 @@ from uk_management_bot.database.session import AsyncSessionLocal
 from uk_management_bot.integrations.accounting_client import service_request
 from uk_management_bot.services.request_materials import arrived as materials_arrived
 from uk_management_bot.services.request_materials import lines as materials
-from uk_management_bot.services.request_materials import period_blockers
+from uk_management_bot.services.request_materials import export_xlsx, period_blockers
 from uk_management_bot.services.request_materials import resolve as unresolved
 from uk_management_bot.services.request_materials import waste
 from uk_management_bot.utils.business_time import business_today
@@ -73,7 +75,8 @@ async def accounting_status(user: User = Depends(require_action("accounting.pane
             raise
         return AccountingStatusOut(mode=settings.ACCOUNTING_MODE, service="unavailable",
                                    ledger=settings.ACCOUNTING_LEDGER_ENABLED)
-    return AccountingStatusOut(mode=settings.ACCOUNTING_MODE, service="ok", ledger=settings.ACCOUNTING_LEDGER_ENABLED)
+    return AccountingStatusOut(mode=settings.ACCOUNTING_MODE, service="ok", ledger=settings.ACCOUNTING_LEDGER_ENABLED,
+                               signers=settings.ACCOUNTING_FORM_SIGNERS)
 
 
 # --- мастер: каталог без цен -------------------------------------------------
@@ -549,3 +552,77 @@ async def reopen_period(request: Request, body: ReopenIn,
                         user: User = Depends(require_action("accounting.periods.close"))):
     _require_ledger()
     return await service_request("POST", "/periods/reopen", user, json=body.model_dump(mode="json"))
+
+
+# --- выгрузка в «PROFK Учёт» и сверка приходов с ЭСФ (4.3) ----------------------
+
+XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+
+
+def _file(content: bytes | str, filename: str, media_type: str) -> Response:
+    return Response(content, media_type=media_type, headers={"Content-Disposition": f'attachment; filename="{filename}"'})
+
+
+@router.get("/exports")
+async def list_exports(user: User = Depends(require_action("accounting.periods.close"))):
+    _require_ledger()
+    return await service_request("GET", "/exports", user)
+
+
+@router.post("/exports")
+@limiter.limit(WRITE_RATE_LIMIT)
+async def create_export(request: Request, body: ExportIn,
+                        user: User = Depends(require_action("accounting.periods.close"))):
+    """Файл закрытого месяца для «PROFK Учёт»: та сторона заменяет период целиком (K9).
+    Новая версия — только если месяц переоткрывали после прошлой выгрузки."""
+    _require_ledger()
+    data = await service_request("POST", "/exports", user, json={"month": body.month.isoformat()})
+    stem = f"uk-materials-{body.month:%Y-%m}-v{data['version']}"
+    if body.format == "json":
+        return _file(json.dumps({"format": "uk-materials-export/1", **data}, ensure_ascii=False), f"{stem}.json",
+                     "application/json")
+    # openpyxl синхронный и держит книгу в памяти — не в event loop (до 50 000 строк)
+    return _file(await run_in_threadpool(export_xlsx.export_xlsx, data), f"{stem}.xlsx", XLSX)
+
+
+@router.get("/reports/receipts")
+@limiter.limit(WRITE_RATE_LIMIT)
+async def receipts_report(request: Request, date_from: date, date_to: date,
+                          format: Literal["xlsx", "json"] = "json",
+                          user: User = Depends(require_action("accounting.reports.read"))):
+    """Приходы за период для сверки с ЭСФ: поставщик, ИНН, номер, дата, сумма (сторно — с минусом)."""
+    _require_ledger()
+    rows = await service_request("GET", "/reports/receipts", user, params=_period(date_from, date_to))
+    if format == "json":
+        return rows
+    return _file(await run_in_threadpool(export_xlsx.receipts_xlsx, rows, date_from, date_to),
+                 f"uk-receipts-{date_from:%Y%m%d}-{date_to:%Y%m%d}.xlsx", XLSX)
+
+
+# --- печатные формы (4.4): данные под печать из браузера ---------------------------
+
+@router.get("/forms/receipts")
+@limiter.limit(WRITE_RATE_LIMIT)
+async def form_receipts(request: Request, date_from: date, date_to: date,
+                        user: User = Depends(require_action("accounting.stock.read"))):
+    """Приходы за период — выбрать, какой приходный ордер печатать."""
+    _require_live()
+    return await service_request("GET", "/reports/receipts", user, params=_period(date_from, date_to))
+
+
+@router.get("/forms/receipts/{doc_id}")
+@limiter.limit(WRITE_RATE_LIMIT)
+async def form_receipt(request: Request, doc_id: PathId, user: User = Depends(require_action("accounting.stock.read"))):
+    _require_live()
+    return await service_request("GET", f"/receipts/{doc_id}", user)
+
+
+@router.get("/forms/issues")
+@limiter.limit(WRITE_RATE_LIMIT)
+async def form_issues(request: Request, date_from: date, date_to: date,
+                      doc_type: Optional[list[Literal["request", "object", "waste", "shortage"]]] = Query(default=None),
+                      user: User = Depends(require_action("accounting.stock.read"))):
+    """Списания за период — сводный акт (request+object) и акт списания отходов (waste)."""
+    _require_live()
+    return await service_request("GET", "/issues", user,
+                                 params={**_period(date_from, date_to), **({"doc_type": doc_type} if doc_type else {})})

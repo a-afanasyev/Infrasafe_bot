@@ -16,6 +16,11 @@ function mock(blockers: unknown[], periods: unknown[] = []) {
       calls.push(['close', await request.json()])
       return HttpResponse.json({})
     }),
+    http.get('*/api/v2/accounting/exports', () => HttpResponse.json([])),
+    http.post('*/api/v2/accounting/exports', async ({ request }) => {
+      calls.push(['export', await request.json()])
+      return new HttpResponse('xlsx', { headers: { 'Content-Disposition': 'attachment; filename="uk-materials-2026-11-v1.xlsx"' } })
+    }),
     http.post('*/api/v2/accounting/periods/reopen', async ({ request }) => {
       calls.push(['reopen', await request.json()])
       return HttpResponse.json({})
@@ -49,5 +54,25 @@ describe('Закрытие месяца (4.2)', () => {
     await user.type(screen.getByLabelText('Причина переоткрытия'), 'ошибка в накладной')
     await user.click(reopen)
     await waitFor(() => expect(again.at(-1)).toEqual(['reopen', { month, reason: 'ошибка в накладной' }]))
+  })
+
+  it('закрытый месяц выгружается в XLSX; у читателя кнопок выгрузки нет', async () => {
+    URL.createObjectURL = vi.fn(() => 'blob:x')
+    URL.revokeObjectURL = vi.fn()
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    const month = '2026-11-01'
+    const calls = mock([], [{ month, closed_at: '2026-12-01T00:00:00Z', closed_by: 'Бухгалтер', reopen_log: [] }])
+    const user = userEvent.setup()
+    const { unmount } = render(<PeriodsView canEdit={false} />)
+    await screen.findByText(/Месяц закрыт/)
+    expect(screen.queryByRole('button', { name: 'Скачать XLSX' })).toBeNull()
+    unmount()
+    render(<PeriodsView canEdit />)
+    const input = screen.getByLabelText('Месяц')
+    await user.clear(input)
+    await user.type(input, '2026-11')
+    await user.click(await screen.findByRole('button', { name: 'Скачать XLSX' }))
+    await waitFor(() => expect(calls).toContainEqual(['export', { month, format: 'xlsx' }]))
+    await waitFor(() => expect(click).toHaveBeenCalled())
   })
 })

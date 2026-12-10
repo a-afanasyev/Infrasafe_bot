@@ -76,6 +76,24 @@
             ],
             "title": "Service",
             "type": "string"
+          },
+          "signers": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                }
+              ]
+            },
+            "default": {},
+            "title": "Signers",
+            "type": "object"
           }
         },
         "required": [
@@ -7244,6 +7262,29 @@
           "materials_cost"
         ],
         "title": "ExecutorRow",
+        "type": "object"
+      },
+      "ExportIn": {
+        "properties": {
+          "format": {
+            "default": "xlsx",
+            "enum": [
+              "xlsx",
+              "json"
+            ],
+            "title": "Format",
+            "type": "string"
+          },
+          "month": {
+            "format": "date",
+            "title": "Month",
+            "type": "string"
+          }
+        },
+        "required": [
+          "month"
+        ],
+        "title": "ExportIn",
         "type": "object"
       },
       "FactIn": {
@@ -17703,6 +17744,259 @@
         ]
       }
     },
+    "/api/v2/accounting/exports": {
+      "get": {
+        "operationId": "list_exports_api_v2_accounting_exports_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Exports",
+        "tags": [
+          "accounting"
+        ]
+      },
+      "post": {
+        "description": "Файл закрытого месяца для «PROFK Учёт»: та сторона заменяет период целиком (K9).\nНовая версия — только если месяц переоткрывали после прошлой выгрузки.",
+        "operationId": "create_export_api_v2_accounting_exports_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExportIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create Export",
+        "tags": [
+          "accounting"
+        ]
+      }
+    },
+    "/api/v2/accounting/forms/issues": {
+      "get": {
+        "description": "Списания за период — сводный акт (request+object) и акт списания отходов (waste).",
+        "operationId": "form_issues_api_v2_accounting_forms_issues_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "date_from",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Date From",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "date_to",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Date To",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "doc_type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "enum": [
+                      "request",
+                      "object",
+                      "waste",
+                      "shortage"
+                    ],
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Doc Type"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Form Issues",
+        "tags": [
+          "accounting"
+        ]
+      }
+    },
+    "/api/v2/accounting/forms/receipts": {
+      "get": {
+        "description": "Приходы за период — выбрать, какой приходный ордер печатать.",
+        "operationId": "form_receipts_api_v2_accounting_forms_receipts_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "date_from",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Date From",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "date_to",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Date To",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Form Receipts",
+        "tags": [
+          "accounting"
+        ]
+      }
+    },
+    "/api/v2/accounting/forms/receipts/{doc_id}": {
+      "get": {
+        "operationId": "form_receipt_api_v2_accounting_forms_receipts__doc_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "doc_id",
+            "required": true,
+            "schema": {
+              "exclusiveMaximum": 2147483648,
+              "exclusiveMinimum": 0,
+              "title": "Doc Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Form Receipt",
+        "tags": [
+          "accounting"
+        ]
+      }
+    },
     "/api/v2/accounting/inventories": {
       "get": {
         "operationId": "list_inventories_api_v2_accounting_inventories_get",
@@ -19223,6 +19517,77 @@
           }
         ],
         "summary": "Reverse Receipt",
+        "tags": [
+          "accounting"
+        ]
+      }
+    },
+    "/api/v2/accounting/reports/receipts": {
+      "get": {
+        "description": "Приходы за период для сверки с ЭСФ: поставщик, ИНН, номер, дата, сумма (сторно — с минусом).",
+        "operationId": "receipts_report_api_v2_accounting_reports_receipts_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "date_from",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Date From",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "date_to",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Date To",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "format",
+            "required": false,
+            "schema": {
+              "default": "json",
+              "enum": [
+                "xlsx",
+                "json"
+              ],
+              "title": "Format",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Receipts Report",
         "tags": [
           "accounting"
         ]

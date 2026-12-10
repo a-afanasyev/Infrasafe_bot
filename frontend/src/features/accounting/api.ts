@@ -30,7 +30,11 @@ export interface AccountingStatus {
   mode: 'prepare' | 'live'
   service: 'ok' | 'unavailable'
   ledger?: boolean
+  signers?: Signers
 }
+
+/** Подписанты печатных форм (`ACCOUNTING_FORM_SIGNERS`): ФИО по должности, комиссия списком. */
+export type Signers = Partial<Record<'director' | 'accountant' | 'storekeeper' | 'engineer', string>> & { commission?: string[] }
 
 export interface Category {
   id: number
@@ -279,7 +283,7 @@ export interface Inventory {
 export const useInventories = () =>
   useQuery({ queryKey: ['accounting', 'inventories'], queryFn: get<Inventory[]>('/inventories') })
 export const useInventory = (id: number) =>
-  useQuery({ queryKey: ['accounting', 'inventory', id], queryFn: get<Inventory>(`/inventories/${id}`) })
+  useQuery({ queryKey: ['accounting', 'inventory', id], queryFn: get<Inventory>(`/inventories/${id}`), enabled: id > 0 })
 
 // --- бухгалтерия (4.1) -------------------------------------------------------
 
@@ -341,5 +345,81 @@ export const usePeriodBlockers = (month: string, enabled: boolean) =>
     queryKey: ['accounting', 'period-blockers', month],
     queryFn: get<{ blockers: PeriodBlocker[] }>(`/periods/blockers?month=${encodeURIComponent(month)}`),
     enabled,
+    retry: false,
+  })
+
+// --- выгрузка и сверка с ЭСФ (4.3) -------------------------------------------
+
+export interface ExportBatch { month: string; version: number; created_by: string; created_at: string }
+export interface ReceiptRegisterRow {
+  doc_id: number
+  doc_date: string
+  doc_number: string | null
+  supplier: string | null
+  supplier_inn: string | null
+  amount: string
+  reversal_of_doc_id: number | null
+}
+
+export const useExports = (enabled: boolean) =>
+  useQuery({ queryKey: ['accounting', 'exports'], queryFn: get<ExportBatch[]>('/exports'), enabled })
+export const useReceiptRegister = (date_from: string, date_to: string) =>
+  useQuery({
+    queryKey: ['accounting', 'receipts-register', date_from, date_to],
+    queryFn: get<ReceiptRegisterRow[]>(`/reports/receipts?${new URLSearchParams({ date_from, date_to })}`),
+    enabled: Boolean(date_from && date_to) && date_from <= date_to,
+    retry: false,
+  })
+
+/** Файл из учёта (blob): имя — из Content-Disposition, иначе `fallback`. В TWA не работает — только дашборд. */
+export async function downloadAccountingFile(method: 'get' | 'post', path: string, body: unknown, fallback: string) {
+  const http = accountingHttp()
+  let response
+  try {
+    response = method === 'get'
+      ? await http.get<Blob>(`${ACCOUNTING_BASE}${path}`, { responseType: 'blob' })
+      : await http.post<Blob>(`${ACCOUNTING_BASE}${path}`, body, { responseType: 'blob' })
+  } catch (err) {
+    // отказ при responseType blob приходит Blob-ом — разобрать JSON, чтобы accountingError показал причину
+    const failed = err as { response?: { data?: unknown } }
+    if (failed.response?.data instanceof Blob) {
+      try { failed.response.data = JSON.parse(await failed.response.data.text()) } catch { /* не JSON */ }
+    }
+    throw err
+  }
+  const disposition = String(response.headers['content-disposition'] ?? '')
+  const url = URL.createObjectURL(response.data)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = /filename="([^"]+)"/.exec(disposition)?.[1] ?? fallback
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(url), 30_000)
+}
+
+// --- печатные формы (4.4) ------------------------------------------------------
+
+export interface ReceiptForm {
+  id: number
+  doc_type: string
+  doc_date: string
+  doc_number: string | null
+  supplier: string | null
+  supplier_inn: string | null
+  reversal_of_doc_id: number | null
+  warehouse: string | null
+  lines: { material: string; unit: string; qty: string; amount: string }[]
+}
+export interface FormIssue extends Issue {
+  request_number: string | null
+  building_name?: string | null
+  yard_name?: string | null
+  executor_name?: string | null
+}
+
+export const useFormReceipts = (date_from: string, date_to: string) =>
+  useQuery({
+    queryKey: ['accounting', 'form-receipts', date_from, date_to],
+    queryFn: get<ReceiptRegisterRow[]>(`/forms/receipts?${new URLSearchParams({ date_from, date_to })}`),
+    enabled: Boolean(date_from && date_to) && date_from <= date_to,
     retry: false,
   })

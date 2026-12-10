@@ -178,3 +178,18 @@ def test_close_against_rebuild_does_not_deadlock(client, material):
             client.post("/v1/periods/reopen", json={"month": month, "reason": "повтор гонки"})
     finally:
         client.post("/v1/periods/reopen", json={"month": month, "reason": "чистка теста"})
+
+
+def test_export_of_closed_month_under_runtime_role(client, material):
+    """4.3 на PG: версия выгрузки пишется рантайм-ролью; повтор без переоткрытия — та же версия."""
+    prev = today().replace(day=1) - timedelta(days=1)
+    month = prev.replace(day=1).isoformat()
+    client.post("/v1/receipts", json={"doc_date": prev.isoformat(), "attachment_media_ids": [1],
+                                      "lines": [{"material_id": material, "qty": "1", "amount": "5"}]})
+    try:
+        assert client.post("/v1/periods/close", json={"month": month}).status_code == 200
+        first = client.post("/v1/exports", json={"month": month})
+        assert first.status_code == 200, first.text
+        assert client.post("/v1/exports", json={"month": month}).json()["version"] == first.json()["version"]
+    finally:
+        client.post("/v1/periods/reopen", json={"month": month, "reason": "чистка теста"})

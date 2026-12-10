@@ -9,7 +9,7 @@ import EmptyState from '../../components/shared/EmptyState'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
-  accountingError, fmtNumber, isDecimal, normalizeDecimal, uploadAttachment, useAccountingStatus, useAccountingWrite, useCategories, useMaterials,
+  accountingError, fmtNumber, inTwa, isDecimal, normalizeDecimal, uploadAttachment, useAccountingStatus, useAccountingWrite, useCategories, useMaterials,
   usePurchases, useStock, useSuppliers, type Material,
 } from '../../features/accounting/api'
 import UnresolvedTab from './UnresolvedTab'
@@ -18,8 +18,9 @@ import ObjectIssueTab from './ObjectIssueTab'
 import PurchasesTab from './PurchasesTab'
 import InventoryTab from './InventoryTab'
 import LedgerTab from './LedgerTab'
+import FormsTab from './FormsTab'
 
-type Tab = 'stock' | 'catalog' | 'receipt' | 'purchases' | 'inventory' | 'unresolved' | 'object' | 'waste' | 'ledger'
+type Tab = 'stock' | 'catalog' | 'receipt' | 'purchases' | 'inventory' | 'unresolved' | 'object' | 'waste' | 'ledger' | 'forms'
 const fmt = fmtNumber
 const cell = 'px-3 py-2 text-sm text-text-primary'
 
@@ -62,6 +63,7 @@ export default function AccountingPage({ actions: given }: { actions?: string[] 
       ...(canObject ? ['object' as const] : []),
       ...(canResolve ? ['unresolved' as const] : []), ...(canWaste ? ['waste' as const] : []),
       ...(canReports && status.data.ledger ? ['ledger' as const] : []),
+      ...(canStock && !inTwa() ? ['forms' as const] : []),  // печать — из браузера дашборда
     ] : []),
   ]
 
@@ -92,6 +94,7 @@ export default function AccountingPage({ actions: given }: { actions?: string[] 
       {tab === 'ledger' && canReports && live && status.data.ledger && (
         <LedgerTab canEdit={hasAction(actions, 'accounting.periods.close')} />
       )}
+      {tab === 'forms' && canStock && live && <FormsTab />}
     </div>
   )
 }

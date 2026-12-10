@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import EmptyState from '../../components/shared/EmptyState'
 import LoadingSpinner from '../../components/shared/LoadingSpinner'
 import {
-  accountingError, fmtNumber, useAccountingWrite, useLedger, usePostingRules,
+  accountingError, downloadAccountingFile, fmtNumber, inTwa, useAccountingWrite, useLedger, usePostingRules, useReceiptRegister,
   type LedgerEntry, type LedgerView, type PostingRule, type Turnover,
 } from '../../features/accounting/api'
 import { todayInDisplayTz as businessToday } from '../../utils/timezone'
@@ -13,7 +14,7 @@ import PeriodsView from './PeriodsView'
 
 const cell = 'px-3 py-2 text-sm border-b border-border'
 const num = `${cell} text-right tabular-nums`
-type View = LedgerView | 'rules' | 'periods'
+type View = LedgerView | 'receipts' | 'rules' | 'periods'
 
 /** Бухгалтерия (4.1): журнал, карточка счёта, ОСВ по материалам, правила проводок. */
 export default function LedgerTab({ canEdit }: { canEdit: boolean }) {
@@ -26,7 +27,7 @@ export default function LedgerTab({ canEdit }: { canEdit: boolean }) {
   return (
     <div className="flex flex-col gap-4 max-w-6xl">
       <div className="flex flex-wrap gap-2" role="tablist">
-        {(['journal', 'card', 'balance', 'rules', 'periods'] as const).map((key) => (
+        {(['journal', 'card', 'balance', 'receipts', 'rules', 'periods'] as const).map((key) => (
           <Button key={key} role="tab" aria-selected={view === key} size="sm" variant={view === key ? 'secondary' : 'ghost'}
             onClick={() => setView(key)}>
             {t(`accounting.ledger.views.${key}`)}
@@ -49,6 +50,7 @@ export default function LedgerTab({ canEdit }: { canEdit: boolean }) {
       {view === 'journal' && <Journal params={params} />}
       {view === 'card' && <Card params={params} />}
       {view === 'balance' && <Balance params={params} />}
+      {view === 'receipts' && <Receipts params={params} />}
       {view === 'rules' && <Rules canEdit={canEdit} />}
       {view === 'periods' && <PeriodsView canEdit={canEdit} />}
     </div>
@@ -240,5 +242,50 @@ function RuleRow({ rule, canEdit }: { rule: PostingRule; canEdit: boolean }) {
         <td className={cell}>{rule.credit}</td>
       </>}
     </tr>
+  )
+}
+
+/** Приходы за период для сверки с ЭСФ на стороне «PROFK Учёт» (сторно — с минусом). */
+function Receipts({ params }: { params: Params }) {
+  const { t } = useTranslation()
+  const query = useReceiptRegister(params.date_from, params.date_to)
+  const download = () => downloadAccountingFile(
+    'get', `/reports/receipts?${new URLSearchParams({ date_from: params.date_from, date_to: params.date_to, format: 'xlsx' })}`,
+    undefined, 'uk-receipts.xlsx').catch((err) => toast.error(accountingError(err, t('accounting.errors.generic'), t)))
+  return (
+    <Loaded query={query}>
+      {(rows) => rows.length ? (
+        <div className="flex flex-col gap-3">
+          {!inTwa() && (  // в Telegram WebView скачивание blob не работает
+            <Button size="sm" variant="outline" className="self-start" onClick={() => void download()}>
+              {t('accounting.ledger.exports.xlsx')}
+            </Button>
+          )}
+          <table className="w-full border border-border rounded-lg">
+            <thead><tr className="bg-surface-secondary text-left">
+              <th className={cell}>{t('accounting.ledger.date')}</th>
+              <th className={cell}>{t('accounting.ledger.receipts.number')}</th>
+              <th className={cell}>{t('accounting.ledger.receipts.supplier')}</th>
+              <th className={cell}>{t('accounting.ledger.receipts.inn')}</th>
+              <th className={`${cell} text-right`}>{t('accounting.ledger.amount')}</th>
+            </tr></thead>
+            <tbody>
+              {rows.map((row) => (
+                <tr key={row.doc_id}>
+                  <td className={cell}>{row.doc_date}</td>
+                  <td className={cell}>
+                    {row.doc_number ?? '—'}
+                    {row.reversal_of_doc_id && <span className="text-text-muted"> · {t('accounting.ledger.reversal')}</span>}
+                  </td>
+                  <td className={cell}>{row.supplier ?? '—'}</td>
+                  <td className={cell}>{row.supplier_inn ?? '—'}</td>
+                  <td className={num}>{fmtNumber(row.amount)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : <EmptyState icon="📒" title={t('accounting.ledger.receipts.empty')} />}
+    </Loaded>
   )
 }

@@ -67,7 +67,7 @@ async def test_status_passes_token_and_actor_snapshot(client, live, manager_user
 
     response = await client.get(URL)
 
-    assert response.status_code == 200 and response.json() == {"mode": "prepare", "service": "ok", "ledger": False}
+    assert response.status_code == 200 and response.json() == {"mode": "prepare", "service": "ok", "ledger": False, "signers": {}}
     (request,) = seen
     assert str(request.url) == "http://accounting-api.internal:8102/v1/status"
     assert request.headers["X-Service-Token"] == TOKEN
@@ -203,3 +203,74 @@ async def test_ledger_is_gated_by_flag_and_actions(client, live, db_session, mon
     assert (await client.post("/api/v2/accounting/ledger/rebuild", json={"month": "2026-12-01"})).status_code == 403
     assert (await client.put("/api/v2/accounting/posting-rules/1",
                              json={"debit": "2310", "credit": "1010"})).status_code == 403
+
+
+EXPORT = {"month": "2026-11-01", "version": 2, "created_at": "2026-12-01T05:00:00Z", "created_by": "Бухгалтер",
+          "closed_at": "2026-12-01T04:00:00Z",
+          "entries": [{"id": 1, "op_date": "2026-11-30", "debit": "1010", "credit": "6010", "amount": "1200.00",
+                       "source_type": "receipt", "source_id": 3, "reversal_of": None, "material": "=HYPERLINK(1)",
+                       "supplier": "ООО Свет", "supplier_inn": "301234567", "request_number": None,
+                       "building": None, "yard": None}],
+          "receipts": [{"doc_id": 3, "doc_date": "2026-11-30", "doc_number": "СФ-1", "supplier": "ООО Свет",
+                        "supplier_inn": "301234567", "amount": "-500.00", "reversal_of_doc_id": 2}]}
+
+
+async def test_export_files_and_rights(client, live, db_session, monkeypatch):
+    """4.3: файл закрытого месяца XLSX/JSON (выгрузка — право бухгалтера), реестр приходов — reports.read;
+    текст с «=» в XLSX остаётся текстом."""
+    import io
+    import json
+
+    from openpyxl import load_workbook
+
+    monkeypatch.setattr(settings, "ACCOUNTING_MODE", "live")
+    monkeypatch.setattr(settings, "ACCOUNTING_LEDGER_ENABLED", True)
+    _service(monkeypatch, lambda request: httpx.Response(
+        200, json=EXPORT if request.url.path.endswith("/exports") else EXPORT["receipts"]))
+    await _act_as(db_session, '["engineer"]')
+    assert (await client.post("/api/v2/accounting/exports", json={"month": "2026-11-01"})).status_code == 403
+    period = "date_from=2026-11-01&date_to=2026-11-30"
+    assert (await client.get(f"/api/v2/accounting/reports/receipts?{period}")).json()[0]["doc_number"] == "СФ-1"
+    app.dependency_overrides.pop(get_current_user, None)
+    await _act_as(db_session, '["material_accountant"]', uid=701)
+    r = await client.post("/api/v2/accounting/exports", json={"month": "2026-11-01"})
+    assert r.status_code == 200 and 'filename="uk-materials-2026-11-v2.xlsx"' in r.headers["content-disposition"]
+    book = load_workbook(io.BytesIO(r.content))
+    entry = book["Проводки"][3]
+    assert entry[4].value == "=HYPERLINK(1)" and entry[4].data_type == "s" and float(entry[3].value) == 1200
+    assert float(book["Приходы (ЭСФ)"][3][4].value) == -500
+    r = await client.post("/api/v2/accounting/exports", json={"month": "2026-11-01", "format": "json"})
+    assert json.loads(r.content)["format"] == "uk-materials-export/1"
+    r = await client.get(f"/api/v2/accounting/reports/receipts?{period}&format=xlsx")
+    assert r.status_code == 200 and r.headers["content-type"].startswith("application/vnd.openxml")
+
+
+async def test_print_forms_data_and_signers(client, live, db_session, monkeypatch):
+    """4.4: данные форм — со склада (кладовщик читает), подписанты — из настроек в /status; кривой JSON — отказ на старте."""
+    import pytest
+
+    from uk_management_bot.config.settings import _form_signers
+
+    monkeypatch.setattr(settings, "ACCOUNTING_MODE", "live")
+    monkeypatch.setattr(settings, "ACCOUNTING_FORM_SIGNERS", {"director": "Каримов А.", "commission": ["Иванов И."]})
+    seen = _service(monkeypatch, lambda request: httpx.Response(200, json={"path": request.url.path,
+                                                                          "query": str(request.url.query)}))
+    await _act_as(db_session, '["storekeeper"]')
+    assert (await client.get(URL)).json()["signers"]["commission"] == ["Иванов И."]
+    assert (await client.get("/api/v2/accounting/forms/receipts/7")).json()["path"].endswith("/receipts/7")
+    r = await client.get("/api/v2/accounting/forms/issues?date_from=2026-11-01&date_to=2026-11-30"
+                         "&doc_type=request&doc_type=object")
+    assert r.status_code == 200 and "doc_type=request&doc_type=object" in r.json()["query"]
+    r = await client.get("/api/v2/accounting/forms/receipts?date_from=2026-11-01&date_to=2026-11-30")
+    assert r.json()["path"].endswith("/reports/receipts")
+    assert (await client.get("/api/v2/accounting/forms/issues?date_from=2026-11-01&date_to=2026-11-30"
+                             "&doc_type=bogus")).status_code == 422
+    assert seen
+    app.dependency_overrides.pop(get_current_user, None)
+    await _act_as(db_session, '["executor"]', uid=702)
+    assert (await client.get("/api/v2/accounting/forms/receipts/7")).status_code == 403
+
+    assert _form_signers("") == {}
+    for bad in ('{"cfo": "X"}', '{"commission": "X"}', '[1]'):
+        with pytest.raises(ValueError):
+            _form_signers(bad)

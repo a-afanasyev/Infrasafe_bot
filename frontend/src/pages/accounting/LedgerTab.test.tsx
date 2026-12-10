@@ -20,6 +20,9 @@ function mock() {
     http.get('*/api/v2/accounting/ledger/balance', () => HttpResponse.json({ account: '1010', rows: [
       { material_id: 5, material_name: 'Кабель', opening: '0.00', debit: '1000.00', credit: '300.00', closing: '700.00' }],
       total: { opening: '0.00', debit: '1000.00', credit: '300.00', closing: '700.00' } })),
+    http.get('*/api/v2/accounting/reports/receipts', () => HttpResponse.json([
+      { doc_id: 3, doc_date: '2026-11-30', doc_number: 'СФ-1', supplier: 'ООО Свет', supplier_inn: '301234567',
+        amount: '-500.00', reversal_of_doc_id: 2 }])),
     http.get('*/api/v2/accounting/posting-rules', () => HttpResponse.json([
       { id: 3, op_type: 'issue', purpose: 'request', debit: '2010', credit: '1010' }])),
     http.put('*/api/v2/accounting/posting-rules/3', async ({ request }) => {
@@ -47,6 +50,9 @@ describe('Бухгалтерия (4.1)', () => {
     await user.click(screen.getByRole('tab', { name: 'Оборотно-сальдовая' }))
     expect(await screen.findByText('Итого')).toBeInTheDocument()
     expect(screen.getAllByText('700').length).toBe(2)
+    await user.click(screen.getByRole('tab', { name: 'Приходы (ЭСФ)' }))
+    expect(await screen.findByText('301234567')).toBeInTheDocument()
+    expect(screen.getByText('-500')).toBeInTheDocument()
   })
 
   it('без права правила только читаются; бухгалтер меняет счёт и пересобирает месяц', async () => {

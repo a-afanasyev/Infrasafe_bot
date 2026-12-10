@@ -49,6 +49,25 @@ def _is_local_host(host: str) -> bool:
 
 ACCOUNTING_MODES = ("off", "prepare", "live")
 ACCOUNTING_TOKEN_MIN_LENGTH = 32
+#: Подписанты печатных форм учёта (4.4): ФИО по должности, комиссия — списком.
+ACCOUNTING_SIGNER_KEYS = ("director", "accountant", "storekeeper", "engineer")
+
+
+def _form_signers(raw: str) -> dict:
+    """`ACCOUNTING_FORM_SIGNERS` — JSON `{"director": "ФИО", ..., "commission": ["ФИО", ...]}`; пусто — без ФИО."""
+    import json
+
+    if not raw.strip():
+        return {}
+    data = json.loads(raw)
+    ok = isinstance(data, dict) and all(
+        (key in ACCOUNTING_SIGNER_KEYS and isinstance(value, str) and len(value) <= 200)
+        or (key == "commission" and isinstance(value, list) and len(value) <= 10
+            and all(isinstance(name, str) and len(name) <= 200 for name in value))
+        for key, value in data.items())
+    if not ok:
+        raise ValueError(f"ACCOUNTING_FORM_SIGNERS: ключи {ACCOUNTING_SIGNER_KEYS} — строки, commission — список строк")
+    return data
 
 
 def _require_safe_outbound_url(name: str, url: str) -> None:
@@ -155,6 +174,7 @@ class Settings:
         self.ACCOUNTING_MODE = mode
         # Бухгалтерия (этап 4): правила проводок, пересборка, регистры. Только API.
         self.ACCOUNTING_LEDGER_ENABLED = os.getenv("ACCOUNTING_LEDGER_ENABLED", "False").lower() == "true"
+        self.ACCOUNTING_FORM_SIGNERS = _form_signers(os.getenv("ACCOUNTING_FORM_SIGNERS", ""))
         self.ACCOUNTING_SERVICE_URL = os.getenv(
             "ACCOUNTING_SERVICE_URL", "http://accounting-api.internal:8102/v1")
         self.ACCOUNTING_SERVICE_TOKEN = os.getenv("ACCOUNTING_SERVICE_TOKEN", "")

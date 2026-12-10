@@ -21,6 +21,7 @@ services:
       ACCOUNTING_SERVICE_TOKEN: ${ACCOUNTING_SERVICE_TOKEN:?Set ACCOUNTING_SERVICE_TOKEN in Doppler}
       # Бухгалтерия (этап 4): регистры и правила проводок в панели; пусто = выключено.
       ACCOUNTING_LEDGER_ENABLED: ${ACCOUNTING_LEDGER_ENABLED:-false}
+      ACCOUNTING_FORM_SIGNERS: ${ACCOUNTING_FORM_SIGNERS:-}
     networks:
       uk-internal: {}
   accounting-migrate:

@@ -13,7 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
 from accounting_service.models import Material, MaterialCategory, Supplier
-from accounting_service.ops import catalog, inventory, issues, ledger, periods, purchases, receipts
+from accounting_service.ops import catalog, exports, forms, inventory, issues, ledger, periods, purchases, receipts
 from accounting_service.ops.common import Actor, OpError
 
 Name = Field(min_length=1, max_length=300)
@@ -188,6 +188,10 @@ class IssueOut(Out):
     reversal_of_issue_id: int | None
     cost_bearer: str
     actor_name: str
+    building_name: str | None = None
+    yard_name: str | None = None
+    apartment: str | None = None
+    executor_name: str | None = None
 
 
 @router.get("/categories", response_model=list[CategoryOut])
@@ -265,8 +269,18 @@ def get_posting(posting_id: uuid.UUID, db: Session = DB):
 
 
 @router.get("/issues", response_model=list[IssueOut])
-def list_issues(request_number: str = Query(min_length=1, max_length=20), db: Session = DB):
-    return issues.issues_for_request(db, request_number)
+def list_issues(request_number: str | None = Query(default=None, min_length=1, max_length=20),
+                date_from: date | None = None, date_to: date | None = None,
+                doc_type: list[Literal["request", "object", "waste", "shortage"]] | None = Query(default=None),
+                db: Session = DB):
+    """Списания заявки — или за период (печатные акты, 4.4), не то и другое сразу."""
+    if request_number and (date_from or date_to or doc_type):
+        raise HTTPException(422, {"code": "validation", "message": "номер заявки или период — что-то одно"})
+    if request_number:
+        return issues.issues_for_request(db, request_number)
+    if date_from is None or date_to is None:
+        raise HTTPException(422, {"code": "validation", "message": "нужен номер заявки или период"})
+    return forms.issues(db, date_from, date_to, doc_type)
 
 
 @router.post("/issues/{issue_id}/reverse", response_model=IssueOut)
@@ -594,3 +608,91 @@ def close_period(body: MonthIn, who: Actor = Depends(actor), db: Session = DB):
 @router.post("/periods/reopen", response_model=PeriodOut)
 def reopen_period(body: ReopenIn, who: Actor = Depends(actor), db: Session = DB):
     return periods.reopen(db, who, body.month, body.reason)
+
+
+# --- выгрузка в «PROFK Учёт» и сверка с ЭСФ (4.3) -------------------------------
+
+class ExportBatchOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    month: date
+    version: int
+    created_by: str
+    created_at: datetime
+
+
+class ExportEntry(BaseModel):
+    id: int
+    op_date: date
+    debit: str
+    credit: str
+    amount: Decimal
+    source_type: str
+    source_id: int
+    reversal_of: int | None
+    material: str | None
+    supplier: str | None
+    supplier_inn: str | None
+    request_number: str | None
+    building: str | None
+    yard: str | None
+
+
+class ReceiptRow(BaseModel):
+    doc_id: int
+    doc_date: date
+    doc_number: str | None
+    supplier: str | None
+    supplier_inn: str | None
+    amount: Decimal
+    reversal_of_doc_id: int | None
+
+
+class ExportOut(BaseModel):
+    month: date
+    version: int
+    created_at: datetime
+    created_by: str
+    closed_at: datetime
+    entries: list[ExportEntry]
+    receipts: list[ReceiptRow]
+
+
+@router.get("/exports", response_model=list[ExportBatchOut])
+def list_exports(db: Session = DB):
+    return exports.list_exports(db)
+
+
+@router.post("/exports", response_model=ExportOut)
+def create_export(body: MonthIn, who: Actor = Depends(actor), db: Session = DB):
+    return exports.export(db, who, body.month)
+
+
+@router.get("/reports/receipts", response_model=list[ReceiptRow])
+def receipts_report(date_from: date, date_to: date, db: Session = DB):
+    return exports.receipts(db, date_from, date_to)
+
+
+# --- печатные формы (4.4) ---------------------------------------------------------
+
+class ReceiptFormLine(BaseModel):
+    material: str
+    unit: str
+    qty: Decimal
+    amount: Decimal
+
+
+class ReceiptFormOut(BaseModel):
+    id: int
+    doc_type: str
+    doc_date: date
+    doc_number: str | None
+    supplier: str | None
+    supplier_inn: str | None
+    reversal_of_doc_id: int | None
+    warehouse: str | None
+    lines: list[ReceiptFormLine]
+
+
+@router.get("/receipts/{doc_id}", response_model=ReceiptFormOut)
+def get_receipt(doc_id: PathId, db: Session = DB):
+    return forms.receipt(db, doc_id)
