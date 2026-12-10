@@ -55,6 +55,24 @@ class DuplicatePhotoError(RuntimeError):
 #: Группы фото работ, для которых действует контроль повторов.
 _DEDUP_CATEGORIES = frozenset({FileCategories.BEFORE_PHOTO, FileCategories.COMPLETION_PHOTO})
 _NOT_LIVE_STATUSES = ("archived", "deleted")
+#: Фото работ: чужая строка с тем же telegram_file_id сюда не подставляется.
+_WORK_PHOTO_CATEGORIES = _DEDUP_CATEGORIES | {FileCategories.MATERIALS_PHOTO}
+
+
+def _refuse_foreign_work_photo(existing: MediaFile, request_number: Optional[str], category: str) -> None:
+    """Тот же telegram_file_id (Telegram отдаёт его на одинаковые байты) у строки
+    другой заявки или группы: для фото работ — duplicate_photo, а не молча чужая
+    строка («фото до» становилось фото материалов или документом прихода)."""
+    category = str(getattr(category, "value", category))  # str-Enum хэшируется по имени, не по значению
+    if category not in _WORK_PHOTO_CATEGORIES and existing.category not in _WORK_PHOTO_CATEGORIES:
+        return
+    if existing.request_number == request_number and existing.category == category:
+        return
+    logger.warning(
+        "duplicate_photo: upload to request=%s category=%s has telegram_file_id of media_file id=%s "
+        "(request=%s, category=%s)", request_number, category, existing.id, existing.request_number, existing.category,
+    )
+    raise DuplicatePhotoError("duplicate_photo")
 
 
 def _dedup_hash(category: str, content_type: str, file_data: bytes) -> Optional[str]:
@@ -988,6 +1006,7 @@ class MediaStorageService:
                 if existing is None:
                     # Конфликт не по telegram_file_id — не гонка, а настоящая ошибка.
                     raise
+                _refuse_foreign_work_photo(existing, request_number, category)
                 logger.info(
                     "Concurrent upload of telegram_file_id=%s: reusing media_file id=%s",
                     telegram_file_id, existing.id,
@@ -1054,6 +1073,7 @@ class MediaStorageService:
         # explode for the caller. Same payload, same row.
         existing = _find_by_telegram_file_id(db, telegram_file_id)
         if existing is not None:
+            _refuse_foreign_work_photo(existing, request_number, category)
             # C8: строка может принадлежать другой заявке или быть не active —
             # её возвращаем как есть (UNIQUE не даёт завести вторую), но в логе
             # это должно быть видно.
