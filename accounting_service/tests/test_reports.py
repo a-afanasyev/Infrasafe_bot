@@ -50,3 +50,23 @@ def test_turnover_consumption_and_request_costs(client, cable):
     costs = ok(client.post("/v1/reports/request-costs", json={"request_numbers": ["261210-001", "261210-999"]},
                            headers={"X-Actor-Id": "0", "X-Actor-Name": "%D0%B0"}))  # автор аналитики ядра
     assert costs == {"261210-001": "30.00"}                      # object-списание заявки не в себестоимости
+
+
+def test_executor_signals_waste_and_no_photo_shares(client, cable):
+    """H2 (5.2): доли по исполнителю за вычетом сторно; «без фото» — только у списаний без заявки."""
+    receive(client, cable["id"], 1, "300.00")                     # 3.00 за метр
+    who = {"executor_name": "Иванов"}
+    ok(client.post("/v1/issues/post", json=posting(cable["id"], 10, **who)))                   # 30 по заявке
+    ok(client.post("/v1/issues/post", json=posting(cable["id"], 10, doc_type="waste", photo_media_ids=[1], **who)))
+    no_photo = ok(client.post("/v1/issues/post", json=posting(cable["id"], 5, doc_type="object", object_kind="general",
+                                                              reason="щиток", no_photo_reason="сел телефон", **who)))
+    ok(client.post("/v1/issues/post", json=posting(cable["id"], 5, doc_type="object", object_kind="general",
+                                                   reason="щиток", photo_media_ids=[2], **who)))
+    ok(client.post(f"/v1/issues/{no_photo['issues'][0]['issue_id']}/reverse", json={"reason": "не туда"}))
+    rows = ok(client.get("/v1/reports/executor-signals",
+                         params={"date_from": EARLY.isoformat(), "date_to": TODAY.isoformat()}))
+    (row,) = [r for r in rows if r["executor"] == "Иванов"]
+    assert (D(row["amount"]), D(row["waste_amount"])) == (75, 30)
+    assert (row["own_issues"], row["no_photo_issues"]) == (2, 0)  # waste + object с фото; без фото — сторно
+    assert code(client.get("/v1/reports/executor-signals",
+                           params={"date_from": TODAY.isoformat(), "date_to": EARLY.isoformat()})) == "validation"

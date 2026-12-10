@@ -630,6 +630,29 @@ async def consumption_report(request: Request, date_from: date, date_to: date,
                                  params={**_period(date_from, date_to), "group": group})
 
 
+SIGNALS_MAX_DAYS = 92  # квартал: принятые заявки + себестоимость за 15 с
+
+
+@router.get("/reports/signals")
+@limiter.limit(WRITE_RATE_LIMIT)
+async def signals_report(request: Request, date_from: date, date_to: date,
+                         user: User = Depends(require_action("accounting.reports.read"))):
+    """Контрольные сигналы H2 (5.2): заявки без материалов и с расходом выше типичного по категории,
+    доли отходов и списаний без фото по исполнителям. Сервис первым проверяет период."""
+    from uk_management_bot.services.request_analytics.executors import load_accepted
+    from uk_management_bot.services.request_analytics.material_costs import get_requests_material_costs
+    from uk_management_bot.services.request_analytics.material_signals import category_signals
+
+    _require_live()
+    if not date_from <= date_to or (date_to - date_from).days > SIGNALS_MAX_DAYS:
+        raise HTTPException(status_code=422, detail="signals_period_too_long")
+    executors = await service_request("GET", "/reports/executor-signals", user, params=_period(date_from, date_to))
+    async with AsyncSessionLocal() as db:
+        rows = await load_accepted(db, date_from, date_to)
+        costs = await get_requests_material_costs(db, [r.request_number for r in rows])
+    return {**category_signals(rows, costs), "executors": executors}
+
+
 # --- печатные формы (4.4): данные под печать из браузера ---------------------------
 
 @router.get("/forms/receipts")

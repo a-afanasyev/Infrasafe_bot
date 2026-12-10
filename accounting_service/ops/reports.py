@@ -117,3 +117,23 @@ def request_costs(db: Session, request_numbers: list[str]) -> dict[str, Decimal]
                       .where(Issue.request_number.in_(request_numbers), Issue.doc_type == "request")
                       .group_by(Issue.request_number))
     return {number: amount for number, amount in rows if amount}
+
+
+def executor_signals(db: Session, date_from: date, date_to: date) -> list[dict]:
+    """H2 (5.2): по исполнителю — расход, из него отходы, списания без заявки и из них без фото.
+    Фото списаний по заявке — в самой заявке (Р6), поэтому «без фото» считается по остальным."""
+    _check_range(date_from, date_to)
+    sign = case((Issue.reversal_of_issue_id.is_(None), 1), else_=-1)
+    who = func.coalesce(Issue.executor_name, Issue.actor_name).label("who")
+    waste = case((Issue.doc_type == "waste", Issue.total_cost), else_=0)
+    own = case((Issue.doc_type != "request", 1), else_=0)
+    original = aliased(Issue)  # строка сторно не несёт no_photo_reason — берём у исходной
+    no_photo = case((func.coalesce(original.no_photo_reason, Issue.no_photo_reason).is_not(None), 1), else_=0)
+    rows = db.execute(select(who, func.sum(sign * Issue.total_cost), func.sum(sign * waste),
+                             func.sum(sign * own), func.sum(sign * no_photo))
+                      .outerjoin(original, original.id == Issue.reversal_of_issue_id)
+                      .where(Issue.op_date >= date_from, Issue.op_date <= date_to, Issue.doc_type != "shortage")
+                      .group_by(who))
+    out = [{"executor": k or "—", "amount": amount, "waste_amount": waste_amount, "own_issues": own_issues,
+            "no_photo_issues": no_photo_issues} for k, amount, waste_amount, own_issues, no_photo_issues in rows]
+    return sorted((r for r in out if r["amount"] or r["own_issues"]), key=lambda r: (-r["amount"], r["executor"]))

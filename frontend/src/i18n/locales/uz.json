@@ -4979,7 +4979,19 @@
       "out": "Chiqim",
       "closing": "Oxirida",
       "requests": "Arizalar",
-      "empty": "Davr uchun harakat yo'q"
+      "empty": "Davr uchun harakat yo'q",
+      "signals": {
+        "title": "Nazorat signallari",
+        "hint": "Arizani ko‘rib chiqish yoki usta bilan gaplashish uchun sabab, xulosa emas.",
+        "noMaterials": "Odatda materiallar bo‘ladigan joyda materialsiz",
+        "share": "toifada materiallar arizalarning {{pct}}% ida",
+        "aboveTypical": "Sarf odatdagidan yuqori (3 baravar va undan ko‘p)",
+        "typical": "odatda {{amount}}",
+        "byExecutor": "Ijrochilar bo‘yicha",
+        "wasteShare": "Chiqindilar",
+        "noPhotoShare": "Fotosiz (arizasiz)",
+        "none": "Yo‘q"
+      }
     },
     "forms": {
       "acts": "Hisobdan chiqarish dalolatnomalari",

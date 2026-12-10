@@ -461,6 +461,11 @@ export interface TurnoverRow {
 }
 export type ConsumptionGroup = 'object' | 'executor' | 'category' | 'doc_type'
 export interface ConsumptionRow { key: string; amount: string; requests: number }
+export interface Signals {
+  no_materials: { request_number: string; category: string; executor: string | null; share: number }[]
+  above_typical: { request_number: string; category: string; executor: string | null; amount: string; typical: string }[]
+  executors: { executor: string; amount: string; waste_amount: string; own_issues: number; no_photo_issues: number }[]
+}
 const period = (date_from: string, date_to: string) => Boolean(date_from && date_to) && date_from <= date_to
 export const useTurnover = (date_from: string, date_to: string) =>
   useQuery({
@@ -473,6 +478,13 @@ export const useConsumption = (date_from: string, date_to: string, group: Consum
   useQuery({
     queryKey: ['accounting', 'consumption', date_from, date_to, group],
     queryFn: get<ConsumptionRow[]>(`/reports/consumption?${new URLSearchParams({ date_from, date_to, group })}`),
+    enabled: period(date_from, date_to),
+    retry: false,
+  })
+export const useSignals = (date_from: string, date_to: string) =>
+  useQuery({
+    queryKey: ['accounting', 'signals', date_from, date_to],
+    queryFn: get<Signals>(`/reports/signals?${new URLSearchParams({ date_from, date_to })}`),
     enabled: period(date_from, date_to),
     retry: false,
   })

@@ -19757,6 +19757,63 @@
         ]
       }
     },
+    "/api/v2/accounting/reports/signals": {
+      "get": {
+        "description": "Контрольные сигналы H2 (5.2): заявки без материалов и с расходом выше типичного по категории,\nдоли отходов и списаний без фото по исполнителям. Сервис первым проверяет период.",
+        "operationId": "signals_report_api_v2_accounting_reports_signals_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "date_from",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Date From",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "date_to",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Date To",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Signals Report",
+        "tags": [
+          "accounting"
+        ]
+      }
+    },
     "/api/v2/accounting/reports/turnover": {
       "get": {
         "description": "G1 (4.6): оборотная ведомость по материалам — начало, приход, расход, конец.",

@@ -30,4 +30,23 @@ describe('Отчёты (4.6)', () => {
     expect(await screen.findByText('По заявкам')).toBeInTheDocument()
     expect(groups).toEqual(['object', 'doc_type'])
   })
+
+  it('контрольные сигналы (5.2): заявки и доли по исполнителям', async () => {
+    server.use(
+      http.get('*/api/v2/accounting/reports/turnover', () => HttpResponse.json([])),
+      http.get('*/api/v2/accounting/reports/consumption', () => HttpResponse.json([])),
+      http.get('*/api/v2/accounting/reports/signals', () => HttpResponse.json({
+        no_materials: [{ request_number: '261201-005', category: 'plumbing', executor: 'Иванов', share: 0.8 }],
+        above_typical: [],
+        executors: [{ executor: 'Петров', amount: '100.00', waste_amount: '25.00', own_issues: 4, no_photo_issues: 1 }],
+      })),
+    )
+    render(<ReportsTab />)
+    expect(await screen.findByText('Контрольные сигналы')).toBeInTheDocument()
+    expect(screen.getByText(/261201-005/)).toBeInTheDocument()
+    expect(screen.getByText(/в 80% заявок/)).toBeInTheDocument()
+    expect(screen.getByText('Петров')).toBeInTheDocument()
+    expect(screen.getAllByText('25%')).toHaveLength(2)  // отходы 25 из 100, без фото 1 из 4
+    expect(screen.getByText('Нет')).toBeInTheDocument()  // выше типичного — пусто
+  })
 })

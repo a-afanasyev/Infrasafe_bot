@@ -307,6 +307,29 @@ async def test_reports_turnover_consumption_and_request_costs(client, live, db_s
     assert await get_requests_material_costs(db_session, ["261201-001"]) == {}
 
 
+
+async def test_reports_signals(client, live, db_session, db_session_factory, monkeypatch):
+    """5.2: сигналы H2 — по accounting.reports.read; категории — из ядра, доли исполнителей — из сервиса."""
+    monkeypatch.setattr(settings, "ACCOUNTING_MODE", "live")
+    import uk_management_bot.api.accounting.router as accounting_router
+
+    monkeypatch.setattr(accounting_router, "AsyncSessionLocal", db_session_factory)
+    executors = [{"executor": "Иванов", "amount": "75.00", "waste_amount": "30.00", "own_issues": 2,
+                  "no_photo_issues": 1}]
+    seen = _service(monkeypatch, lambda request: httpx.Response(200, json=executors))
+    period = "date_from=2026-11-01&date_to=2026-11-30"
+    await _act_as(db_session, '["storekeeper"]')
+    assert (await client.get(f"/api/v2/accounting/reports/signals?{period}")).status_code == 403
+    app.dependency_overrides.pop(get_current_user, None)
+    await _act_as(db_session, '["manager"]', uid=703)
+    r = await client.get(f"/api/v2/accounting/reports/signals?{period}")
+    long = await client.get("/api/v2/accounting/reports/signals?date_from=2026-01-01&date_to=2026-11-30")
+    app.dependency_overrides.pop(get_current_user, None)
+    assert long.status_code == 422
+    assert r.status_code == 200, r.text
+    assert r.json() == {"no_materials": [], "above_typical": [], "executors": executors}
+    assert seen[0].url.path.endswith("/reports/executor-signals")
+
 async def test_low_stock_from_any_posting_goes_to_purchasers(client, live, db_session, db_session_factory, monkeypatch):
     """5.1: поле low_stock в ответе любого проведения — рассылка в фоне; адресаты — кто ведёт закупки."""
     import uk_management_bot.services.notification_service as notification_service

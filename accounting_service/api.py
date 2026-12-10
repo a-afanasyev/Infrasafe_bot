@@ -725,6 +725,14 @@ class ConsumptionRow(BaseModel):
     requests: int
 
 
+class ExecutorSignalRow(BaseModel):
+    executor: str
+    amount: Decimal
+    waste_amount: Decimal
+    own_issues: int
+    no_photo_issues: int
+
+
 class RequestCostsIn(BaseModel):
     request_numbers: list[Annotated[str, Field(min_length=1, max_length=20)]] = Field(min_length=1, max_length=1000)
 
@@ -738,6 +746,11 @@ def turnover_report(date_from: date, date_to: date, db: Session = DB):
 def consumption_report(date_from: date, date_to: date,
                        group: Literal["object", "executor", "category", "doc_type"], db: Session = DB):
     return reports.consumption(db, date_from, date_to, group)
+
+
+@router.get("/reports/executor-signals", response_model=list[ExecutorSignalRow])
+def executor_signals_report(date_from: date, date_to: date, db: Session = DB):
+    return reports.executor_signals(db, date_from, date_to)
 
 
 @router.post("/reports/request-costs", response_model=dict[str, Decimal])

@@ -78,6 +78,7 @@ class AcceptedRequest:
     apartment_id: Optional[int]
     building_id: Optional[int]
     yard_id: Optional[int]
+    no_visit: bool = False
 
     @property
     def work_hours(self) -> Optional[float]:
@@ -173,7 +174,7 @@ async def load_accepted(
             manager_return_reason=r[13], return_reason=r[14],
             completion_report=report_with_no_visit_mark(r[15], r[22]),
             has_photos=bool(r[16]), rating=r[17], review=r[18], apartment_id=r[19],
-            building_id=r[20], yard_id=r[21],
+            building_id=r[20], yard_id=r[21], no_visit=bool(r[22]),
         )
         for r in rows
     ]

@@ -611,6 +611,21 @@
     "_require_enabled"
    ]
   },
+  "GET /api/v2/accounting/reports/signals": {
+   "auth": "roles",
+   "allow": [
+    "manager",
+    "executor+engineer",
+    "applicant+manager",
+    "executor+inspector+manager",
+    "applicant+executor+manager",
+    "applicant+executor+manager+system_admin",
+    "superuser7"
+   ],
+   "deps": [
+    "_require_enabled"
+   ]
+  },
   "GET /api/v2/accounting/reports/turnover": {
    "auth": "roles",
    "allow": [

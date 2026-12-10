@@ -4,11 +4,12 @@ import { Input } from '@/components/ui/input'
 import LoadingSpinner from '../../components/shared/LoadingSpinner'
 import { fmtNumber, useConsumption, useTurnover, type ConsumptionGroup } from '../../features/accounting/api'
 import { todayInDisplayTz } from '../../utils/timezone'
+import SignalsSection from './SignalsSection'
 
 const GROUPS: ConsumptionGroup[] = ['object', 'executor', 'category', 'doc_type']
 const cell = 'px-2 py-1 text-right tabular-nums'
 
-/** Отчёты (4.6): оборотная ведомость по материалам (G1) и расход в разрезах (G2). */
+/** Отчёты (4.6): оборотная ведомость (G1), расход в разрезах (G2); сигналы H2 (5.2). */
 export default function ReportsTab() {
   const { t } = useTranslation()
   const today = todayInDisplayTz()
@@ -89,6 +90,7 @@ export default function ReportsTab() {
             </table>
           )}
       </section>
+      <SignalsSection from={from} to={to} />
     </div>
   )
 }
