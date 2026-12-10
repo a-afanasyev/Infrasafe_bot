@@ -163,12 +163,13 @@ def low_stock(db: Session, issued: dict[int, Decimal]) -> list[dict]:
     if not issued:
         return []
     have = dict(db.execute(select(Batch.material_id, func.sum(Batch.qty_remaining))
-                           .where(Batch.material_id.in_(list(issued))).group_by(Batch.material_id)).all())
+                           .where(Batch.material_id.in_(list(issued))).group_by(Batch.material_id)).tuples().all())
     out = []
     for material in db.execute(select(Material).where(Material.id.in_(list(issued)),
                                                       Material.min_stock.is_not(None))).scalars():
         after = have.get(material.id) or Decimal(0)
-        if after < material.min_stock <= after + issued[material.id]:
+        min_stock = material.min_stock or Decimal(0)  # NULL отсечён запросом
+        if after < min_stock <= after + issued[material.id]:
             out.append({"material_id": material.id, "name": material.name, "unit": material.unit,
                         "qty": str(after), "min_stock": str(material.min_stock)})
     return out

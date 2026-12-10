@@ -31,8 +31,8 @@ def k5(db: Session) -> tuple[Decimal, Decimal]:
     Счёт склада — дебет правила прихода от поставщика. Сверка на сегодня, не на конец месяца."""
     # без FOR SHARE (`posting_rule`): закрытие держит месяц FOR UPDATE, а пересборка — правила FOR UPDATE
     # и ждёт месяц; блокировка правила здесь замкнула бы их друг на друга
-    account = db.scalar(select(PostingRule.debit).where(PostingRule.op_type == "receipt",
-                                                        PostingRule.purpose == "purchase"))
+    account = db.scalars(select(PostingRule.debit).where(PostingRule.op_type == "receipt",
+                                                         PostingRule.purpose == "purchase")).one()
     balance = ledger._sums(db, account, today(), today())[None].closing
     stock = Decimal(db.scalar(select(func.coalesce(func.sum(Batch.amount_remaining), 0))) or 0)
     return balance, stock

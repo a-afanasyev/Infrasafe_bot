@@ -50,10 +50,10 @@ def set_rule(db: Session, actor: Actor, rule_id: int, debit: str, credit: str) -
 
 def _rule_key(db: Session, entry: LedgerEntry) -> tuple[str, str]:
     if entry.source_type == "receipt":
-        batch = db.get(Batch, entry.source_id)
-        return "receipt", db.get(ReceiptDoc, batch.receipt_doc_id).doc_type
+        batch = db.get_one(Batch, entry.source_id)
+        return "receipt", db.get_one(ReceiptDoc, batch.receipt_doc_id).doc_type
     if entry.source_type == "issue":
-        issue = db.get(Issue, entry.source_id)
+        issue = db.get_one(Issue, entry.source_id)
         return "issue", _purpose({"doc_type": issue.doc_type, "object_kind": issue.object_kind})
     raise ValueError(f"неизвестный источник проводки: {entry.source_type}")
 
@@ -76,7 +76,7 @@ def rebuild(db: Session, actor: Actor, month: date) -> int:
                          .order_by(LedgerEntry.id).with_for_update())
     for entry in entries:  # исходная раньше своего сторно (id растут), сторно видит новые счета
         if entry.reversal_of is not None:
-            original = db.get(LedgerEntry, entry.reversal_of)
+            original = db.get_one(LedgerEntry, entry.reversal_of)
             accounts = (original.credit, original.debit)
         else:
             rule = by_key.get(_rule_key(db, entry))
@@ -176,7 +176,7 @@ def balance_by_material(db: Session, account: str, date_from: date, date_to: dat
     _check_range(date_from, date_to)
     sums = _sums(db, account, date_from, date_to, group_by=LedgerEntry.material_id)
     names = dict(db.execute(select(Material.id, Material.name).where(
-        Material.id.in_([mid for mid in sums if mid is not None]))).all())
+        Material.id.in_([mid for mid in sums if mid is not None]))).tuples().all())
     rows = [{"material_id": mid, "material_name": names.get(mid), **_sums_out(s)}
             for mid, s in sorted(sums.items(), key=lambda kv: (names.get(kv[0]) or "", kv[0] or 0))
             if s.opening or s.debit or s.credit]

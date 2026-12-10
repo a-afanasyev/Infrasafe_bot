@@ -4,6 +4,7 @@
 """
 from __future__ import annotations
 
+from collections.abc import Sequence
 from datetime import date
 
 from sqlalchemy import func, select
@@ -37,7 +38,7 @@ def receipt(db: Session, doc_id: int) -> dict:
                       for b, name, unit, _ in lines]}
 
 
-def issues(db: Session, date_from: date, date_to: date, doc_types: list[str] | None) -> list[Issue]:
+def issues(db: Session, date_from: date, date_to: date, doc_types: Sequence[str] | None) -> list[Issue]:
     _check_range(date_from, date_to)
     query = select(Issue).where(Issue.op_date >= date_from, Issue.op_date <= date_to)
     if doc_types:

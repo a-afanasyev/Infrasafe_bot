@@ -168,7 +168,7 @@ def post(db: Session, actor: Actor, inventory_id: int, in_requests: dict[int, De
         material = materials[line.material_id]
         line.qty_in_requests = Decimal(str(in_requests.get(line.material_id, 0)))
         # В заявках больше, чем по учёту (взяли со старых запасов) — на полке ожидается 0, не минус.
-        diff = line.qty_fact - max(line.qty_book - line.qty_in_requests, Decimal(0))
+        diff = (line.qty_fact or Decimal(0)) - max(line.qty_book - line.qty_in_requests, Decimal(0))  # NULL отсечён выше
         if diff:
             result.append({"material_id": material.id, "diff": str(diff)})
         if diff < 0:

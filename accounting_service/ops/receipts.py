@@ -75,7 +75,7 @@ def post_receipt(db: Session, actor: Actor, data: dict) -> ReceiptDoc:
     return doc
 
 
-def reverse_receipt(db: Session, actor: Actor, doc_id: int, reason: str) -> ReceiptDoc:
+def reverse_receipt(db: Session, actor: Actor, doc_id: int, reason: str) -> tuple[ReceiptDoc, list[dict]]:
     """Сторно нетронутого прихода датой исходного, если месяц открыт, иначе сегодня."""
     if not (reason or "").strip():
         raise OpError("reason_required", "укажите причину сторно")
@@ -98,7 +98,7 @@ def reverse_receipt(db: Session, actor: Actor, doc_id: int, reason: str) -> Rece
     if any(b.qty_remaining != b.qty for b in batches):
         raise OpError("receipt_consumed", "из прихода уже списано — сначала сторнируйте расходы", 409)
     if doc.purchase_id:
-        purchases.unreceive(db, doc.purchase_id, [(b.material_id, b.qty / db.get(Material, b.material_id)
+        purchases.unreceive(db, doc.purchase_id, [(b.material_id, b.qty / db.get_one(Material, b.material_id)
                                                    .purchase_factor) for b in batches])
     reversal = ReceiptDoc(doc_type=doc.doc_type, status="posted", supplier_id=doc.supplier_id,
                           doc_number=doc.doc_number, doc_date=op_date, warehouse_id=doc.warehouse_id,

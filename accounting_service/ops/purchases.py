@@ -188,18 +188,19 @@ def deficit(db: Session) -> dict:
             (PurchaseLine.qty > PurchaseLine.qty_received, PurchaseLine.qty - PurchaseLine.qty_received),
             else_=0), type_=QTY))
         .join(Purchase, Purchase.id == PurchaseLine.purchase_id)
-        .where(Purchase.status.in_(OPEN)).group_by(PurchaseLine.material_id)).all())
+        .where(Purchase.status.in_(OPEN)).group_by(PurchaseLine.material_id)).tuples().all())
     current = stock(db)
     rows = []
     for material in db.execute(select(Material).where(Material.is_active.is_(True), Material.min_stock.is_not(None))
                                .order_by(Material.name)).scalars():
         ordered = max(Decimal(on_order.get(material.id) or 0), Decimal(0)) * material.purchase_factor
         have = current.get(material.id, (Decimal(0), Decimal(0)))[0]
-        if have + ordered < material.min_stock:
+        min_stock = material.min_stock or Decimal(0)  # NULL отсечён запросом
+        if have + ordered < min_stock:
             rows.append({"material_id": material.id, "name": material.name, "unit": material.unit,
                          "purchase_unit": material.purchase_unit, "purchase_factor": material.purchase_factor,
-                         "stock": have, "on_order": ordered, "min_stock": material.min_stock,
-                         "deficit": material.min_stock - have - ordered})
+                         "stock": have, "on_order": ordered, "min_stock": min_stock,
+                         "deficit": min_stock - have - ordered})
     ordered_requests = sorted({ref for (ref,) in db.execute(
         select(PurchaseLine.source_ref).join(Purchase, Purchase.id == PurchaseLine.purchase_id)
         .where(Purchase.status.in_(OPEN), PurchaseLine.source_kind == "request"))})

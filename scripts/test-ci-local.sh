@@ -63,7 +63,8 @@ ENV_ARGS=(
 
 # Конфиг-файлы репозитория, которые читают config-гейты. Пофайлово и только
 # нужные: монтирование каталога перекрыло бы код из образа.
-#   docker-compose{,.profk,.media,.payments,.accounting,.infrasafe}.yml — tests/services/test_compose_secret_env_ssot.py, test_a10_compose_hardening.py
+#   docker-compose{,.profk,.media,.payments,.infrasafe}.yml — tests/services/test_compose_secret_env_ssot.py, test_a10_compose_hardening.py
+#   docker-compose.accounting.yml     — те же гейты (overlay учёта материалов)
 #   frontend/nginx.conf               — tests/api/test_health_contract.py (PENT-F17)
 #   docs/security/security.txt        — tests/services/test_security_txt.py (PENT-F14)
 CONFIG_MOUNTS=(

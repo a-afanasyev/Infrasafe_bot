@@ -171,7 +171,7 @@ async def test_object_issue_rules_and_retry_key(client, live, db_session, monkey
     seen = _service(monkeypatch, lambda request: httpx.Response(200, json={"issues": []}))
     await _act_as(db_session, '["engineer"]')
     body = {"object_kind": "general", "reason": "замена ламп в холле", "photo_media_ids": [3],
-            "client_key": "5d0c4c1e-7d1a-4f43-9d55-b1a6c1d1e7a2", "lines": [{"material_id": 5, "qty": "2"}]}
+            "client_key": "00000000-0000-4000-8000-000000000001", "lines": [{"material_id": 5, "qty": "2"}]}
     for _ in range(2):
         assert (await client.post("/api/v2/accounting/issues/object", json=body)).status_code == 200
     first, second = (json.loads(request.content) for request in seen)
