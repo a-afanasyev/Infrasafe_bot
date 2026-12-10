@@ -104,7 +104,7 @@ elevators_config — singleton id=1 (JSON), как board_config/auto_manager_con
 
 ## 4. Сервисный слой — `services/elevator_service/`
 
-Паттерн `material_service`: **чистое ядро без I/O** + **DB-слой** с sync/async-зеркалами.
+Паттерн: **чистое ядро без I/O** + **DB-слой** с sync/async-зеркалами.
 
 | Слой | Модули | Содержимое |
 |---|---|---|

@@ -8,6 +8,8 @@
 
 ## UK API (`uk_management_bot/api`, сервис `api`) — 240 маршрутов
 
+> 2026-12-10: склад v1 (`/api/v2/materials`, 12 маршрутов, `materials.manage`) удалён из кода («Материалы v2») — его строки убраны, счётчик 240 — на момент снимка. Маршруты прокси `/api/v2/accounting` в снимок не входят, см. `docs/tech/ACCOUNTING.md`.
+
 | Метод | Путь | Path-параметры | Авторизация | Класс | Файл |
 |---|---|---|---|---|---|
 | GET | `/api/health` | — | **без auth** (публичный по замыслу) | — | `uk_management_bot/api/routes/health.py:52` |
@@ -86,18 +88,6 @@
 | GET | `/api/v2/feedback/{fid}` | fid | `require_action(feedback.manage)` → M | a | `uk_management_bot/api/feedback/router.py:243` |
 | PATCH | `/api/v2/feedback/{fid}` | fid | `require_action(feedback.manage)` → M | a | `uk_management_bot/api/feedback/router.py:254` |
 | GET | `/api/v2/feedback/{fid}/media/{media_id}/file` | fid, media_id | `require_action(feedback.manage)` → M | a | `uk_management_bot/api/feedback/router.py:298` |
-| GET | `/api/v2/materials` | — | `require_action(materials.manage)` → M,SA (approved) | — | `uk_management_bot/api/materials/router.py:85` |
-| POST | `/api/v2/materials` | — | `require_action(materials.manage)` → M,SA (approved) | — | `uk_management_bot/api/materials/router.py:99` |
-| POST | `/api/v2/materials/adjustments` | — | `require_action(materials.manage)` → M,SA (approved) | — | `uk_management_bot/api/materials/router.py:162` |
-| GET | `/api/v2/materials/by-request/{request_number}` | request_number | `require_action(materials.manage)` → M,SA (approved) | a | `uk_management_bot/api/materials/router.py:254` |
-| POST | `/api/v2/materials/issues` | — | `require_action(materials.manage)` → M,SA (approved) | — | `uk_management_bot/api/materials/router.py:145` |
-| GET | `/api/v2/materials/operations` | — | `require_action(materials.manage)` → M,SA (approved) | — | `uk_management_bot/api/materials/router.py:183` |
-| GET | `/api/v2/materials/operations/export` | — | `require_action(materials.manage)` → M,SA (approved) | — | `uk_management_bot/api/materials/router.py:211` |
-| GET | `/api/v2/materials/procurement` | — | `require_action(materials.manage)` → M,SA (approved) | — | `uk_management_bot/api/materials/router.py:263` |
-| GET | `/api/v2/materials/procurement/export` | — | `require_action(materials.manage)` → M,SA (approved) | — | `uk_management_bot/api/materials/router.py:274` |
-| POST | `/api/v2/materials/receipts` | — | `require_action(materials.manage)` → M,SA (approved) | — | `uk_management_bot/api/materials/router.py:127` |
-| GET | `/api/v2/materials/stock` | — | `require_action(materials.manage)` → M,SA (approved) | — | `uk_management_bot/api/materials/router.py:117` |
-| PATCH | `/api/v2/materials/{material_id}` | material_id | `require_action(materials.manage)` → M,SA (approved) | a | `uk_management_bot/api/materials/router.py:300` |
 | GET | `/api/v2/media/request/{request_number}` | request_number | `get_current_user` | b | `uk_management_bot/api/routes/media_proxy.py:318` |
 | POST | `/api/v2/media/upload` | — | `get_current_user` | — | `uk_management_bot/api/routes/media_proxy.py:134` |
 | GET | `/api/v2/media/{media_id}/file` | media_id | `get_current_user` | b | `uk_management_bot/api/routes/media_proxy.py:359` |

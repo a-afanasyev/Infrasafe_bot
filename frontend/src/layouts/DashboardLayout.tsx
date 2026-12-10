@@ -152,8 +152,6 @@ const NAV_ENTRIES: NavEntry[] = [
       { to: '/dashboard/access/equipment', labelKey: 'nav.accessEquipment', Icon: Cpu, action: 'access.registry.manage' },
     ],
   },
-  // Складской учёт материалов (manager/system_admin)
-  { to: '/dashboard/materials', labelKey: 'nav.materials', Icon: Package, action: 'materials.manage' },
   // Лифты: реестр/карточка/календарь/конфиг. DARK за VITE_ELEVATORS_ENABLED;
   // читают manager и executor (API), правки — только manager (кнопки по роли).
   ...(import.meta.env.VITE_ELEVATORS_ENABLED === 'true'

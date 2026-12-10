@@ -215,13 +215,6 @@ BASELINE: set[tuple[str, str, str]] = {
     # локальному OPEN_LOAD_STATUSES (см. докстринг модуля) — набор-фильтр для
     # балансировки нагрузки, не workflow-переход.
     ('uk_management_bot/services/auto_manager/rule_engine.py', 'in_:Request', 'status'),
-    # Складской учёт: вкладка «На закуп» показывает открытые заявки в статусе
-    # «Закуп» (точечный SQL-фильтр `Request.status == REQUEST_STATUS_PURCHASE`
-    # в material_service). Статус не участвует в dual-read канон-нормализации A —
-    # сырое чтение осознанно.
-    # AUD5-ARCH-3 волна 9, block-move: material_service.py разнесён на пакет;
-    # то же сырое чтение (get_procurement) переехало вместе с кодом в reads.py.
-    ('uk_management_bot/services/material_service/reads.py', 'cmp:Request', 'status'),
     # П7a (AUD5-DEAD-1/DEAD-2, 2026-07-27): записи `metrics_manager.py` и
     # `recommendation_engine.py` убраны — сырые чтения жили в методах, до
     # которых не было ни одного вызова; вместе с методами исчезли и они.

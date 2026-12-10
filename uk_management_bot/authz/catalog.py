@@ -207,7 +207,6 @@ _ACTIONS: tuple[Action, ...] = (
     _action("resources.admin", {_SA, _A}, "Учёт ресурсов: роль администратора у сервиса (иначе — оператор)"),
     _action("resources.meter_entry", {RESOURCE_METER_ENTRY}, "Ввод показаний счётчиков из Mini App",
             approved_only=True),
-    _action("materials.manage", {_M, _SA}, "Склад материалов", approved_only=True),
     _action("elevators.lookup", {_AP, _E, _I, _M, ENGINEER, DISPATCHER}, "Лифты дома при подаче заявки", approved_only=True),
     _action("elevators.read", {_E, _M, ENGINEER}, "Лифты: реестр, карточка, статус, ТО", approved_only=True),
     _action("elevators.manage", {_M, ENGINEER}, "Лифты: изменение реестра и календаря", approved_only=True),

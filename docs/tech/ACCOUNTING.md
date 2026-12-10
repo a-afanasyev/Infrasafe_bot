@@ -64,7 +64,8 @@
 
 1. Doppler: `ACCOUNTING_SERVICE_TOKEN` (≥32), секреты БД `uk_accounting`; разово `accounting_service/provision.sql`.
 2. Overlay `docker-compose.accounting.yml`, `accounting-migrate` до `accounting-api`; alembic 042–043 ядра.
-3. Заявить `/api/v2/accounting` в edge-allowlist обеих площадок.
+3. Заявить `/api/v2/accounting` в edge-allowlist обеих площадок; `/api/v2/materials` (склад v1, код удалён в 2.8a)
+   оттуда убрать. Таблицы v1 остаются до 2.8b — из них аналитика считает историю затрат.
 4. `ACCOUNTING_MODE=prepare` → справочники и вводные остатки → `live` + `VITE_ACCOUNTING_ENABLED=true`.
 
 ## Известные ограничения (отложено)

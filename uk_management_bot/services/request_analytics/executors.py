@@ -264,7 +264,7 @@ def summarize(
 async def executor_summaries(
     db: AsyncSession, first: date, last: date, sla_hours: dict,
 ) -> list[ExecutorSummary]:
-    from uk_management_bot.services.material_service import get_requests_material_costs
+    from uk_management_bot.services.request_analytics.material_costs import get_requests_material_costs
 
     accepted = await load_accepted(db, first, last)
     executed = await executed_counts(db, first, last)

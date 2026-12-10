@@ -159,6 +159,6 @@ Xodimlar ishchi guruh orqali yaratgan arizalar yashovchiga qabulga yuborilmaydi:
 | «Ariza yakunlandi, lekin №… rasm(lar) yuklanmadi» | Ariza allaqachon yopilgan. Yetishmagan rasmlarni menejerga yuboring |
 | «Surat juda katta. Yana bir bor oling» | Yangi surat oling |
 | «Bo'sh arizalar» ko'rinmayapti | Bo'lim faqat faol smenada ko'rinadi |
-| Materialni hisobdan chiqarib bo'lmayapti | Ariza «Jarayonda» holatida va sizga tayinlangan, material esa omborda bo'lishi kerak |
+| «📦 Materiallar» tugmasi yo‘q | Tugma sizga tayinlangan «Jarayonda» holatidagi arizada va faqat UK materiallar hisobini yuritganda bo‘ladi |
 
-Tayinlash, smenalar va ombor bo'yicha menejerga murojaat qiling. Bot javob bermasa, `/start` yuboring.
+Tayinlash, smenalar va materiallar bo'yicha menejerga murojaat qiling. Bot javob bermasa, `/start` yuboring.

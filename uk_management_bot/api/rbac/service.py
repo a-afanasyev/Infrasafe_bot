@@ -29,7 +29,7 @@ AREAS: tuple[tuple[str, str], ...] = (
     ("requests.", "requests"), ("dashboard.", "dashboard"), ("callcenter.", "dashboard"),
     ("feedback.", "dashboard"), ("group_intake.", "dashboard"), ("board.", "dashboard"),
     ("auto_manager.", "dashboard"), ("work_reports.", "modules"), ("payments.", "modules"),
-    ("resources.", "modules"), ("materials.", "modules"), ("elevators.", "modules"),
+    ("resources.", "modules"), ("elevators.", "modules"),
     ("staff.", "staff"), ("shifts.", "staff"),
     ("shift_transfers.", "staff"), ("addresses.", "addresses"),
     ("residents.", "addresses"), ("apartments.", "addresses"),

@@ -2696,17 +2696,6 @@
       "cancelled": "Ruxsatnoma bekor qilindi."
     }
   },
-  "materials": {
-    "units": {
-      "pcs": "dona",
-      "m": "m",
-      "m2": "m²",
-      "l": "l",
-      "kg": "kg",
-      "pack": "o'ram",
-      "set": "to'plam"
-    }
-  },
   "auto_manager": {
     "assigned_notification": "🌙 <b>Sizga ariza tayinlandi (avto-menejer)</b>\n\n№ {request_number}\nKategoriya: {category}\nManzil: {address}",
     "no_duty_digest": "⚠️ <b>Navbatchi ijrochi topilmadi</b>\n\nIndividual ijrochisiz qolgan arizalar ({count}) — avto-menejer navbatchini topolmadi:\n{items}",

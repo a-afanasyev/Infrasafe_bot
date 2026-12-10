@@ -416,7 +416,7 @@ IDOR_COVERAGE: dict[tuple[str, str], str] = {
 #: (класс a: вертикальной проверки достаточно), и осознанно широкие действия.
 STAFF_WIDE_ACTIONS = frozenset({
     "addresses.manage", "residents.manage", "staff.manage", "shifts.manage",
-    "work_reports.moderate", "materials.manage", "requests.stats", "elevators.manage",
+    "work_reports.moderate", "requests.stats", "elevators.manage",
     "payments.manage", "board.configure", "rbac.manage", "rbac.view", "feedback.manage",
     "group_intake.manage", "requests.manage", "requests.engineering",
     # Лента новостей и уведомлений — общая на площадку, владельца у записи нет.

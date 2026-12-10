@@ -130,16 +130,6 @@ describe('DashboardLayout — навигация и роли', () => {
     await openSettings()
     expect(screen.getByRole('link', { name: /витрин/i })).toBeInTheDocument()
   })
-
-  it('«Склад» виден только ролям модуля материалов', () => {
-    login(['executor'])
-    const first = renderLayout()
-    expect(screen.queryByRole('link', { name: /склад/i })).not.toBeInTheDocument()
-    first.unmount()
-    login(['manager'])
-    renderLayout()
-    expect(screen.getByRole('link', { name: /склад/i })).toBeInTheDocument()
-  })
 })
 
 describe('DashboardLayout — меню пользователя', () => {

@@ -47,9 +47,7 @@ const AccessControlPage = lazy(() => import('./pages/access/AccessControlPage'))
 const AccessHistoryPage = lazy(() => import('./pages/access/AccessHistoryPage'))
 const AccessDatabasePage = lazy(() => import('./pages/access/AccessDatabasePage'))
 const AccessEquipmentPage = lazy(() => import('./pages/access/AccessEquipmentPage'))
-// Складской учёт материалов (приход/расход по заявкам). Гард — materials.manage.
 const PaymentControlPage = lazy(() => import('./pages/PaymentControlPage'))
-const MaterialsPage = lazy(() => import('./pages/materials/MaterialsPage'))
 // Нативный раздел «Учёт ресурсов УК» (портируемый модуль). DARK за build-флагом
 // VITE_RESOURCES_ENABLED — пока партнёрский edge не проксирует resource-api.
 const ResourceAccountingSection = lazy(() => import('./pages/ResourceAccountingSection'))
@@ -234,12 +232,6 @@ export default function App() {
                   group: суперадмину не обязательно иметь dashboard.use. */}
               <Route path="/dashboard/roles" element={<ProtectedRoute action="rbac.view"><DashboardLayout /></ProtectedRoute>}>
                 <Route index element={<PageErrorBoundary><RolesPage /></PageErrorBoundary>} />
-              </Route>
-
-              {/* Складской учёт материалов: номенклатура, остатки, журнал
-                  операций, «на закуп». Гард — materials.manage. */}
-              <Route path="/dashboard/materials" element={<ProtectedRoute action="materials.manage"><DashboardLayout /></ProtectedRoute>}>
-                <Route index element={<PageErrorBoundary><MaterialsPage /></PageErrorBoundary>} />
               </Route>
 
               {/* Лифты: реестр/карточка/форма/календарь — отдельный route group,

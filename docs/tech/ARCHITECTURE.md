@@ -379,7 +379,7 @@ security-заголовки на каждом ответе
 | Назначение / авто-dispatch | `services/dispatch.py`, `services/assignment_service.py`, `services/auto_manager/`, `handlers/admin/assignment.py`, `handlers/admin/reassignment.py` | [REQUESTS.md](REQUESTS.md), [SHIFTS_AND_ASSIGNMENT.md](SHIFTS_AND_ASSIGNMENT.md) |
 | Смены | `services/shift_*`, `handlers/shift_management/`, `handlers/my_shifts/`, `api/shifts/` | [SHIFTS_AND_ASSIGNMENT.md](SHIFTS_AND_ASSIGNMENT.md), [../guides/SHIFTS.md](../guides/SHIFTS.md) |
 | Контроль доступа | `access_control/` (api/domain/services/repositories), `handlers/access_control.py`, `frontend/src/pages/access/` | [../access-control/TECHNICAL_SPEC.md](../access-control/TECHNICAL_SPEC.md), [../access-control/DATA_MODEL_PILOT.md](../access-control/DATA_MODEL_PILOT.md) |
-| Склад материалов | `database/models/material.py`, `services/material_service/`, `api/materials/`, `handlers/*/materials.py`, `frontend/src/pages/materials/` | [../MATERIALS_MODULE.md](../MATERIALS_MODULE.md) |
+| Учёт материалов («Материалы v2») | `accounting_service/`, `api/accounting/`, `frontend/src/pages/accounting/`; склад v1 удалён, его таблицы (`database/models/material.py`) читает только аналитика до шага 2.8b | [ACCOUNTING.md](ACCOUNTING.md) |
 | Визуальные отчёты (work-reports) | `api/work_reports/`, `services/work_report_service.py`, `database/models/work_report.py` | §3.4 этого документа |
 | Учёт ресурсов | `resource-accounting/backend/`, `api/resource_accounting/`, `frontend/src/pages/ResourceAccountingSection.tsx` | §3.5 этого документа |
 | Контроль платежей | `payment_control/`, `api/payment_control/`, `frontend/src/pages/PaymentControlPage.tsx` | §3.6, [PAYMENT_CONTROL.md](PAYMENT_CONTROL.md) |
@@ -401,7 +401,7 @@ security-заголовки на каждом ответе
   ER всех четырёх хранилищ, сквозные потоки.
 - [../product/PRD.md](../product/PRD.md) — продуктовое ТЗ.
 - [../product/OVERVIEW.md](../product/OVERVIEW.md) — продуктовый обзор.
-- [../MATERIALS_MODULE.md](../MATERIALS_MODULE.md) — модуль «Склад материалов».
+- [ACCOUNTING.md](ACCOUNTING.md) — учёт материалов («Материалы v2»); [../MATERIALS_MODULE.md](../MATERIALS_MODULE.md) — удалённый склад v1.
 - [PAYMENT_CONTROL.md](PAYMENT_CONTROL.md) — контроль платежей.
 - [../ELEVATORS_MODULE.md](../ELEVATORS_MODULE.md) — модуль «Лифты».
 - [`.claude/skills/uk-deploy/SKILL.md`](../../.claude/skills/uk-deploy/SKILL.md) —

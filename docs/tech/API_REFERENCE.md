@@ -164,21 +164,14 @@
 
 > `/yards` и `/buildings` GET открыты обходчику (`inspector`) — ему нужен справочник адресов для подачи заявок. `DELETE …/purge` — жёсткое удаление (за purge-гардом).
 
-### 2.8. Materials — `/api/v2/materials` (`materials/router.py`)
+### 2.8. Учёт материалов — `/api/v2/accounting` (`accounting/router.py`)
 
-Все эндпоинты — `require_approved_roles("manager", "system_admin")` (`materials/router.py:52`). Детально — в [MATERIALS_MODULE.md](../MATERIALS_MODULE.md).
+Прокси API к отдельному сервису `accounting_service/` («Материалы v2»): DARK за
+`ACCOUNTING_MODE=off|prepare|live`, права — действия `accounting.*`. Эндпоинты,
+роли и режимы — в [ACCOUNTING.md](ACCOUNTING.md).
 
-| Метод | Путь | Назначение |
-|-------|------|-----------|
-| GET/POST | `` | Список / создать номенклатуру |
-| PATCH | `/{material_id}` | Обновить карточку |
-| GET | `/stock` | Остатки |
-| POST | `/receipts` | Приход (партия) |
-| POST | `/issues` | Расход |
-| POST | `/adjustments` | Корректировка (сторно/инвентаризация) |
-| GET | `/operations`, `/operations/export` | Журнал операций / экспорт CSV |
-| GET | `/by-request/{request_number}` | Материалы по заявке |
-| GET | `/procurement`, `/procurement/export` | Закупки / экспорт |
+> Склад v1 (`/api/v2/materials`, `materials/router.py`) удалён из кода; таблицы v1
+> остаются до шага 2.8b — по ним аналитика считает исторические затраты.
 
 ### 2.9. Feedback — `/api/v2/feedback` (`feedback/router.py`)
 
@@ -414,7 +407,8 @@ POST /login/resend-otp {mfa_token}  → {ok:true}   (3/min)
 С 2026-06-07 весь трафик `/uk/api/*` на прод-edge (Caddy/InfraSafe) проходит по **prefix-allowlist**: новый эндпоинт/префикс отдаёт **404 на edge**, пока InfraSafe не добавит его в allowlist. Контракт: [docs/audit/2026-06-07-infrasafe-edge-allowlist-contract.md](../audit/2026-06-07-infrasafe-edge-allowlist-contract.md).
 
 Изменения относительно первоначального контракта:
-- **`materials` добавлен** — префикс `/api/v2/materials` внесён в allowlist (домен склада, миграция 036).
+- **`materials` устарел** — префикс `/api/v2/materials` был внесён в allowlist (склад v1, миграция 036); склад v1 удалён из кода — префикс убрать из allowlist на обеих площадках.
+- **`accounting` не заявлен** — префикс `/api/v2/accounting` («Материалы v2») заявить на обеих площадках ДО включения `ACCOUNTING_MODE`.
 - **`notifications` удалён** — REST-роутер `api/notifications` вырезан (DEAD-08/PR-11: 0 вызовов с фронта, закрыт allowlist'ом; `main.py:33`). Модель `Notification` и бот-уведомления живы, но HTTP-эндпоинтов уведомлений больше нет.
 
 > ⚠️ При добавлении нового эндпоинта: проверить, что префикс есть в allowlist InfraSafe. Замечен кейс, когда `profile/` со слэшем не матчил bare `/api/v2/profile` → 404 на edge (маскировался под ошибку MFA).

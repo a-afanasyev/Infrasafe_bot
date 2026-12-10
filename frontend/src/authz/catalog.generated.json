@@ -447,15 +447,6 @@
       "superadmin_only": false,
       "title": "Решения именно менеджера (без admin): назначение, приёмка, workflow"
     },
-    "materials.manage": {
-      "roles": [
-        "manager",
-        "system_admin"
-      ],
-      "approved_only": true,
-      "superadmin_only": false,
-      "title": "Склад материалов"
-    },
     "notices.manage": {
       "roles": [
         "manager"
