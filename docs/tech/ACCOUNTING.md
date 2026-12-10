@@ -11,7 +11,7 @@
 | `uk_management_bot/api/accounting/` | Прокси `/api/v2/accounting`: права `accounting.*`, тела команд собирает прокси. |
 | `uk_management_bot/services/request_materials/` | Материалы заявки: черновик мастера (`lines`), протокол проведения (`posting`), применение в раннере (`close`). |
 | `uk_management_bot/api/requests/materials.py` | `GET/POST/DELETE /api/v2/requests/{n}/materials`, `GET/PUT /cost-bearer`. |
-| alembic 042 / 043 / 044 | Роли учёта; `request_material_lines`, `material_postings`, `requests.cost_bearer`; `requests.awaiting_stock_at`. |
+| alembic 043 / 044 / 045 | Роли учёта; `request_material_lines`, `material_postings`, `requests.cost_bearer`; `requests.awaiting_stock_at`. |
 | Фронт | TWA мастера/жителя `twa/components/MaterialsCard.tsx`; дашборд `pages/accounting/`, блок в карточке `components/accounting/RequestAccountingBlock.tsx`; склад в TWA `twa/pages/stock/` (та же панель). |
 
 ## Режимы
@@ -85,7 +85,7 @@
   изменилось после предпросмотра и появился новый излишек, проведение отвечает `409 surplus_decision_required` —
   панель перечитывает ведомость, решение по новой строке. Повтор проведения после потерянного ответа —
   `409 inventory_closed` (уже проведено). Аудит `inventory.posted` — расхождения, решения и цены.
-- «Ждёт склад» (И5, alembic 044 `requests.awaiting_stock_at`): «Готово» мастера при `warehouse_locked` — фото уже в
+- «Ждёт склад» (И5, alembic 045 `requests.awaiting_stock_at`): «Готово» мастера при `warehouse_locked` — фото уже в
   заявке, ответ `409 awaiting_stock`, заявка остаётся «В работе» с моментом первого нажатия и нажавшим
   (`awaiting_stock_by`). Цикл доведения API (5 мин) после снятия блокировки проводит материалы датой нажатия (И13)
   и закрывает заявку от имени нажавшего, `now` канона = нажатие (`executed_at`, история). Заявку, которую
@@ -236,7 +236,7 @@ media-service после сохранения фото «до», «после» 
 ## Включение на площадке
 
 1. Doppler: `ACCOUNTING_SERVICE_TOKEN` (≥32), секреты БД `uk_accounting`; разово `accounting_service/provision.sql`.
-2. Overlay `docker-compose.accounting.yml`, `accounting-migrate` до `accounting-api`; alembic 042–043 ядра.
+2. Overlay `docker-compose.accounting.yml`, `accounting-migrate` до `accounting-api`; alembic 042–045 ядра.
 3. Заявить `/api/v2/accounting` в edge-allowlist обеих площадок; `/api/v2/materials` (склад v1, код удалён в 2.8a)
    оттуда убрать. Таблицы v1 остаются до 2.8b — из них аналитика считает историю затрат.
 4. `ACCOUNTING_MODE=prepare` → справочники и вводные остатки → `live` + `VITE_ACCOUNTING_ENABLED=true`.

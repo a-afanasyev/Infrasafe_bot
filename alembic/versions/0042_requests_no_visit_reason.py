@@ -3,16 +3,16 @@
 Менеджер закрывает заявку, решённую по телефону, без фото и материалов;
 причина — пометка для отчётов и аналитики. NULL — обычное выполнение.
 
-Revision ID: 041
-Revises: 040
+Revision ID: 042
+Revises: 041
 """
 from typing import Sequence, Union
 
 import sqlalchemy as sa
 from alembic import op
 
-revision: str = "041"
-down_revision: Union[str, None] = "040"
+revision: str = "042"
+down_revision: Union[str, None] = "041"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

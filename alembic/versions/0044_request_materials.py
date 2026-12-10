@@ -4,8 +4,8 @@
 ``material_postings`` — состояние проведения списания в БД ядра;
 ``requests.cost_bearer`` — за чей счёт материалы (Р46), по умолчанию УК.
 
-Revision ID: 043
-Revises: 042
+Revision ID: 044
+Revises: 043
 Create Date: 2026-12-10
 """
 from typing import Sequence, Union
@@ -13,8 +13,8 @@ from typing import Sequence, Union
 import sqlalchemy as sa
 from alembic import op
 
-revision: str = "043"
-down_revision: Union[str, None] = "042"
+revision: str = "044"
+down_revision: Union[str, None] = "043"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

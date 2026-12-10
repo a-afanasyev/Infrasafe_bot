@@ -37,7 +37,7 @@ describe('rbac labels', () => {
       return [...migration.matchAll(/\("([a-z_]+)", "([^"]+)", "([^"]+)"\)/g)]
     }
     const seed = [...seedOf('0023_rbac_admin.py'), ...seedOf('0027_engineer_role.py'), ...seedOf('0032_dispatcher_role.py'),
-      ...seedOf('0042_accounting_roles.py')]
+      ...seedOf('0043_accounting_roles.py')]
     expect(seed.length).toBe(13)
     expect(ru.rbac.roleTitles).toEqual(Object.fromEntries(seed.map(([, key, title]) => [key, title])))
     expect(ru.rbac.roleDescriptions).toEqual(Object.fromEntries(seed.map(([, key, , description]) => [key, description])))
