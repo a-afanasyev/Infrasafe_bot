@@ -21,7 +21,8 @@ from accounting_service.models import (
     Batch, Inventory, InventoryLine, Issue, IssueAllocation, Material, ReceiptDoc, Warehouse,
 )
 from accounting_service.ops.catalog import stock
-from accounting_service.ops.common import Actor, OpError, add_entry, audit, lock_period, posting_rule, today
+from accounting_service.ops.common import (Actor, OpError, add_entry, audit, lock_period, low_stock, posting_rule,
+                                           today)
 
 MAX_QTY = Decimal("999999999.999")
 
@@ -151,8 +152,9 @@ def _surplus(db: Session, actor: Actor, inventory: Inventory, material: Material
 
 
 def post(db: Session, actor: Actor, inventory_id: int, in_requests: dict[int, Decimal],
-         decisions: dict[int, dict]) -> Inventory:
-    """Провести ведомость: недостачи списать, излишки — по решению, блокировку снять."""
+         decisions: dict[int, dict]) -> tuple[Inventory, list[dict]]:
+    """Провести ведомость: недостачи списать, излишки — по решению, блокировку снять.
+    Вторым — материалы, ушедшие недостачей ниже минимума (5.1)."""
     op_date = today()
     lock_period(db, op_date)
     inventory, warehouse = _counting(db, inventory_id)
@@ -161,6 +163,7 @@ def post(db: Session, actor: Actor, inventory_id: int, in_requests: dict[int, De
         raise OpError("facts_missing", "введите факт по всем строкам ведомости", 409)
     materials = _materials(db, inventory.id)
     result = []
+    shortages: dict[int, Decimal] = {}
     for line in lines:
         material = materials[line.material_id]
         line.qty_in_requests = Decimal(str(in_requests.get(line.material_id, 0)))
@@ -170,6 +173,7 @@ def post(db: Session, actor: Actor, inventory_id: int, in_requests: dict[int, De
             result.append({"material_id": material.id, "diff": str(diff)})
         if diff < 0:
             _shortage(db, actor, inventory, material, -diff, op_date)
+            shortages[material.id] = -diff
         elif diff > 0:
             decision = decisions.get(line.material_id)
             if not decision:
@@ -188,7 +192,8 @@ def post(db: Session, actor: Actor, inventory_id: int, in_requests: dict[int, De
     inventory.status, inventory.closed_by, inventory.closed_at = "posted", actor.id, datetime.now(timezone.utc)
     warehouse.inventory_lock_id = None
     audit(db, actor, "inventory.posted", {"inventory_id": inventory.id, "differences": result})
-    return inventory
+    db.flush()
+    return inventory, low_stock(db, shortages)
 
 
 def abort(db: Session, actor: Actor, inventory_id: int, reason: str) -> Inventory:

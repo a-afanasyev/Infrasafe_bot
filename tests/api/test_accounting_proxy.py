@@ -305,3 +305,40 @@ async def test_reports_turnover_consumption_and_request_costs(client, live, db_s
     assert await get_requests_material_costs(db_session, ["261201-001"]) == {}
     monkeypatch.setattr(settings, "ACCOUNTING_MODE", "prepare")
     assert await get_requests_material_costs(db_session, ["261201-001"]) == {}
+
+
+async def test_low_stock_from_any_posting_goes_to_purchasers(client, live, db_session, db_session_factory, monkeypatch):
+    """5.1: поле low_stock в ответе любого проведения — рассылка в фоне; адресаты — кто ведёт закупки."""
+    import uk_management_bot.services.notification_service as notification_service
+    from uk_management_bot.services.request_materials import low_stock
+
+    monkeypatch.setattr(settings, "ACCOUNTING_MODE", "live")
+    item = {"material_id": 5, "name": "Кабель <ВВГ>", "unit": "м", "qty": "40.000", "min_stock": "50.000"}
+    _service(monkeypatch, lambda request: httpx.Response(200, json={"issues": [], "low_stock": [item]}))
+    scheduled = []
+    monkeypatch.setattr(low_stock, "schedule", scheduled.append)
+    await _act_as(db_session, '["engineer"]', uid=710)
+    r = await client.post("/api/v2/accounting/issues/object", json={
+        "object_kind": "general", "reason": "щиток", "photo_media_ids": [1],
+        "lines": [{"material_id": 5, "qty": "1"}]})
+    app.dependency_overrides.pop(get_current_user, None)
+    assert r.status_code == 200, r.text
+    assert scheduled == [[item]]
+
+    sent = []
+
+    class Bot:
+        async def send_message(self, **kwargs):
+            sent.append(kwargs)
+
+    monkeypatch.setattr(notification_service, "_get_shared_bot", lambda: Bot())
+    db_session.add_all([
+        User(id=711, telegram_id=90711, first_name="Ин", roles='["executor", "engineer"]', active_role="engineer",
+             status="approved"),
+        User(id=712, telegram_id=90712, first_name="Мен", roles='["manager"]', active_role="manager", status="approved"),
+        User(id=713, telegram_id=90713, first_name="Нов", roles='["engineer"]', active_role="engineer", status="pending"),
+    ])
+    await db_session.commit()
+    assert await low_stock.notify(db_session_factory, [item]) == 2          # 710 и 711 — инженеры, одобрены
+    assert sorted(m["chat_id"] for m in sent) == [90710, 90711]
+    assert "Кабель &lt;ВВГ&gt; — 40.000 м (min 50.000)" in sent[0]["text"]

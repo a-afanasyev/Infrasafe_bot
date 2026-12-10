@@ -131,7 +131,8 @@ def test_posting_is_idempotent_by_key(client, cable):
     assert ok(client.get("/v1/stock"))[0]["qty"] == "95.000"
     changed = {**body, "lines": [{**body["lines"][0], "qty": "6"}]}
     assert code(client.post("/v1/issues/post", json=changed)) == "posting_conflict"
-    assert ok(client.get(f"/v1/issues/postings/{body['posting_id']}")) == first
+    stored = {k: v for k, v in first.items() if k != "low_stock"}  # «ниже минимума» — только в ответе (5.1)
+    assert ok(client.get(f"/v1/issues/postings/{body['posting_id']}")) == stored
     assert code(client.get(f"/v1/issues/postings/{uuid.uuid4()}")) == "posting_not_found"
 
 

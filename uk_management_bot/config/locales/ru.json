@@ -2504,6 +2504,7 @@
   },
   "notifications": {
     "materials_arrived": "📦 По заявке <b>{request_number}</b> материалы поступили на склад: {materials}",
+    "materials_low_stock": "⚠️ Остаток ниже минимума — пора в закупку:\n{materials}",
     "shift_reminder_title": "⏰ Напоминание о смене",
     "shift_reminder_body": "Ваша смена начнётся через {time_until} (в {started}).",
     "comment": "💬 **Комментарий:**\n{comment}",

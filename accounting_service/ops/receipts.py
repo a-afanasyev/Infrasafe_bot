@@ -14,7 +14,7 @@ from accounting_service.core.fifo import ValidationError, parse_amount, parse_qt
 from accounting_service.models import Batch, LedgerEntry, Material, ReceiptDoc, Supplier
 from accounting_service.ops import purchases
 from accounting_service.ops.common import (
-    Actor, OpError, add_entry, audit, check_op_date, is_period_open, lock_period, lock_warehouse,
+    Actor, OpError, add_entry, audit, check_op_date, is_period_open, lock_period, lock_warehouse, low_stock,
     posting_rule, today,
 )
 
@@ -118,4 +118,8 @@ def reverse_receipt(db: Session, actor: Actor, doc_id: int, reason: str) -> Rece
                       source_id=reversal.id, reversal_of=original, material_id=batch.material_id,
                       warehouse_id=batch.warehouse_id, supplier_id=doc.supplier_id)
     audit(db, actor, "receipt.reversed", {"doc_id": doc.id, "reversal_id": reversal.id, "reason": reason})
-    return reversal
+    db.flush()
+    gone: dict[int, Decimal] = {}
+    for batch in batches:
+        gone[batch.material_id] = gone.get(batch.material_id, Decimal(0)) + batch.qty
+    return reversal, low_stock(db, gone)

@@ -9,11 +9,11 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.dialects import postgresql, sqlite
 from sqlalchemy.orm import Session
 
-from accounting_service.models import AuditLog, LedgerEntry, Period, PostingRule, Warehouse
+from accounting_service.models import AuditLog, Batch, LedgerEntry, Material, Period, PostingRule, Warehouse
 
 # ponytail: фиксированный UTC+5 — в Узбекистане нет перехода на летнее время;
 # вынести в настройку, если появится площадка в другом поясе.
@@ -155,3 +155,20 @@ def ensure_defaults(db: Session) -> None:
     db.execute(_insert(db, PostingRule).values([
         {"op_type": t, "purpose": p, "debit": d, "credit": c} for t, p, d, c in DEFAULT_POSTING_RULES
     ]).on_conflict_do_nothing())
+
+
+def low_stock(db: Session, issued: dict[int, Decimal]) -> list[dict]:
+    """5.1 (Р34): материалы, чей остаток (по всем складам) этим расходом опустился ниже минимума —
+    до расхода был не ниже. Вызывать после flush расхода; уже лежавшие ниже минимума не повторяются."""
+    if not issued:
+        return []
+    have = dict(db.execute(select(Batch.material_id, func.sum(Batch.qty_remaining))
+                           .where(Batch.material_id.in_(list(issued))).group_by(Batch.material_id)).all())
+    out = []
+    for material in db.execute(select(Material).where(Material.id.in_(list(issued)),
+                                                      Material.min_stock.is_not(None))).scalars():
+        after = have.get(material.id) or Decimal(0)
+        if after < material.min_stock <= after + issued[material.id]:
+            out.append({"material_id": material.id, "name": material.name, "unit": material.unit,
+                        "qty": str(after), "min_stock": str(material.min_stock)})
+    return out

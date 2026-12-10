@@ -144,6 +144,7 @@ class ReceiptOut(Out):
     doc_number: str | None
     supplier_id: int | None
     reversal_of_doc_id: int | None
+    low_stock: list[dict] = []  # только в ответе сторно (5.1)
 
 
 class ReasonIn(BaseModel):
@@ -253,7 +254,8 @@ def post_receipt(body: ReceiptIn, who: Actor = Depends(actor), db: Session = DB)
 
 @router.post("/receipts/{doc_id}/reverse", response_model=ReceiptOut)
 def reverse_receipt(doc_id: PathId, body: ReasonIn, who: Actor = Depends(actor), db: Session = DB):
-    return receipts.reverse_receipt(db, who, doc_id, body.reason)
+    reversal, low = receipts.reverse_receipt(db, who, doc_id, body.reason)
+    return {**ReceiptOut.model_validate(reversal).model_dump(), "low_stock": low}
 
 
 @router.post("/issues/post")
@@ -407,6 +409,7 @@ class InventoryOut(BaseModel):
     closed_at: datetime | None
     abort_reason: str | None
     lines: list[InventoryLineOut]
+    low_stock: list[dict] = []  # только в ответе проведения (5.1)
 
 
 class InventoryStartIn(BaseModel):
@@ -462,7 +465,8 @@ def set_facts(inventory_id: PathId, body: FactsIn, who: Actor = Depends(actor), 
 def post_inventory(inventory_id: PathId, body: InventoryPostIn, who: Actor = Depends(actor), db: Session = DB):
     in_requests = {row.material_id: row.qty for row in body.in_requests}
     decisions = {row.material_id: row.model_dump() for row in body.decisions}
-    return inventory.view(db, inventory.post(db, who, inventory_id, in_requests, decisions))
+    posted, low = inventory.post(db, who, inventory_id, in_requests, decisions)
+    return {**inventory.view(db, posted), "low_stock": low}
 
 
 @router.post("/inventories/{inventory_id}/abort", response_model=InventoryOut)

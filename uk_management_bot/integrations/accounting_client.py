@@ -58,6 +58,14 @@ async def service_request(method: str, path: str, user, **kwargs: Any) -> Any:
         logger.error("accounting %s %s: статус %s", method, path, response.status_code)
         raise HTTPException(503, UNAVAILABLE)
     try:
-        return response.json()
+        data = response.json()
     except ValueError:
         raise HTTPException(502, "accounting_bad_response") from None
+    if isinstance(data, dict) and data.get("low_stock"):
+        # 5.1: любое проведение (заявка, без заявки, отходы, разбор, инвентаризация) — одна точка.
+        try:
+            from uk_management_bot.services.request_materials import low_stock
+            low_stock.schedule(data["low_stock"])
+        except Exception as exc:  # noqa: BLE001 — проведение уже в сервисе, уведомление best-effort
+            logger.warning("low stock: не поставлено в очередь: %s", type(exc).__name__)
+    return data

@@ -2505,6 +2505,7 @@
   },
   "notifications": {
     "materials_arrived": "📦 <b>{request_number}</b> ariza bo‘yicha materiallar omborga keldi: {materials}",
+    "materials_low_stock": "⚠️ Qoldiq minimumdan past — xarid qilish vaqti:\n{materials}",
     "shift_reminder_title": "⏰ Smena haqida eslatma",
     "shift_reminder_body": "Smenangiz {time_until} dan keyin boshlanadi ({started} da).",
     "comment": "💬 **Izoh:**\n{comment}",

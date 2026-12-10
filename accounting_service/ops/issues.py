@@ -21,7 +21,7 @@ from accounting_service.core.fifo import (
 from accounting_service.models import Batch, Issue, IssueAllocation, IssuePosting, LedgerEntry, Material
 from accounting_service.ops.common import (
     Actor, OpError, add_entry, audit, check_op_date, is_period_open, lock_period, lock_warehouse,
-    posting_rule, today,
+    low_stock, posting_rule, today,
 )
 
 DOC_TYPES = ("request", "object", "waste")
@@ -145,7 +145,7 @@ def post_issues(db: Session, actor: Actor, command: dict) -> dict:
     digest = content_hash(command)
     replay = _replay(db, command["posting_id"], digest)
     if replay is not None:
-        return replay
+        return {**replay, "low_stock": []}  # уведомление уже ушло с первым проведением
     _validate(command)
     op_date: date = command["op_date"]
     check_op_date(op_date)
@@ -166,7 +166,11 @@ def post_issues(db: Session, actor: Actor, command: dict) -> dict:
     # Гонку одного ключа закрывает advisory-лок в `_replay`; иная ошибка
     # целостности здесь — ошибка программы, она уходит 500 и в лог.
     db.flush()
-    return result
+    issued: dict[int, Decimal] = {}
+    for issue in issues:
+        issued[issue.material_id] = issued.get(issue.material_id, Decimal(0)) + issue.qty
+    # Не в сохранённом результате: повтор проведения уведомление не дублирует.
+    return {**result, "low_stock": low_stock(db, issued)}
 
 
 def get_posting(db: Session, posting_id: uuid.UUID) -> dict | None:
