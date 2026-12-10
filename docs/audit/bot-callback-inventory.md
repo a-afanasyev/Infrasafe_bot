@@ -154,9 +154,6 @@
 | `F.data.regexp(_EDIT_REQUEST_NUMBER_RE` | `requests/listing.py:541` `handle_edit_request` | — | открыт | OWNER: request.user_id == user.id; test_edit_request_entry |
 | `F.data.regexp(_CANCEL_REQUEST_NUMBER_RE.pattern` | `requests/listing.py:625` `handle_cancel_request` | — | открыт | CANON: RequestService.update_status_by_actor → run_command_sync (NotAuthorized) |
 | `F.data.regexp(_APPROVE_REQUEST_NUMBER_RE` | `requests/listing.py:663` `handle_approve_request` | — | открыт | ENTRY: только клавиатура оценки; приёмка — save_rating → APPLICANT_ACCEPT |
-| `F.data.regexp(_MATISSUE_START_RE` | `requests/materials.py:62` `start_material_issue` | — | открыт | OWNER: guard_executor_issue (executor_id); test_material_issue_handlers::test_start_rejects_stranger_executor, test_material_guard_does_not_disclose_foreign_status |
-| `MaterialIssueStates.selecting_material, F.data.regexp(_MATPAGE_RE` | `requests/materials.py:95` `paginate_materials` | — | открыт | NO-OBJECT (страница справочника) |
-| `MaterialIssueStates.selecting_material, F.data.regexp(_MATPICK_RE` | `requests/materials.py:117` `pick_material` | — | открыт | OWNER: confirm перепроверяет guard; test_material_issue_handlers::test_confirm_recheck_guards_after_status_change |
 | `F.data.startswith("replyclarify_"` | `requests/myrequests.py:187` `handle_reply_clarify_start` | — | открыт | OWNER: диалог только владельцу, запись перепроверяет; test_reply_clarify_does_not_leak_or_write_foreign |
 | `F.data.startswith("status_"` | `requests/myrequests.py:261` `handle_status_filter` | — | открыт | SELF (фильтр своих заявок) |
 | `F.data.startswith("categoryfilter_"` | `requests/myrequests.py:378` `handle_category_filter` | — | открыт | SELF (фильтр своих заявок) |

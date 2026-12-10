@@ -62,6 +62,11 @@ _REFUSAL_KEYS = {
     "media_rejected": "executor_done.err_media",
     "duplicate_photo": "executor_done.err_duplicate",
     "invalid_idempotency_key": "executor_done.err_generic",
+    # Материалы v2: проведение черновика перед «Выполнена».
+    "materials_not_posted": "executor_done.err_materials",
+    "posting_in_progress": "executor_done.err_accounting",
+    "accounting_unavailable": "executor_done.err_accounting",
+    "insufficient_stock": "executor_done.err_stock",
 }
 _DEFAULT_ERROR_KEY = "executor_done.err_generic"
 

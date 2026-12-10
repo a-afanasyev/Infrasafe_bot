@@ -1,14 +1,8 @@
-"""Регресс: кнопка «📦 Материалы» на РЕАЛЬНОЙ карточке заявки исполнителя.
+"""Кнопка «📦 Материалы» на РЕАЛЬНОЙ карточке заявки исполнителя.
 
-Первая реализация PR-4 добавила кнопку в get_executor_status_actions_keyboard
-(keyboards/request_status.py) — а та функция нигде не вызывалась (мёртвая;
-ретайрена вместе со всем keyboards/request_status.py в BUG-137), и
-живая карточка исполнителя строится инлайн в handlers/requests/listing.py::
-handle_view_request. Баг найден MCP-тестом бота: кнопка не появлялась.
-
-Этот тест бьёт по живому пути: реальная sqlite-сессия + вызов handle_view_request
-для заявки «В работе» назначенного исполнителя → в клавиатуре обязан быть
-callback matissue_start_<номер>.
+Живая карточка строится инлайн в handlers/requests/listing.py::handle_view_request.
+«Материалы v2» (2.5): кнопка — web_app на карточку TWA (корзина, обрезки, фото
+материалов) и только при ACCOUNTING_MODE=live; склад v1 из бота убран.
 """
 from contextlib import contextmanager
 from datetime import datetime, timezone
@@ -28,6 +22,8 @@ EXECUTOR_TG = 6055402868
 
 @pytest.fixture
 def db(monkeypatch):
+    monkeypatch.setattr(listing.settings, "ACCOUNTING_MODE", "live")
+    monkeypatch.setattr(listing.settings, "FRONTEND_URL", "https://uk.example")
     engine = create_engine("sqlite://")
     Base.metadata.create_all(engine)
     session = sessionmaker(bind=engine)()
@@ -74,35 +70,43 @@ def _state():
     return st
 
 
-def _callbacks(markup) -> list[str]:
-    return [b.callback_data for row in markup.inline_keyboard for b in row]
+def _buttons(markup):
+    return [b for row in markup.inline_keyboard for b in row]
 
 
 @pytest.mark.asyncio
-async def test_in_progress_card_has_materials_button(db):
+async def test_in_progress_card_opens_materials_in_twa(db):
     _seed(db, status="В работе", executor_id=1)
     cb = _callback()
     await listing.handle_view_request(cb, _state())
 
     cb.message.edit_text.assert_awaited_once()
-    markup = cb.message.edit_text.await_args.kwargs["reply_markup"]
-    cbs = _callbacks(markup)
-    assert "matissue_start_260705-950" in cbs, (
-        "кнопка «📦 Материалы» отсутствует на карточке «В работе» "
-        f"(callbacks: {cbs})"
-    )
-    # соседние действия исполнителя тоже на месте
+    buttons = _buttons(cb.message.edit_text.await_args.kwargs["reply_markup"])
+    urls = [b.web_app.url for b in buttons if b.web_app]
+    assert "https://uk.example/uk/twa/exec/tasks/260705-950" in urls, urls
+    cbs = [b.callback_data for b in buttons]
+    assert not any((c or "").startswith("matissue_") for c in cbs)
     assert "executor_complete_260705-950" in cbs
     assert "executor_purchase_260705-950" in cbs
 
 
 @pytest.mark.asyncio
+async def test_no_materials_button_without_live_accounting(db, monkeypatch):
+    monkeypatch.setattr(listing.settings, "ACCOUNTING_MODE", "prepare")
+    _seed(db, status="В работе", executor_id=1)
+    cb = _callback()
+    await listing.handle_view_request(cb, _state())
+
+    buttons = _buttons(cb.message.edit_text.await_args.kwargs["reply_markup"])
+    assert not any(b.web_app and "/twa/exec/tasks/" in b.web_app.url for b in buttons)
+
+
+@pytest.mark.asyncio
 async def test_purchase_status_card_has_no_materials_button(db):
-    """Кнопка только в статусе «В работе» — в «Закуп» её быть не должно."""
+    """Кнопка только в статусе «В работе»."""
     _seed(db, status="Закуп", executor_id=1)
     cb = _callback()
     await listing.handle_view_request(cb, _state())
 
-    markup = cb.message.edit_text.await_args.kwargs["reply_markup"]
-    cbs = _callbacks(markup)
-    assert not any(c.startswith("matissue_start_") for c in cbs), cbs
+    buttons = _buttons(cb.message.edit_text.await_args.kwargs["reply_markup"])
+    assert not any(b.web_app and "/twa/exec/tasks/" in b.web_app.url for b in buttons)

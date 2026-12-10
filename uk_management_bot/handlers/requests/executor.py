@@ -145,6 +145,7 @@ def _run_executor_command(request_number: str, user_id, action, payload: dict,
         ActionCommand, PrincipalRef,
         NotAuthorized, InvalidTransition, RepeatRejected, RepeatConflict,
         PhotoFactsUnavailable, PhotosRequired, WorkflowError)
+    from uk_management_bot.services.request_materials.close import MaterialsNotPosted
     try:
         outcome = run_command_sync(
             SessionLocal, request_number,
@@ -161,6 +162,9 @@ def _run_executor_command(request_number: str, user_id, action, payload: dict,
         return None, "requests.photos_required"
     except PhotoFactsUnavailable:
         return None, "requests.photos_check_unavailable"
+    except MaterialsNotPosted:
+        # Черновик материалов проводит только «Готово» с фото (бот-кнопка или TWA).
+        return None, "requests.materials_not_posted"
     except (InvalidTransition, RepeatRejected, RepeatConflict):
         return None, "requests.executor_status_conflict"
     except WorkflowError:

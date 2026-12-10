@@ -858,6 +858,7 @@
     "executor_status_conflict": "❌ Ariza hozir bu holatda, buni qilib bo‘lmaydi.",
     "photos_required": "❌ Arizani «oldin» va «keyin» suratlarisiz (materiallar kiritilgan bo‘lsa — ularning suratisiz ham) bajarib bo‘lmaydi. Yetishmayotgan suratlarni qo‘shib, qayta urinib ko‘ring.",
     "photos_check_unavailable": "❌ Ariza suratlarini tekshirib bo‘lmadi. Bir daqiqadan so‘ng qayta urinib ko‘ring.",
+    "materials_not_posted": "❌ Arizaga materiallar kiritilgan — uni surat bilan «Tayyor» tugmasi orqali yoping (botda yoki ilovada).",
     "page_not_found": "Sahifa topilmadi",
     "active_requests_title": "Faol arizalar",
     "archive_title": "Arxiv arizalari",
@@ -2704,21 +2705,6 @@
       "kg": "kg",
       "pack": "o'ram",
       "set": "to'plam"
-    },
-    "issue": {
-      "select_material": "№{request_number} arizaga hisobdan chiqarish uchun materialni tanlang:",
-      "no_materials": "Omborda qoldig'i musbat materiallar yo'q.",
-      "enter_quantity": "«{name}» — qoldiq {stock} {unit}.\nHisobdan chiqarish miqdorini kiriting:",
-      "invalid_quantity": "Noto'g'ri miqdor. Noldan katta son kiriting (kasr qismi 3 xonagacha).",
-      "not_enough": "Omborda yetarli emas: qoldiq {stock} {unit}.",
-      "confirm": "№{request_number} arizaga hisobdan chiqarish:\n{name} — {qty} {unit}?",
-      "success": "✅ Hisobdan chiqarildi: {name} — {qty} {unit} (ariza №{request_number}).",
-      "comment": "📦 Списано: {name} — {qty} {unit}",
-      "cancelled": "Hisobdan chiqarish bekor qilindi.",
-      "not_executor": "Materiallarni faqat arizaga tayinlangan ijrochi hisobdan chiqara oladi.",
-      "wrong_status": "Hisobdan chiqarish faqat «Ishda» holatidagi arizalar uchun mavjud.",
-      "material_unavailable": "Material hisobdan chiqarish uchun mavjud emas.",
-      "error": "Hisobdan chiqarishda xatolik. Qayta urinib ko'ring."
     }
   },
   "auto_manager": {
@@ -2970,6 +2956,9 @@
     "err_photo": "Rasm to'g'ri kelmadi. Yangisini oling.",
     "err_media": "Rasm yuborilmadi. Yana urinib ko'ring.",
     "err_duplicate": "Bu rasm boshqa arizaga biriktirilgan. Yangisini oling.",
+    "err_materials": "Ariza materiallari o‘tkazilmadi. Arizani ilovada oching va «Materiallar»ni tekshiring.",
+    "err_accounting": "Materiallar hisobi hozir ishlamayapti. Bir daqiqadan so‘ng urinib ko‘ring.",
+    "err_stock": "Omborda arizadagi material yetarli emas. Ilovada «Materiallar»ni tuzating yoki menejerni chaqiring.",
     "err_generic": "Bo'lmadi. Keyinroq urinib ko'ring."
   },
   "analytics_report": {

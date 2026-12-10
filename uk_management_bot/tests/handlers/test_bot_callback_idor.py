@@ -25,7 +25,6 @@ from uk_management_bot.database.session import Base
 from uk_management_bot.handlers import request_acceptance, request_comments, request_reports
 from uk_management_bot.handlers.requests import executor as ex
 from uk_management_bot.handlers.requests import listing, myrequests
-from uk_management_bot.services.request_handler_service import guard_executor_issue
 
 OWNER_TG, OTHER_TG, EXEC_TG, STRANGER_EXEC_TG = 9101, 9102, 9111, 9112
 RN = "261107-101"
@@ -113,23 +112,6 @@ async def test_finish_completion_uploads_only_for_assigned(world, db, monkeypatc
 
     assert upload.await_count == (1 if allowed else 0)
     assert runner.called is allowed
-
-
-# ── BOT-02: оракул статуса в списании материалов ────────────────────────
-
-
-@pytest.mark.parametrize("status", ["Новая", "В работе"])
-def test_material_guard_does_not_disclose_foreign_status(world, db, status):
-    db.query(Request).filter_by(request_number=RN).update({"status": status})
-    db.commit()
-    _, _, err = guard_executor_issue(db, request_number=RN, telegram_id=STRANGER_EXEC_TG)
-    assert err == "materials.issue.not_executor"
-
-
-def test_material_guard_lets_assigned_executor_in(world, db):
-    db.query(Request).filter_by(request_number=RN).update({"status": "В работе"})
-    db.commit()
-    assert guard_executor_issue(db, request_number=RN, telegram_id=EXEC_TG)[2] is None
 
 
 # ── Просмотры: юниты загрузки отказывают чужому ────────────────────────
@@ -229,9 +211,6 @@ BOT_IDOR_COVERAGE: dict[tuple[str, str], str] = {
     ("requests/executor.py", "executor_return_to_work"): "CANON: run_command (исполнитель заявки)",
     ("requests/executor_before.py", "executor_before_start"): "ACCESS: check_before_access; test_executor_before.py",
     ("requests/executor_before.py", "executor_before_done"): "ACCESS: check_before_access до скачивания; test_executor_before.py",
-    ("requests/materials.py", "start_material_issue"): "OWNER: guard_executor_issue (executor_id); test_material_issue_handlers::test_start_rejects_stranger_executor, test_material_guard_does_not_disclose_foreign_status",
-    ("requests/materials.py", "paginate_materials"): "NO-OBJECT (страница справочника)",
-    ("requests/materials.py", "pick_material"): "OWNER: confirm перепроверяет guard; test_material_issue_handlers::test_confirm_recheck_guards_after_status_change",
     ("admin/views.py", "handle_return_to_work_cancel"): "NO-OBJECT (сброс своего FSM, БД не читается)",
     ("request_acceptance.py", "view_completed_request"): "OWNER: _load_completed_view → forbidden; test_completed_view",
     ("request_acceptance.py", "view_completion_media"): "OWNER: _load_completion_media → forbidden",
