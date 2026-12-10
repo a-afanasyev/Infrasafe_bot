@@ -436,6 +436,21 @@
     "_require_enabled"
    ]
   },
+  "GET /api/v2/accounting/unresolved": {
+   "auth": "roles",
+   "allow": [
+    "manager",
+    "executor+engineer",
+    "applicant+manager",
+    "executor+inspector+manager",
+    "applicant+executor+manager",
+    "applicant+executor+manager+system_admin",
+    "superuser7"
+   ],
+   "deps": [
+    "_require_enabled"
+   ]
+  },
   "GET /api/v2/addresses/account-owners/summary": {
    "auth": "roles",
    "allow": [
@@ -2486,6 +2501,21 @@
    ]
   },
   "POST /api/v2/accounting/suppliers": {
+   "auth": "roles",
+   "allow": [
+    "manager",
+    "executor+engineer",
+    "applicant+manager",
+    "executor+inspector+manager",
+    "applicant+executor+manager",
+    "applicant+executor+manager+system_admin",
+    "superuser7"
+   ],
+   "deps": [
+    "_require_enabled"
+   ]
+  },
+  "POST /api/v2/accounting/unresolved/{line_id}": {
    "auth": "roles",
    "allow": [
     "manager",

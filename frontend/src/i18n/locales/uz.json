@@ -4989,7 +4989,9 @@
     "tabs": {
       "stock": "Ombor",
       "catalog": "Ma'lumotnoma",
-      "receipt": "Kirim"
+      "receipt": "Kirim",
+      "object": "Arizasiz",
+      "unresolved": "Tahlil"
     },
     "stockEmpty": "Ombor bo'sh",
     "material": "Material",
@@ -5029,12 +5031,51 @@
       "posting": "hisobdan chiqarilmoqda",
       "posted": "hisobdan chiqarildi",
       "unresolved": "ma'lumotnomada yo'q",
-      "rejected": "rad etildi"
+      "rejected": "rad etildi",
+      "old_stock": "eski zaxiralardan"
     },
     "errors": {
       "generic": "Hisob amalini bajarib bo'lmadi",
-      "upload": "Suratni yuklab bo'lmadi"
+      "upload": "Suratni yuklab bo'lmadi",
+      "codes": {
+        "insufficient_stock": "Omborda qoldiq yetarli emas",
+        "already_resolved": "Pozitsiya allaqachon tahlil qilingan",
+        "material_not_found": "Material topilmadi",
+        "material_required": "Materialni tanlang",
+        "integer_qty_required": "Donali material — faqat butun son",
+        "invalid_qty": "Miqdor noto'g'ri",
+        "accounting_unavailable": "Hisob xizmati mavjud emas",
+        "accounting_not_live": "Hisob ish rejimida emas",
+        "cost_bearer_locked": "Materiallar hisobdan chiqarilgan — to'lovchini o'zgartirib bo'lmaydi",
+        "posting_in_progress": "Hisobdan chiqarilmoqda, keyinroq urinib ko'ring",
+        "backdate_not_allowed": "O'tgan sana bilan yoki suratsiz hisobdan chiqarishga huquq yo'q",
+        "op_date_in_future": "Sana kelajakda bo'lishi mumkin emas",
+        "period_closed": "Oy yopilgan",
+        "warehouse_locked": "Omborda inventarizatsiya",
+        "posting_conflict": "Boshqa mazmun bilan takror — sahifani yangilang",
+        "not_found": "Topilmadi",
+        "executed_at_missing": "Arizada bajarilgan sana yo'q — hisobdan chiqarib bo'lmaydi",
+        "posting_result_invalid": "Hisob xizmati kutilmagan javob qaytardi"
+      }
     },
-    "removeLine": "Qatorni olib tashlash"
+    "removeLine": "Qatorni olib tashlash",
+    "request": "ariza",
+    "unresolvedEmpty": "Tahlil qilinmagan pozitsiyalar yo'q",
+    "resolveMaterial": "Hisobdan chiqarish",
+    "resolveOldStock": "Eski zaxiralardan",
+    "resolveReject": "Rad etish",
+    "resolved": "Pozitsiya tahlil qilindi",
+    "objectKind": "Obyekt",
+    "objectKinds": {
+      "general": "BK umumiy xarajatlari",
+      "building": "Uy",
+      "yard": "Hovli"
+    },
+    "opDate": "Hisobdan chiqarish sanasi",
+    "reason": "Hisobdan chiqarish sababi",
+    "attachPhoto": "Surat: {{count}}",
+    "noPhotoReason": "Nega surat yo'q",
+    "postObjectIssue": "Hisobdan chiqarish",
+    "objectIssued": "Hisobdan chiqarish o'tkazildi"
   }
 }

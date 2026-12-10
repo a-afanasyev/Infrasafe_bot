@@ -69,13 +69,17 @@ export interface Issue {
   reversal_of_issue_id: number | null
 }
 
-/** Текст отказа сервиса учёта: у него `detail = {code, message}` на русском. */
-export function accountingError(error: unknown, fallback: string): string {
+/** Текст отказа: у сервиса учёта `detail = {code, message}` на русском; код ядра
+ * (строка) — перевод `accounting.errors.codes.<код>`, если он есть. */
+export function accountingError(error: unknown, fallback: string, t?: (key: string, opts?: object) => string): string {
   const detail = (error as { response?: { data?: { detail?: unknown } } } | null)?.response?.data?.detail
   if (detail && typeof detail === 'object' && 'message' in detail && typeof detail.message === 'string') {
     return detail.message
   }
-  return safeErrorMessage(error, fallback)
+  const code = typeof detail === 'string' ? detail
+    : detail && typeof detail === 'object' && 'code' in detail && typeof detail.code === 'string' ? detail.code : null
+  const known = code && /^[a-z_]{1,64}$/.test(code) && t ? t(`accounting.errors.codes.${code}`, { defaultValue: '' }) : ''
+  return known || safeErrorMessage(error, fallback)
 }
 
 const get = <T,>(path: string) => () => apiClient.get<T>(`${ACCOUNTING_BASE}${path}`).then((r) => r.data)
@@ -105,8 +109,27 @@ export function useAccountingWrite<TBody>(method: 'post' | 'put', path: (body: T
       toast.success(t(okKey))
       void queryClient.invalidateQueries({ queryKey: ['accounting'] })
     },
-    onError: (err) => toast.error(accountingError(err, t('accounting.errors.generic'))),
+    onError: (err) => toast.error(accountingError(err, t('accounting.errors.generic'), t)),
   })
+}
+
+export interface UnresolvedRow {
+  line_id: string
+  request_number: string
+  name: string
+  qty: string
+  executed_at: string | null
+  address: string | null
+}
+
+export const useUnresolved = (enabled: boolean) =>
+  useQuery({ queryKey: ['accounting', 'unresolved'], queryFn: get<UnresolvedRow[]>('/unresolved'), enabled })
+
+export interface ResolveBody {
+  line_id: string
+  outcome: 'material' | 'old_stock' | 'rejected'
+  material_id?: number
+  qty?: string
 }
 
 export async function uploadAttachment(file: File): Promise<number> {
@@ -148,7 +171,7 @@ export function useSetCostBearer(requestNumber: string) {
   return useMutation({
     mutationFn: (value: string) => apiClient.put(`${requestBase(requestNumber)}/cost-bearer`, { cost_bearer: value }),
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['request-cost-bearer', requestNumber] }),
-    onError: (err) => toast.error(accountingError(err, t('accounting.errors.generic'))),
+    onError: (err) => toast.error(accountingError(err, t('accounting.errors.generic'), t)),
   })
 }
 
@@ -164,6 +187,6 @@ export function useReverseIssue(requestNumber: string, onDone: () => void) {
       void queryClient.invalidateQueries({ queryKey: ['accounting'] })
       void queryClient.invalidateQueries({ queryKey: ['accounting-request-lines', requestNumber] })
     },
-    onError: (err) => toast.error(accountingError(err, t('accounting.errors.generic'))),
+    onError: (err) => toast.error(accountingError(err, t('accounting.errors.generic'), t)),
   })
 }

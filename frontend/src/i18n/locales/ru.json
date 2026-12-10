@@ -5018,7 +5018,9 @@
     "tabs": {
       "stock": "Склад",
       "catalog": "Справочник",
-      "receipt": "Приход"
+      "receipt": "Приход",
+      "object": "Без заявки",
+      "unresolved": "Разбор"
     },
     "stockEmpty": "На складе пусто",
     "material": "Материал",
@@ -5058,12 +5060,51 @@
       "posting": "списывается",
       "posted": "списано",
       "unresolved": "нет в справочнике",
-      "rejected": "отклонено"
+      "rejected": "отклонено",
+      "old_stock": "из старых запасов"
     },
     "errors": {
       "generic": "Не удалось выполнить операцию учёта",
-      "upload": "Не удалось загрузить фото"
+      "upload": "Не удалось загрузить фото",
+      "codes": {
+        "insufficient_stock": "Не хватает остатка на складе",
+        "already_resolved": "Позиция уже разобрана",
+        "material_not_found": "Материал не найден",
+        "material_required": "Выберите материал",
+        "integer_qty_required": "Штучный материал — только целое количество",
+        "invalid_qty": "Неверное количество",
+        "accounting_unavailable": "Сервис учёта недоступен",
+        "accounting_not_live": "Учёт не в рабочем режиме",
+        "cost_bearer_locked": "Материалы уже списаны — плательщика не изменить",
+        "posting_in_progress": "Идёт списание, попробуйте позже",
+        "backdate_not_allowed": "Нет права на списание задним числом или без фото",
+        "op_date_in_future": "Дата не может быть в будущем",
+        "period_closed": "Месяц закрыт",
+        "warehouse_locked": "Склад на инвентаризации",
+        "posting_conflict": "Повтор с другим содержимым — обновите страницу",
+        "not_found": "Не найдено",
+        "executed_at_missing": "У заявки нет даты выполнения — списать нельзя",
+        "posting_result_invalid": "Сервис учёта вернул неожиданный ответ"
+      }
     },
-    "removeLine": "Убрать строку"
+    "removeLine": "Убрать строку",
+    "request": "заявка",
+    "unresolvedEmpty": "Неразобранных позиций нет",
+    "resolveMaterial": "Списать",
+    "resolveOldStock": "Из старых запасов",
+    "resolveReject": "Отклонить",
+    "resolved": "Позиция разобрана",
+    "objectKind": "Объект",
+    "objectKinds": {
+      "general": "Общие расходы УК",
+      "building": "Дом",
+      "yard": "Двор"
+    },
+    "opDate": "Дата списания",
+    "reason": "Причина списания",
+    "attachPhoto": "Фото: {{count}}",
+    "noPhotoReason": "Почему нет фото",
+    "postObjectIssue": "Списать",
+    "objectIssued": "Списание проведено"
   }
 }

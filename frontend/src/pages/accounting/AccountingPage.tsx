@@ -12,8 +12,10 @@ import {
   accountingError, fmtNumber, isDecimal, normalizeDecimal, uploadAttachment, useAccountingStatus, useAccountingWrite, useCategories, useMaterials,
   useStock, useSuppliers, type Material,
 } from '../../features/accounting/api'
+import UnresolvedTab from './UnresolvedTab'
+import ObjectIssueTab from './ObjectIssueTab'
 
-type Tab = 'stock' | 'catalog' | 'receipt'
+type Tab = 'stock' | 'catalog' | 'receipt' | 'unresolved' | 'object'
 const fmt = fmtNumber
 const cell = 'px-3 py-2 text-sm text-text-primary'
 
@@ -30,6 +32,8 @@ export default function AccountingPage() {
   const canStock = hasAction(actions, 'accounting.stock.read')
   const canCatalog = hasAction(actions, 'accounting.catalog.manage')
   const canReceipt = hasAction(actions, 'accounting.receipts.post')
+  const canResolve = hasAction(actions, 'accounting.issues.resolve')
+  const canObject = hasAction(actions, 'accounting.issues.object')
   const [tab, setTab] = useState<Tab>(canStock ? 'stock' : 'catalog')
 
   if (status.isLoading) return <LoadingSpinner />
@@ -37,7 +41,13 @@ export default function AccountingPage() {
     return <div className="p-6"><EmptyState icon="📦" title={t('accounting.unavailable')} /></div>
   }
   const live = status.data.mode === 'live'
-  const tabs: Tab[] = [...(canStock ? ['stock' as const] : []), 'catalog', ...(canReceipt && live ? ['receipt' as const] : [])]
+  const tabs: Tab[] = [
+    ...(canStock ? ['stock' as const] : []), 'catalog',
+    ...(live ? [
+      ...(canReceipt ? ['receipt' as const] : []), ...(canObject ? ['object' as const] : []),
+      ...(canResolve ? ['unresolved' as const] : []),
+    ] : []),
+  ]
 
   return (
     <div className="p-6 flex flex-col gap-5">
@@ -45,7 +55,7 @@ export default function AccountingPage() {
         <h1 className="text-xl font-semibold text-text-primary">{t('accounting.title')}</h1>
         {!live && <span className="text-sm text-text-secondary">{t('accounting.prepareMode')}</span>}
       </div>
-      <div className="flex gap-2" role="tablist">
+      <div className="flex flex-wrap gap-2" role="tablist">
         {tabs.map((key) => (
           <Button key={key} role="tab" aria-selected={tab === key} size="sm" variant={tab === key ? 'default' : 'outline'}
             onClick={() => setTab(key)}>
@@ -56,6 +66,10 @@ export default function AccountingPage() {
       {tab === 'stock' && canStock && <StockTab />}
       {tab === 'catalog' && <CatalogTab canEdit={canCatalog} />}
       {tab === 'receipt' && canReceipt && live && <ReceiptTab />}
+      {tab === 'object' && canObject && live && (
+        <ObjectIssueTab canBackdate={hasAction(actions, 'accounting.issues.backdate')} canAttach={canReceipt} />
+      )}
+      {tab === 'unresolved' && canResolve && live && <UnresolvedTab />}
     </div>
   )
 }
@@ -206,7 +220,7 @@ function ReceiptTab() {
     const ids = results.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : []))
     setMediaIds((prev) => [...prev, ...ids])
     const failed = results.find((r): r is PromiseRejectedResult => r.status === 'rejected')
-    if (failed) toast.error(accountingError(failed.reason, t('accounting.errors.upload')))
+    if (failed) toast.error(accountingError(failed.reason, t('accounting.errors.upload'), t))
     setUploading(false)
   }
   const submit = () => post.mutate({

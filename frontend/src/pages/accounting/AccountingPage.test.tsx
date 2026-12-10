@@ -68,6 +68,60 @@ describe('Учётная панель', () => {
     render(<AccountingPage />)
     expect(await screen.findByText(/Режим подготовки/)).toBeInTheDocument()
     expect(screen.queryByRole('tab', { name: 'Приход' })).toBeNull()
+    expect(screen.queryByRole('tab', { name: 'Разбор' })).toBeNull()
+  })
+
+  it('разбор «нет в справочнике»: сопоставить с материалом и «из старых запасов»', async () => {
+    mock()
+    const posted: { id: string; body: unknown }[] = []
+    server.use(
+      http.get('*/api/v2/accounting/unresolved', () => HttpResponse.json([
+        { line_id: 'a1', request_number: '261210-001', name: 'Хомут', qty: '4.000', executed_at: null, address: null }])),
+      http.post('*/api/v2/accounting/unresolved/:id', async ({ params, request }) => {
+        posted.push({ id: String(params.id), body: await request.json() })
+        return HttpResponse.json({ line_id: 'a1', state: 'posted' })
+      }),
+    )
+    const user = userEvent.setup()
+    render(<AccountingPage />)
+    await user.click(await screen.findByRole('tab', { name: 'Разбор' }))
+    expect(await screen.findByText(/«Хомут» — 4/)).toBeInTheDocument()
+    const write = screen.getByRole('button', { name: 'Списать' })
+    expect(write).toBeDisabled() // без материала не списать
+    await user.selectOptions(screen.getByLabelText('Материал'), '5')
+    await user.click(write)
+    await user.click(screen.getByRole('button', { name: 'Из старых запасов' }))
+    await waitFor(() => expect(posted).toHaveLength(2))
+    expect(posted[0]).toMatchObject({ id: 'a1', body: { outcome: 'material', material_id: 5, qty: '4' } })
+    expect(posted[1].body).toMatchObject({ outcome: 'old_stock' })
+  })
+
+  it('списание без заявки: ключ формы и дата не раньше сегодня без права «задним числом»', async () => {
+    as('engineer')
+    mock()
+    const bodies: Record<string, unknown>[] = []
+    server.use(http.post('*/api/v2/accounting/issues/object', async ({ request }) => {
+      bodies.push(await request.json() as Record<string, unknown>)
+      return HttpResponse.json({ issues: [] })
+    }))
+    const user = userEvent.setup()
+    render(<AccountingPage />)
+    await user.click(await screen.findByRole('tab', { name: 'Без заявки' }))
+    const date = screen.getByLabelText('Дата списания')
+    expect(date).toHaveAttribute('min', date.getAttribute('max'))
+    expect(screen.queryByLabelText('Почему нет фото')).toBeNull()
+    await user.type(screen.getByLabelText('Причина списания'), 'лампы в холле')
+    await user.selectOptions(screen.getByLabelText('Материал'), '5')
+    await user.type(screen.getByLabelText('Количество'), '2,5')
+    const submit = screen.getByRole('button', { name: 'Списать' })
+    expect(submit).toBeDisabled() // без фото не списать
+    fireEvent.change(screen.getByTestId('object-issue-photo'),
+      { target: { files: [new File(['x'], 'p.jpg', { type: 'image/jpeg' })] } })
+    await waitFor(() => expect(submit).toBeEnabled())
+    await user.click(submit)
+    await waitFor(() => expect(bodies).toHaveLength(1))
+    expect(bodies[0]).toMatchObject({ object_kind: 'general', photo_media_ids: [77], lines: [{ material_id: 5, qty: '2.5' }] })
+    expect(bodies[0].client_key).toMatch(/^[0-9a-f-]{36}$/)
   })
 })
 

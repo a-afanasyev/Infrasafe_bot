@@ -9,7 +9,8 @@
 """
 from __future__ import annotations
 
-from datetime import date
+import uuid
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Annotated, Literal, Optional
 
@@ -95,3 +96,22 @@ class ObjectIssueIn(BaseModel):
     photo_media_ids: MediaIds
     no_photo_reason: Optional[str] = Field(default=None, max_length=2000)
     lines: list[ObjectIssueLineIn] = Field(min_length=1, max_length=100)
+    #: Ключ повтора формы: тот же ключ — тот же результат, а не второе списание.
+    client_key: Optional[uuid.UUID] = None
+
+
+class UnresolvedOut(BaseModel):
+    """Позиция «нет в справочнике» для разбора — цен нет, это ещё не списание."""
+
+    line_id: str
+    request_number: str
+    name: str
+    qty: Decimal
+    executed_at: Optional[datetime]
+    address: Optional[str]
+
+
+class ResolveIn(BaseModel):
+    outcome: Literal["material", "old_stock", "rejected"]
+    material_id: Optional[Id] = None
+    qty: Optional[str] = Field(default=None, max_length=20)

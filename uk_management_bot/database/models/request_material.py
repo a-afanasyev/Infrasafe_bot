@@ -15,8 +15,9 @@ from uk_management_bot.database.session import Base
 
 LINE_KINDS = ("used", "waste")
 # draft → posting (вошла в незавершённое проведение, правки закрыты) → posted;
-# unresolved — «нет в справочнике» после выполнения; rejected — отклонена при разборе.
-LINE_STATES = ("draft", "posting", "posted", "unresolved", "rejected")
+# unresolved — «нет в справочнике» после выполнения; при разборе → posted,
+# old_stock («из старых запасов, без списания», И10) или rejected.
+LINE_STATES = ("draft", "posting", "posted", "unresolved", "old_stock", "rejected")
 LINE_OPEN_STATES = ("draft", "posting")
 # prepared → posted_external (сервис провёл) → applied (статус заявки сменён);
 # failed — сервис отказал, строки вернулись в draft.

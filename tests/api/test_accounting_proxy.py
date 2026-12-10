@@ -5,6 +5,8 @@
 денежного поля (R4).
 """
 import inspect
+import json
+from datetime import timedelta
 from types import SimpleNamespace
 
 import httpx
@@ -19,6 +21,7 @@ from uk_management_bot.api.dependencies import get_current_user
 from uk_management_bot.api.main import app
 from uk_management_bot.config.settings import settings
 from uk_management_bot.database.models.user import User
+from uk_management_bot.utils.business_time import business_today
 
 pytestmark = pytest.mark.asyncio
 URL = "/api/v2/accounting/status"
@@ -153,3 +156,24 @@ async def test_routes_with_ids_reach_the_service(client, live, db_session, monke
     response = await getattr(client, method)(f"/api/v2/accounting{path}", json=body)
     assert response.status_code == 200, response.text
     assert str(seen[0].url).endswith(service_path)
+
+
+async def test_object_issue_rules_and_retry_key(client, live, db_session, monkeypatch):
+    """Списание без заявки: повтор формы с тем же ключом — тот же posting_id и id строк."""
+    monkeypatch.setattr(settings, "ACCOUNTING_MODE", "live")
+    seen = _service(monkeypatch, lambda request: httpx.Response(200, json={"issues": []}))
+    await _act_as(db_session, '["engineer"]')
+    body = {"object_kind": "general", "reason": "замена ламп в холле", "photo_media_ids": [3],
+            "client_key": "5d0c4c1e-7d1a-4f43-9d55-b1a6c1d1e7a2", "lines": [{"material_id": 5, "qty": "2"}]}
+    for _ in range(2):
+        assert (await client.post("/api/v2/accounting/issues/object", json=body)).status_code == 200
+    first, second = (json.loads(request.content) for request in seen)
+    assert first["posting_id"] == second["posting_id"] and first["lines"] == second["lines"]
+
+    future = (business_today() + timedelta(days=1)).isoformat()
+    r = await client.post("/api/v2/accounting/issues/object", json={**body, "op_date": future})
+    assert r.status_code == 422 and r.json()["detail"] == "op_date_in_future"
+    past = (business_today() - timedelta(days=3)).isoformat()
+    r = await client.post("/api/v2/accounting/issues/object", json={**body, "op_date": past})
+    assert r.status_code == 403 and r.json()["detail"] == "backdate_not_allowed"  # инженер без backdate
+    assert len(seen) == 2

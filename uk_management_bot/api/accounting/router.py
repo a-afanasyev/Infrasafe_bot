@@ -18,8 +18,10 @@ from typing import Annotated, Optional
 from fastapi import APIRouter, Depends, File, HTTPException, Path, Query, Request, UploadFile
 
 from uk_management_bot.api.accounting.schemas import (
-    AccountingStatusOut, CategoryIn, MaterialIn, MaterialPublic, ObjectIssueIn, ReasonIn, ReceiptIn, SupplierIn,
+    AccountingStatusOut, CategoryIn, MaterialIn, MaterialPublic, ObjectIssueIn, ReasonIn, ReceiptIn, ResolveIn,
+    SupplierIn, UnresolvedOut,
 )
+from uk_management_bot.api.requests.materials import MaterialLinePublic
 from uk_management_bot.api.dependencies import require_action
 from uk_management_bot.api.rate_limit import limiter
 from uk_management_bot.authz import can
@@ -28,12 +30,14 @@ from uk_management_bot.database.models.user import User
 from uk_management_bot.database.session import AsyncSessionLocal
 from uk_management_bot.integrations.accounting_client import service_request
 from uk_management_bot.services.request_materials import lines as materials
+from uk_management_bot.services.request_materials import resolve as unresolved
 from uk_management_bot.utils.business_time import business_today
 
 ATTACHMENT_MAX_BYTES = 8 * 1024 * 1024
 ATTACHMENT_TYPES = {"image/jpeg": "jpg", "image/png": "png"}
 WRITE_RATE_LIMIT = "60/minute"
 PathId = Annotated[int, Path(gt=0, lt=2**31)]
+OBJECT_ISSUE_NS = uuid.UUID("0b8e6a3d-51f2-4c9e-8a17-3e5d2c1b9f40")
 
 
 async def _require_enabled() -> None:
@@ -207,11 +211,33 @@ async def post_object_issue(request: Request, body: ObjectIssueIn,
         raise HTTPException(status_code=422, detail="op_date_in_future")
     if (op_date < business_today() or not body.photo_media_ids) and not can(user, "accounting.issues.backdate"):
         raise HTTPException(status_code=403, detail="backdate_not_allowed")
+    # Ключ формы клиента — в пространстве пользователя: чужой ключ не подставить.
+    key = (uuid.uuid5(OBJECT_ISSUE_NS, f"{user.id}:{body.client_key}") if body.client_key else uuid.uuid4())
     command = {
-        "posting_id": str(uuid.uuid4()), "doc_type": "object", "op_date": op_date.isoformat(),
+        "posting_id": str(key), "doc_type": "object", "op_date": op_date.isoformat(),
         "object_kind": body.object_kind, "building_name": body.building_name, "yard_name": body.yard_name,
         "reason": body.reason, "photo_media_ids": body.photo_media_ids, "no_photo_reason": body.no_photo_reason,
-        "lines": [{"line_id": str(uuid.uuid4()), "material_id": line.material_id, "qty": str(line.qty)}
-                  for line in body.lines],
+        "lines": [{"line_id": str(uuid.uuid5(key, str(index))), "material_id": line.material_id,
+                   "qty": str(line.qty)} for index, line in enumerate(body.lines)],
     }
     return await service_request("POST", "/issues/post", user, json=command)
+
+
+# --- разбор «нет в справочнике» (И10) ---------------------------------------
+
+@router.get("/unresolved", response_model=list[UnresolvedOut])
+@limiter.limit(WRITE_RATE_LIMIT)
+async def unresolved_queue(request: Request, user: User = Depends(require_action("accounting.issues.resolve"))):
+    return await unresolved.list_unresolved(AsyncSessionLocal)
+
+
+@router.post("/unresolved/{line_id}", response_model=MaterialLinePublic)
+@limiter.limit(WRITE_RATE_LIMIT)
+async def resolve_unresolved(request: Request, body: ResolveIn, line_id: uuid.UUID,
+                             user: User = Depends(require_action("accounting.issues.resolve"))):
+    """Сопоставить с материалом (списание датой выполнения), «из старых запасов» или отклонить."""
+    try:
+        return await unresolved.resolve(AsyncSessionLocal, str(line_id), body.outcome, user,
+                                        material_id=body.material_id, qty=body.qty)
+    except materials.LinesRefused as exc:
+        raise HTTPException(status_code=exc.http_status, detail=exc.code) from None

@@ -436,7 +436,8 @@ STAFF_WIDE_ACTIONS = frozenset({
     # Учёт материалов: книги одной площадки (склад, справочники, документы) —
     # владельца-жителя у них нет; «за чей счёт» решает менеджер по любой заявке.
     "accounting.panel", "accounting.stock.read", "accounting.catalog.manage", "accounting.receipts.post",
-    "accounting.issues.object", "accounting.issues.reverse", "requests.cost_bearer.set",
+    "accounting.issues.object", "accounting.issues.reverse", "accounting.issues.resolve",
+    "requests.cost_bearer.set",
 })
 
 

@@ -14,6 +14,7 @@ import uk_management_bot.api.accounting.router as accounting_router
 import uk_management_bot.api.requests.materials as materials_router
 import uk_management_bot.services.request_materials.lines as lines_module
 import uk_management_bot.services.request_materials.posting as posting_module
+import uk_management_bot.services.request_materials.resolve as resolve_module
 from uk_management_bot.api.dependencies import get_current_user
 from uk_management_bot.api.main import app
 from uk_management_bot.config.settings import settings
@@ -78,7 +79,7 @@ async def world(db_session, db_session_factory, manager_user, monkeypatch):
                                executor_id=executor, assignment_type="individual"))
     await db_session.commit()
     service = FakeService()
-    for module in (lines_module, posting_module):
+    for module in (lines_module, posting_module, resolve_module):
         monkeypatch.setattr(module, "service_request", service)
     for module in (materials_router, accounting_router):
         monkeypatch.setattr(module, "AsyncSessionLocal", db_session_factory)
@@ -331,3 +332,80 @@ async def test_manager_patch_refused_by_service_keeps_status(client, world, db_s
     assert r.status_code == 409 and r.json()["detail"] == {"code": "insufficient_stock", "available": "1"}
     async with db_session_factory() as db:
         assert (await db.get(Request, NUMBER)).status == C.REQUEST_STATUS_IN_PROGRESS
+
+
+async def _unresolved_line(client, db_session, db_session_factory, name="Хомут", qty="4"):
+    await _act_as(db_session, EXECUTOR_ID)
+    line_id = (await _add(client, {"name": name, "qty": qty})).json()["line_id"]
+    await _complete(db_session_factory)
+    return line_id
+
+
+async def test_unresolved_matched_to_material_is_posted_on_execution_date(
+        client, world, db_session, db_session_factory, manager_user):
+    line_id = await _unresolved_line(client, db_session, db_session_factory, "Кабель ВВГ", "3")
+    app.dependency_overrides[get_current_user] = lambda: manager_user
+    queue = (await client.get("/api/v2/accounting/unresolved")).json()
+    assert [(row["line_id"], row["name"], row["request_number"]) for row in queue] == [(line_id, "Кабель ВВГ", NUMBER)]
+
+    r = await client.post(f"/api/v2/accounting/unresolved/{line_id}", json={"outcome": "material", "material_id": 5})
+    assert r.status_code == 200, r.text
+    assert (r.json()["state"], r.json()["material_name"], r.json()["unit"]) == ("posted", "Кабель", "м")
+    body = next(c[2] for c in world.calls if c[1] == "/issues/post")
+    executed = (await db_session.get(Request, NUMBER)).executed_at
+    from uk_management_bot.utils.business_time import business_date_of
+    assert body["op_date"] == business_date_of(executed).isoformat() and body["request_number"] == NUMBER
+    assert body["posting_id"] == str(uuid.uuid5(resolve_module.RESOLVE_NS, line_id))  # повтор не спишет дважды
+    async with db_session_factory() as db:
+        trail = (await db.execute(select(RequestComment.comment_text).where(
+            RequestComment.comment_text.like("Разбор материалов:%")))).scalar_one()
+    assert trail == "Разбор материалов: «Кабель ВВГ» — 3 → Кабель — 3 м"
+    again = await client.post(f"/api/v2/accounting/unresolved/{line_id}", json={"outcome": "old_stock"})
+    assert again.status_code == 409 and again.json()["detail"] == "already_resolved"
+    assert (await client.get("/api/v2/accounting/unresolved")).json() == []
+
+
+async def test_unresolved_old_stock_closes_without_posting_and_resident_sees_it(
+        client, world, db_session, db_session_factory, manager_user):
+    line_id = await _unresolved_line(client, db_session, db_session_factory)
+    app.dependency_overrides[get_current_user] = lambda: manager_user
+    r = await client.post(f"/api/v2/accounting/unresolved/{line_id}", json={"outcome": "old_stock"})
+    assert r.status_code == 200 and r.json()["state"] == "old_stock"
+    assert not [c for c in world.calls if c[1] == "/issues/post"]
+    resident = await db_session.get(User, manager_user.id)  # автор заявки в фикстуре — менеджер
+    app.dependency_overrides[get_current_user] = lambda: resident
+    states = [line["state"] for line in (await client.get(f"/api/v2/requests/{NUMBER}/materials")).json()]
+    assert states == ["old_stock"]
+
+
+async def test_unresolved_queue_guards(client, world, db_session, db_session_factory, manager_user):
+    line_id = await _unresolved_line(client, db_session, db_session_factory, "Лампочка", "2")
+    assert (await client.get("/api/v2/accounting/unresolved")).status_code == 403  # мастер
+    app.dependency_overrides[get_current_user] = lambda: manager_user
+    url = f"/api/v2/accounting/unresolved/{line_id}"
+    half = await client.post(url, json={"outcome": "material", "material_id": 6, "qty": "1.5"})
+    assert half.status_code == 422 and half.json()["detail"] == "integer_qty_required"
+    missing = await client.post(url, json={"outcome": "material", "material_id": 99})
+    assert missing.status_code == 404 and missing.json()["detail"] == "material_not_found"
+    assert (await client.post(url, json={"outcome": "material"})).json()["detail"] == "material_required"
+    world.refuse = {"code": "insufficient_stock", "message": "x"}
+    refused = await client.post(url, json={"outcome": "material", "material_id": 5})
+    assert refused.status_code == 409 and refused.json()["detail"] == "insufficient_stock"
+    async with db_session_factory() as db:
+        assert (await db.get(RequestMaterialLine, line_id)).state == "unresolved"
+    unknown = await client.post(f"/api/v2/accounting/unresolved/{uuid.uuid4()}", json={"outcome": "rejected"})
+    assert unknown.status_code == 404
+
+
+async def test_unresolved_lost_response_is_adopted_not_orphaned(client, world, db_session, db_session_factory,
+                                                                manager_user):
+    """Сервис провёл, ответ потерялся: «из старых запасов» не закрывает строку мимо списания."""
+    line_id = await _unresolved_line(client, db_session, db_session_factory)
+    world.posted[resolve_module.posting_key(line_id)] = {
+        "issues": [{"line_id": line_id, "issue_id": 77, "material_id": 5, "qty": "4.000", "total_cost": "9"}]}
+    app.dependency_overrides[get_current_user] = lambda: manager_user
+    r = await client.post(f"/api/v2/accounting/unresolved/{line_id}", json={"outcome": "old_stock"})
+    assert r.status_code == 409 and r.json()["detail"] == "already_resolved"
+    async with db_session_factory() as db:
+        line = await db.get(RequestMaterialLine, line_id)
+        assert (line.state, line.issue_id, line.material_id, line.material_name) == ("posted", 77, 5, "Кабель")

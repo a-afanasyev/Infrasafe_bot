@@ -28,7 +28,7 @@ EDITABLE_STATUSES = (REQUEST_STATUS_IN_PROGRESS, REQUEST_STATUS_PURCHASE)
 MAX_QTY = Decimal("999999.999")
 MAX_LINES_PER_REQUEST = 50
 #: Итог для жителя: что списано и что ушло в разбор.
-FINAL_STATES = ("posted", "unresolved")
+FINAL_STATES = ("posted", "unresolved", "old_stock")
 
 
 class LinesRefused(Exception):

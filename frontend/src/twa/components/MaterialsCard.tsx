@@ -32,7 +32,7 @@ interface Props {
 
 const EDITABLE = new Set(['В работе', 'Закуп'])
 const OTHER = 'other'
-const FINAL_STATES = new Set(['posted', 'unresolved'])
+const FINAL_STATES = new Set(['posted', 'unresolved', 'old_stock'])
 
 /** Число без хвостовых нулей: «2.500» → «2.5». */
 const fmtQty = (qty: string) => String(Number(qty))
