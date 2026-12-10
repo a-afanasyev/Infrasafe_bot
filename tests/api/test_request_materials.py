@@ -504,3 +504,35 @@ async def test_waste_rejected_and_lost_response_adopted(client, waste_world, db_
     async with db_session_factory() as db:
         assert (await db.get(RequestMaterialLine, lost_id)).state == "waste_posted"
     assert (await client.get("/api/v2/accounting/waste")).json() == []
+
+
+async def test_purchase_needs_and_supplier_csv(client, world, db_session, monkeypatch):
+    """3.2: сводная потребность = дефицит сервиса + «нужно купить» заявок в «Закупе»; CSV без формул."""
+    await _act_as(db_session, EXECUTOR_ID)
+    await _add(client, {"material_id": 5, "qty": "10", "kind": "need"})
+    await _add(client, {"name": "Хомут", "qty": "4", "kind": "need"})
+    await _add(client, {"material_id": 5, "qty": "1"})  # расход — не потребность
+    await _act_as(db_session, OTHER_ID)
+    await _add(client, {"material_id": 5, "qty": "7", "kind": "need"}, OTHER_NUMBER)  # «В работе» — не в сводке
+    (await db_session.get(Request, NUMBER)).status = C.REQUEST_STATUS_PURCHASE
+    await db_session.commit()
+
+    async def service(method, path, user, **kwargs):
+        if path == "/purchases/deficit":
+            return {"deficit": [{"material_id": 6}], "ordered_requests": [NUMBER]}
+        assert path == "/purchases/3"
+        return {"lines": [{"material_name": '=HYPERLINK("x")', "sku": "-1", "purchase_unit": "шт", "qty": "2"}]}
+
+    monkeypatch.setattr(accounting_router, "service_request", service)
+    await _act_as(db_session, EXECUTOR_ID)
+    assert (await client.get("/api/v2/accounting/purchases/needs")).status_code == 403
+    db_session.add(User(id=7100, telegram_id=97100, first_name="Инж", roles='["engineer"]',
+                        active_role="engineer", status="approved"))
+    await db_session.commit()
+    await _act_as(db_session, 7100)
+    needs = (await client.get("/api/v2/accounting/purchases/needs")).json()
+    assert needs["deficit"] == [{"material_id": 6}]
+    assert [(n["material_name"], n["qty"], n["ordered"]) for n in needs["requests"]] == [
+        ("Кабель", "10.000", True), ("Хомут", "4.000", True)]
+    csv_text = (await client.get("/api/v2/accounting/purchases/3/export.csv")).text
+    assert csv_text.splitlines()[1] == """"'=HYPERLINK(""x"")";'-1;шт;2"""

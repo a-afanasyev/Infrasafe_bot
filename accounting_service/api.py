@@ -3,7 +3,7 @@
 import secrets
 import uuid
 from collections.abc import Iterator
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Annotated, Literal
 from urllib.parse import unquote
@@ -13,7 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
 from accounting_service.models import Material, MaterialCategory, Supplier
-from accounting_service.ops import catalog, issues, receipts
+from accounting_service.ops import catalog, issues, purchases, receipts
 from accounting_service.ops.common import Actor, OpError
 
 Name = Field(min_length=1, max_length=300)
@@ -133,10 +133,12 @@ class ReceiptIn(BaseModel):
     warehouse_id: Id | None = None
     attachment_media_ids: list[Id] = Field(default_factory=list, max_length=20)
     lines: list[ReceiptLineIn] = Field(max_length=receipts.MAX_LINES)
+    purchase_id: Id | None = None
 
 
 class ReceiptOut(Out):
     id: int
+    purchase_id: int | None = None
     doc_date: date
     doc_number: str | None
     supplier_id: int | None
@@ -270,3 +272,100 @@ def list_issues(request_number: str = Query(min_length=1, max_length=20), db: Se
 @router.post("/issues/{issue_id}/reverse", response_model=IssueOut)
 def reverse_issue(issue_id: PathId, body: ReasonIn, who: Actor = Depends(actor), db: Session = DB):
     return issues.reverse_issue(db, who, issue_id, body.reason)
+
+
+class PurchaseLineIn(BaseModel):
+    material_id: Id
+    qty: Decimal  # в единицах закупки
+    price: Decimal | None = None  # за единицу закупки, оценка
+    source_kind: Literal["request", "deficit", "stock_up"]
+    source_ref: str | None = Field(default=None, max_length=20)
+
+
+class PurchaseIn(BaseModel):
+    supplier_id: Id | None = None
+    comment: str | None = Text
+    lines: list[PurchaseLineIn] = Field(max_length=purchases.MAX_LINES)
+
+
+class PurchaseLineOut(BaseModel):
+    id: int
+    material_id: int
+    material_name: str
+    sku: str | None
+    purchase_unit: str
+    qty: Decimal
+    qty_received: Decimal
+    price: Decimal | None
+    source_kind: str
+    source_ref: str | None
+
+
+class PurchaseOut(BaseModel):
+    id: int
+    status: str
+    supplier_id: int | None
+    supplier_name: str | None
+    total_amount: Decimal
+    comment: str | None
+    actor_name: str
+    approved_by: str | None
+    created_at: datetime
+    lines: list[PurchaseLineOut]
+
+
+class DeficitRow(BaseModel):
+    material_id: int
+    name: str
+    unit: str
+    purchase_unit: str
+    purchase_factor: Decimal
+    stock: Decimal
+    on_order: Decimal
+    min_stock: Decimal
+    deficit: Decimal
+
+
+class DeficitOut(BaseModel):
+    deficit: list[DeficitRow]
+    ordered_requests: list[str]
+
+
+@router.get("/purchases", response_model=list[PurchaseOut])
+def list_purchases(status: Literal["draft", "pending_approval", "approved", "closed"] | None = None,
+                   db: Session = DB):
+    return purchases.list_purchases(db, status)
+
+
+@router.get("/purchases/deficit", response_model=DeficitOut)
+def purchase_deficit(db: Session = DB):
+    return purchases.deficit(db)
+
+
+# после /purchases/deficit: иначе «deficit» ловится как id
+@router.get("/purchases/{purchase_id}", response_model=PurchaseOut)
+def get_purchase(purchase_id: PathId, db: Session = DB):
+    return purchases.view(db, purchases.get(db, purchase_id))
+
+
+@router.post("/purchases", response_model=PurchaseOut)
+def create_purchase(body: PurchaseIn, who: Actor = Depends(actor), db: Session = DB):
+    return purchases.view(db, purchases.save(db, who, body.model_dump()))
+
+
+@router.put("/purchases/{purchase_id}", response_model=PurchaseOut)
+def update_purchase(purchase_id: PathId, body: PurchaseIn, who: Actor = Depends(actor), db: Session = DB):
+    return purchases.view(db, purchases.save(db, who, body.model_dump(), purchase_id))
+
+
+@router.post("/purchases/{purchase_id}/{action}", response_model=PurchaseOut)
+def purchase_action(purchase_id: PathId, action: Literal["submit", "approve", "return", "close"],
+                    body: ReasonIn | None = None, who: Actor = Depends(actor), db: Session = DB):
+    if action == "return":
+        if body is None:
+            raise HTTPException(422, {"code": "reason_required", "message": "укажите причину"})
+        row = purchases.send_back(db, who, purchase_id, body.reason)
+    else:
+        row = {"submit": purchases.submit, "approve": purchases.approve, "close": purchases.close}[action](
+            db, who, purchase_id)
+    return purchases.view(db, row)

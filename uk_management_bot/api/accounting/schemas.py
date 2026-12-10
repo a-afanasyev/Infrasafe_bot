@@ -71,6 +71,7 @@ class ReceiptLineIn(BaseModel):
 
 
 class ReceiptIn(BaseModel):
+    purchase_id: Optional[Id] = None
     supplier_id: Optional[Id] = None
     doc_number: Optional[str] = Field(default=None, max_length=100)
     doc_date: date
@@ -134,3 +135,27 @@ class WasteOut(BaseModel):
 class WasteDecisionIn(BaseModel):
     decision: Literal["confirm", "reject"]
     qty: Optional[str] = Field(default=None, max_length=20)
+
+
+class PurchaseLineIn(BaseModel):
+    material_id: Id
+    qty: Decimal  # в единицах закупки
+    price: Optional[Decimal] = None  # за единицу закупки, оценка
+    source_kind: Literal["request", "deficit", "stock_up"]
+    source_ref: Optional[str] = Field(default=None, max_length=20)
+
+
+class PurchaseIn(BaseModel):
+    supplier_id: Optional[Id] = None
+    comment: Optional[str] = Field(default=None, max_length=2000)
+    lines: list[PurchaseLineIn] = Field(min_length=1, max_length=200)
+
+
+class RequestNeedOut(BaseModel):
+    line_id: str
+    request_number: str
+    material_id: Optional[int]
+    material_name: str
+    unit: Optional[str]
+    qty: Decimal
+    ordered: bool

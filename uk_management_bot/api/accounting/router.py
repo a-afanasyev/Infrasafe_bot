@@ -11,15 +11,17 @@
 """
 from __future__ import annotations
 
+import csv
 import io
 import uuid
-from typing import Annotated, Optional
+from typing import Annotated, Literal, Optional
 
 from fastapi import APIRouter, Depends, File, HTTPException, Path, Query, Request, UploadFile
+from fastapi.responses import Response
 
 from uk_management_bot.api.accounting.schemas import (
-    AccountingStatusOut, CategoryIn, MaterialIn, MaterialPublic, ObjectIssueIn, ReasonIn, ReceiptIn, ResolveIn,
-    SupplierIn, UnresolvedOut, WasteDecisionIn, WasteOut,
+    AccountingStatusOut, CategoryIn, MaterialIn, MaterialPublic, ObjectIssueIn, PurchaseIn, ReasonIn, ReceiptIn,
+    RequestNeedOut, ResolveIn, SupplierIn, UnresolvedOut, WasteDecisionIn, WasteOut,
 )
 from uk_management_bot.api.requests.materials import MaterialLinePublic
 from uk_management_bot.api.dependencies import require_action
@@ -276,3 +278,92 @@ async def waste_photo(request: Request, line_id: uuid.UUID,
     if line is None or line.kind != "waste" or line.photo_media_id is None:
         raise HTTPException(status_code=404, detail="not_found")
     return await stream_media_file(line.photo_media_id)
+
+
+# --- закупки (3.2, Р31) ------------------------------------------------------
+
+PurchaseStatus = Literal["draft", "pending_approval", "approved", "closed"]
+#: Начало ячейки, которое Excel/Calc примет за формулу (CSV injection).
+FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r", "\n", "|", "%")
+
+
+def _cell(value) -> str:
+    text = "" if value is None else str(value)
+    return f"'{text}" if text.startswith(FORMULA_PREFIXES) else text
+
+
+@router.get("/purchases")
+async def list_purchases(status: Optional[PurchaseStatus] = None,
+                         user: User = Depends(require_action("accounting.stock.read"))):
+    return await service_request("GET", "/purchases", user, params={"status": status} if status else None)
+
+
+@router.get("/purchases/needs")
+async def purchase_needs(user: User = Depends(require_action("accounting.purchases.manage"))):
+    """Сводная потребность (D2): ниже минимума — из сервиса, по заявкам в «Закупе» — из ядра."""
+    service = await service_request("GET", "/purchases/deficit", user)
+    ordered = set(service.get("ordered_requests") or [])
+    requests = [RequestNeedOut(**need, ordered=need["request_number"] in ordered)
+                for need in await materials.open_needs(AsyncSessionLocal)]
+    return {"deficit": service.get("deficit") or [], "requests": requests}
+
+
+@router.post("/purchases")
+@limiter.limit(WRITE_RATE_LIMIT)
+async def create_purchase(request: Request, body: PurchaseIn,
+                          user: User = Depends(require_action("accounting.purchases.manage"))):
+    _require_live()
+    return await service_request("POST", "/purchases", user, json=body.model_dump(mode="json"))
+
+
+@router.put("/purchases/{purchase_id}")
+@limiter.limit(WRITE_RATE_LIMIT)
+async def update_purchase(request: Request, body: PurchaseIn, purchase_id: PathId,
+                          user: User = Depends(require_action("accounting.purchases.manage"))):
+    _require_live()
+    return await service_request("PUT", f"/purchases/{purchase_id}", user, json=body.model_dump(mode="json"))
+
+
+@router.post("/purchases/{purchase_id}/submit")
+@limiter.limit(WRITE_RATE_LIMIT)
+async def submit_purchase(request: Request, purchase_id: PathId, user: User = Depends(require_action("accounting.purchases.manage"))):
+    """На утверждение; в пределах порога и с ценами — утверждается сразу."""
+    _require_live()
+    return await service_request("POST", f"/purchases/{purchase_id}/submit", user)
+
+
+@router.post("/purchases/{purchase_id}/close")
+@limiter.limit(WRITE_RATE_LIMIT)
+async def close_purchase(request: Request, purchase_id: PathId, user: User = Depends(require_action("accounting.purchases.manage"))):
+    _require_live()
+    return await service_request("POST", f"/purchases/{purchase_id}/close", user)
+
+
+@router.post("/purchases/{purchase_id}/approve")
+@limiter.limit(WRITE_RATE_LIMIT)
+async def approve_purchase(request: Request, purchase_id: PathId,
+                           user: User = Depends(require_action("accounting.purchases.approve"))):
+    _require_live()
+    return await service_request("POST", f"/purchases/{purchase_id}/approve", user)
+
+
+@router.post("/purchases/{purchase_id}/return")
+@limiter.limit(WRITE_RATE_LIMIT)
+async def return_purchase(request: Request, body: ReasonIn, purchase_id: PathId,
+                          user: User = Depends(require_action("accounting.purchases.approve"))):
+    _require_live()
+    return await service_request("POST", f"/purchases/{purchase_id}/return", user, json=body.model_dump())
+
+
+@router.get("/purchases/{purchase_id}/export.csv")
+async def export_purchase(purchase_id: PathId, user: User = Depends(require_action("accounting.purchases.manage"))):
+    """Заказ поставщику: позиции без цен; ячейки-формулы обезврежены."""
+    purchase = await service_request("GET", f"/purchases/{purchase_id}", user)
+    out = io.StringIO()
+    writer = csv.writer(out, delimiter=";")
+    writer.writerow(["Материал", "Артикул", "Единица", "Количество"])
+    for line in purchase["lines"]:
+        writer.writerow([_cell(line["material_name"]), _cell(line["sku"]), _cell(line["purchase_unit"]),
+                         _cell(line["qty"])])
+    return Response("\ufeff" + out.getvalue(), media_type="text/csv; charset=utf-8",
+                    headers={"Content-Disposition": f'attachment; filename="purchase-{purchase_id}.csv"'})

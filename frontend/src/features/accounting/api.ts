@@ -210,3 +210,44 @@ export function useReverseIssue(requestNumber: string, onDone: () => void) {
     onError: (err) => toast.error(accountingError(err, t('accounting.errors.generic'), t)),
   })
 }
+
+export interface PurchaseLineBody {
+  material_id: number
+  qty: string
+  price?: string | null
+  source_kind: 'request' | 'deficit' | 'stock_up'
+  source_ref?: string | null
+}
+
+export interface Purchase {
+  id: number
+  status: 'draft' | 'pending_approval' | 'approved' | 'closed'
+  supplier_id: number | null
+  supplier_name: string | null
+  total_amount: string
+  actor_name: string
+  lines: {
+    id: number
+    material_id: number
+    material_name: string
+    purchase_unit: string
+    qty: string
+    qty_received: string
+    price: string | null
+    source_kind: string
+    source_ref: string | null
+  }[]
+}
+
+export interface PurchaseNeeds {
+  deficit: { material_id: number; name: string; unit: string; purchase_factor: string; stock: string;
+    min_stock: string; deficit: string }[]
+  requests: { line_id: string; request_number: string; material_id: number | null; material_name: string;
+    unit: string | null; qty: string; ordered: boolean }[]
+}
+
+export const usePurchases = (status?: Purchase['status']) =>
+  useQuery({ queryKey: ['accounting', 'purchases', status ?? 'all'],
+    queryFn: get<Purchase[]>(status ? `/purchases?status=${status}` : '/purchases') })
+export const usePurchaseNeeds = () =>
+  useQuery({ queryKey: ['accounting', 'purchase-needs'], queryFn: get<PurchaseNeeds>('/purchases/needs') })

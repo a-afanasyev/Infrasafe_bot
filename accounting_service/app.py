@@ -15,6 +15,7 @@ from accounting_service.api import actor, router
 from accounting_service.database import database_url as configured_database_url
 from accounting_service.models import Base
 from accounting_service.ops.common import Actor, ensure_defaults, launch_date
+from accounting_service.ops.purchases import threshold
 
 TOKEN_MIN_LENGTH = 32
 
@@ -25,6 +26,7 @@ def create_app(database_url=None, service_token=None, *, initialize=False):
     if len(token) < TOKEN_MIN_LENGTH:
         raise RuntimeError(f"ACCOUNTING_SERVICE_TOKEN must contain at least {TOKEN_MIN_LENGTH} characters")
     launch_date()  # кривое ACCOUNTING_LAUNCH_DATE — отказ старта, а не 500 на каждой операции
+    threshold()  # то же для ACCOUNTING_PURCHASE_THRESHOLD
     engine = create_engine(url, pool_pre_ping=True)
     if initialize:  # только изолированные тесты; деплой — через accounting-migrate
         Base.metadata.create_all(engine)

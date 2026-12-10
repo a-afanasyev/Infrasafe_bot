@@ -4877,6 +4877,7 @@
     "unavailable": "Materiallar hisobi mavjud emas",
     "prepareMode": "Tayyorlash rejimi: ombor amallarisiz ma'lumotnomalar",
     "tabs": {
+    "purchases": "Xaridlar",
     "waste": "Qoldiqlar",
       "stock": "Ombor",
       "catalog": "Ma'lumotnoma",
@@ -4916,6 +4917,39 @@
       "uk": "BK",
       "resident": "aholi",
       "contractor_warranty": "pudratchi (kafolat)"
+    },
+    "purchases": {
+      "list": "Xaridlar",
+      "empty": "Hozircha xaridlar yo‘q",
+      "needs": "Sotib olish kerak",
+      "noNeeds": "Taqchillik va «Xarid»dagi arizalar yo‘q",
+      "deficitLine": "{{qty}} {{unit}} yetishmaydi (omborda {{stock}}, minimum {{min}})",
+      "notInCatalog": "ma’lumotnomada yo‘q",
+      "ordered": "xaridga kiritilgan",
+      "create": "Xarid tuzish",
+      "stockUp": "Zaxiraga xarid",
+      "price": "Birlik narxi",
+      "save": "Saqlash",
+      "submit": "Tasdiqlashga",
+      "approve": "Tasdiqlash",
+      "return": "Qaytarish",
+      "close": "Yopish",
+      "export": "Yetkazib beruvchi uchun fayl",
+      "received": "qabul qilindi {{qty}}",
+      "returnReason": "Qaytarish sababi",
+      "forPurchase": "Xarid bo‘yicha",
+      "noPurchase": "Xaridsiz",
+      "status": {
+        "draft": "Qoralama",
+        "pending_approval": "Tasdiqlash kutilmoqda",
+        "approved": "Tasdiqlangan",
+        "closed": "Yopilgan"
+      },
+      "source": {
+        "request": "ariza",
+        "deficit": "taqchillik",
+        "stock_up": "zaxiraga"
+      }
     },
     "lineKind": {
       "need": "sotib olish kerak"

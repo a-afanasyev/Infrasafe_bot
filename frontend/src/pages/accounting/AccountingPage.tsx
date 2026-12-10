@@ -10,13 +10,14 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
   accountingError, fmtNumber, isDecimal, normalizeDecimal, uploadAttachment, useAccountingStatus, useAccountingWrite, useCategories, useMaterials,
-  useStock, useSuppliers, type Material,
+  usePurchases, useStock, useSuppliers, type Material,
 } from '../../features/accounting/api'
 import UnresolvedTab from './UnresolvedTab'
 import WasteTab from './WasteTab'
 import ObjectIssueTab from './ObjectIssueTab'
+import PurchasesTab from './PurchasesTab'
 
-type Tab = 'stock' | 'catalog' | 'receipt' | 'unresolved' | 'object' | 'waste'
+type Tab = 'stock' | 'catalog' | 'receipt' | 'purchases' | 'unresolved' | 'object' | 'waste'
 const fmt = fmtNumber
 const cell = 'px-3 py-2 text-sm text-text-primary'
 
@@ -36,6 +37,8 @@ export default function AccountingPage() {
   const canResolve = hasAction(actions, 'accounting.issues.resolve')
   const canWaste = hasAction(actions, 'accounting.waste.decide')
   const canObject = hasAction(actions, 'accounting.issues.object')
+  const canPurchase = hasAction(actions, 'accounting.purchases.manage')
+  const canApprove = hasAction(actions, 'accounting.purchases.approve')
   const [tab, setTab] = useState<Tab>(canStock ? 'stock' : 'catalog')
 
   if (status.isLoading) return <LoadingSpinner />
@@ -46,7 +49,9 @@ export default function AccountingPage() {
   const tabs: Tab[] = [
     ...(canStock ? ['stock' as const] : []), 'catalog',
     ...(live ? [
-      ...(canReceipt ? ['receipt' as const] : []), ...(canObject ? ['object' as const] : []),
+      ...(canReceipt ? ['receipt' as const] : []),
+      ...(canStock && (canPurchase || canApprove) ? ['purchases' as const] : []),
+      ...(canObject ? ['object' as const] : []),
       ...(canResolve ? ['unresolved' as const] : []), ...(canWaste ? ['waste' as const] : []),
     ] : []),
   ]
@@ -68,6 +73,7 @@ export default function AccountingPage() {
       {tab === 'stock' && canStock && <StockTab />}
       {tab === 'catalog' && <CatalogTab canEdit={canCatalog} />}
       {tab === 'receipt' && canReceipt && live && <ReceiptTab />}
+      {tab === 'purchases' && canStock && live && <PurchasesTab canManage={canPurchase} canApprove={canApprove} />}
       {tab === 'object' && canObject && live && (
         <ObjectIssueTab canBackdate={hasAction(actions, 'accounting.issues.backdate')} canAttach={canReceipt} />
       )}
@@ -204,6 +210,8 @@ function ReceiptTab() {
   const materials = useMaterials()
   const suppliers = useSuppliers()
   const post = useAccountingWrite<object>('post', () => '/receipts', 'accounting.receiptPosted')
+  const purchases = usePurchases('approved')
+  const [purchaseId, setPurchaseId] = useState('')
   const [supplierId, setSupplierId] = useState('')
   const [docNumber, setDocNumber] = useState('')
   const [docDate, setDocDate] = useState(today())
@@ -227,19 +235,39 @@ function ReceiptTab() {
     setUploading(false)
   }
   const submit = () => post.mutate({
+    purchase_id: purchaseId ? Number(purchaseId) : null,
     supplier_id: supplierId ? Number(supplierId) : null, doc_number: docNumber || null, doc_date: docDate,
     attachment_media_ids: mediaIds,
     lines: lines.map((l) => ({
       material_id: Number(l.material_id), qty: normalizeDecimal(l.qty), amount: normalizeDecimal(l.amount),
     })),
   }, {
-    onSuccess: () => { setLines([emptyLine()]); setMediaIds([]); setDocNumber('') },
+    onSuccess: () => { setLines([emptyLine()]); setMediaIds([]); setDocNumber(''); setPurchaseId('') },
   })
 
   if (materials.isLoading || suppliers.isLoading) return <LoadingSpinner />
   return (
     <div className="flex flex-col gap-3 max-w-3xl">
       <div className="flex flex-wrap gap-2">
+        <select aria-label={t('accounting.purchases.forPurchase')} className="rounded-md border border-border bg-transparent px-2 text-sm"
+          value={purchaseId} onChange={(e) => {
+            setPurchaseId(e.target.value)
+            const chosen = (purchases.data ?? []).find((p) => String(p.id) === e.target.value)
+            if (!chosen) return
+            setSupplierId(chosen.supplier_id ? String(chosen.supplier_id) : '')
+            const rest = chosen.lines.filter((l) => Number(l.qty) > Number(l.qty_received))
+            const fixed = (n: number, digits: number) => String(Number(n.toFixed(digits)))
+            setLines(rest.length ? rest.map((l) => {
+              const qty = Number(fixed(Number(l.qty) - Number(l.qty_received), 3))
+              return { material_id: String(l.material_id), qty: String(qty),
+                amount: l.price === null ? '' : (Number(l.price) * qty).toFixed(2) }
+            }) : [emptyLine()])
+          }}>
+          <option value="">{t('accounting.purchases.noPurchase')}</option>
+          {(purchases.data ?? []).filter((p) => p.status === 'approved').map((p) => (
+            <option key={p.id} value={p.id}>№{p.id} {p.supplier_name ?? ''}</option>
+          ))}
+        </select>
         <select aria-label={t('accounting.supplier')} className="rounded-md border border-border bg-transparent px-2 text-sm"
           value={supplierId} onChange={(e) => setSupplierId(e.target.value)}>
           <option value="">{t('accounting.supplier')}</option>

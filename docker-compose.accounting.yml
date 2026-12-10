@@ -48,6 +48,8 @@ services:
       ACCOUNTING_DB_USER: accounting_app
       ACCOUNTING_DB_PASSWORD: ${ACCOUNTING_APP_PASSWORD:?Set ACCOUNTING_APP_PASSWORD in Doppler}
       ACCOUNTING_SERVICE_TOKEN: ${ACCOUNTING_SERVICE_TOKEN:?Set ACCOUNTING_SERVICE_TOKEN in Doppler}
+      # Р31: закупка на сумму не больше порога утверждается сама; пусто — утверждает менеджер
+      ACCOUNTING_PURCHASE_THRESHOLD: ${ACCOUNTING_PURCHASE_THRESHOLD:-}
     depends_on:
       postgres:
         condition: service_healthy

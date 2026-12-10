@@ -167,3 +167,19 @@ async def catalog_for_executor(session_factory, user, request_number: Optional[s
                         free_qty=max(stock.get(item["id"], Decimal(0)) - held.get(item["id"], Decimal(0)),
                                      Decimal(0)))
             for item in items]
+
+
+NEEDS_LIMIT = 500
+
+
+async def open_needs(session_factory) -> list[dict]:
+    """Потребность заявок в «Закупе» (D2): строки `kind='need'` в черновике."""
+    async with session_factory() as db:
+        rows = (await db.execute(
+            select(RequestMaterialLine).join(Request, Request.request_number == RequestMaterialLine.request_number)
+            .where(RequestMaterialLine.kind == "need", RequestMaterialLine.state == "draft",
+                   status_in_clause((REQUEST_STATUS_PURCHASE,)))
+            .order_by(RequestMaterialLine.request_number, RequestMaterialLine.created_at).limit(NEEDS_LIMIT)
+        )).scalars().all()
+    return [{"line_id": line.line_id, "request_number": line.request_number, "material_id": line.material_id,
+             "material_name": line.material_name, "unit": line.unit, "qty": line.qty} for line in rows]

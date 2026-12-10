@@ -146,13 +146,18 @@ async def test_accounting_mode_is_validated(monkeypatch):
     ("put", "/suppliers/7", {"name": "ООО Вода"}, "/suppliers/7"),
     ("post", "/receipts/7/reverse", {"reason": "ошибка в накладной"}, "/receipts/7/reverse"),
     ("post", "/issues/7/reverse", {"reason": "ошибка мастера"}, "/issues/7/reverse"),
+    ("put", "/purchases/7", {"lines": [{"material_id": 1, "qty": "2", "source_kind": "stock_up"}]}, "/purchases/7"),
+    ("post", "/purchases/7/submit", None, "/purchases/7/submit"),
+    ("post", "/purchases/7/approve", None, "/purchases/7/approve"),
+    ("post", "/purchases/7/return", {"reason": "дорого"}, "/purchases/7/return"),
+    ("post", "/purchases/7/close", None, "/purchases/7/close"),
 ])
 async def test_routes_with_ids_reach_the_service(client, live, db_session, monkeypatch, method, path, body,
                                                  service_path):
     """Регрессия QA 2026-12-10: общий `Path()` на нескольких маршрутах ломал имена id (422)."""
     monkeypatch.setattr(settings, "ACCOUNTING_MODE", "live")
     seen = _service(monkeypatch, lambda request: httpx.Response(200, json={"id": 7}))
-    await _act_as(db_session, '["manager", "material_accountant"]')
+    await _act_as(db_session, '["manager", "material_accountant", "engineer"]')
     response = await getattr(client, method)(f"/api/v2/accounting{path}", json=body)
     assert response.status_code == 200, response.text
     assert str(seen[0].url).endswith(service_path)
