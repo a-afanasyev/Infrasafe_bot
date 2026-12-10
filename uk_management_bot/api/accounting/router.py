@@ -16,11 +16,13 @@ import csv
 import io
 import json
 import logging
+import re
 import uuid
 from datetime import date
 from decimal import Decimal
 from typing import Annotated, Literal, Optional
 
+import httpx
 from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, Path, Query, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import Response
@@ -43,6 +45,7 @@ from uk_management_bot.services.request_materials import lines as materials
 from uk_management_bot.services.request_materials import card, export_xlsx, period_blockers
 from uk_management_bot.services.request_materials import resolve as unresolved
 from uk_management_bot.services.request_materials import waste
+from uk_management_bot.services.request_number_service import REQUEST_NUMBER_PATTERN
 from uk_management_bot.utils.business_time import business_today
 
 ATTACHMENT_MAX_BYTES = 8 * 1024 * 1024
@@ -164,9 +167,11 @@ async def request_card(request: Request, request_number: str = Path(max_length=2
 
 
 @router.get("/requests/{request_number}/issues")
-async def request_issues(request_number: str, user: User = Depends(require_action("accounting.stock.read"))):
+@limiter.limit(WRITE_RATE_LIMIT)
+async def request_issues(request: Request, request_number: str,
+                         user: User = Depends(require_action("accounting.stock.read"))):
     """Списания по заявке с себестоимостью — только учётным ролям."""
-    if len(request_number) > 20:
+    if not re.fullmatch(REQUEST_NUMBER_PATTERN, request_number):
         raise HTTPException(status_code=422, detail="invalid_request_number")
     return await service_request("GET", "/issues", user, params={"request_number": request_number})
 
@@ -195,6 +200,11 @@ async def upload_attachment(request: Request, file: UploadFile = File(...),
         result = await client.upload_report_media(
             request_number=number, file_path=io.BytesIO(data), filename=f"{number}.{ATTACHMENT_TYPES[mime]}",
             report_type="document", uploaded_by=user.id, content_type=mime)
+    except httpx.HTTPStatusError as exc:
+        # 409 — тот же файл уже приложен как фото работ: повтор, а не «недоступно».
+        if exc.response.status_code == 409:
+            raise HTTPException(status_code=409, detail="duplicate_photo") from None
+        raise HTTPException(status_code=503, detail="media_unavailable") from None
     except Exception:  # noqa: BLE001 — сеть/отказ media-service = недоступен
         raise HTTPException(status_code=503, detail="media_unavailable") from None
     media_id = extract_media_id(result)

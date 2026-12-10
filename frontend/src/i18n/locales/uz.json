@@ -5190,7 +5190,11 @@
         "posting_conflict": "Boshqa mazmun bilan takror — sahifani yangilang",
         "not_found": "Topilmadi",
         "executed_at_missing": "Arizada bajarilgan sana yo'q — hisobdan chiqarib bo'lmaydi",
-        "posting_result_invalid": "Hisob xizmati kutilmagan javob qaytardi"
+        "posting_result_invalid": "Hisob xizmati kutilmagan javob qaytardi",
+        "duplicate_photo": "Bu surat allaqachon ish surati sifatida yuklangan — hujjatni qaytadan suratga oling",
+        "media_unavailable": "Suratlar ombori vaqtincha ishlamayapti — keyinroq urinib ko‘ring",
+        "attachment_too_large": "Fayl 8 MB dan katta",
+        "unsupported_attachment_type": "JPEG yoki PNG surat kerak"
       }
     },
     "removeLine": "Qatorni olib tashlash",

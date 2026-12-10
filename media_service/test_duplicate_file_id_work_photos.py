@@ -48,6 +48,21 @@ def test_same_file_same_request_and_group_is_idempotent():
     assert again.id == first.id
 
 
+def test_same_file_after_its_row_was_deleted_is_refused():
+    from app.db.database import SessionLocal
+    from app.models.media import MediaFile
+    from app.services.media_storage import DuplicatePhotoError
+
+    svc = _svc()
+    message = make_fake_message(file_id="TGFILE-deleted-before")
+    first = _persist(svc, message, "261211-005", "before_photo")
+    with SessionLocal() as db:
+        db.query(MediaFile).filter(MediaFile.id == first.id).update({"status": "deleted"})
+        db.commit()
+    with pytest.raises(DuplicatePhotoError):
+        _persist(svc, message, "261211-005", "before_photo")
+
+
 def test_documents_still_reuse_existing_row():
     svc = _svc()
     message = make_fake_message(file_id="TGFILE-doc-reuse")

@@ -62,11 +62,13 @@ _WORK_PHOTO_CATEGORIES = _DEDUP_CATEGORIES | {FileCategories.MATERIALS_PHOTO}
 def _refuse_foreign_work_photo(existing: MediaFile, request_number: Optional[str], category: str) -> None:
     """Тот же telegram_file_id (Telegram отдаёт его на одинаковые байты) у строки
     другой заявки или группы: для фото работ — duplicate_photo, а не молча чужая
-    строка («фото до» становилось фото материалов или документом прихода)."""
-    category = str(getattr(category, "value", category))  # str-Enum хэшируется по имени, не по значению
+    строка («фото до» становилось фото материалов или документом прихода).
+    Удалённая строка той же заявки и группы — тоже отказ: вернуть её = «успех» без живого фото."""
+    category = str(getattr(category, "value", category))  # str(Enum) даёт имя класса, сравниваем значения
     if category not in _WORK_PHOTO_CATEGORIES and existing.category not in _WORK_PHOTO_CATEGORIES:
         return
-    if existing.request_number == request_number and existing.category == category:
+    if (existing.request_number == request_number and existing.category == category
+            and existing.status not in _NOT_LIVE_STATUSES):
         return
     logger.warning(
         "duplicate_photo: upload to request=%s category=%s has telegram_file_id of media_file id=%s "

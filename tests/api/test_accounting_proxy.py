@@ -381,3 +381,36 @@ async def test_low_stock_from_any_posting_goes_to_purchasers(client, live, db_se
     assert await low_stock.notify(db_session_factory, [item]) == 2          # 710 и 711 — инженеры, одобрены
     assert sorted(m["chat_id"] for m in sent) == [90710, 90711]
     assert "Кабель &lt;ВВГ&gt; — 40.000 м (min 50.000)" in sent[0]["text"]
+
+
+PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 32
+
+
+@pytest.mark.parametrize("failure, status, detail", [
+    (httpx.HTTPStatusError("dup", request=httpx.Request("POST", "http://m"),
+                           response=httpx.Response(409, json={"detail": "duplicate_photo"})), 409, "duplicate_photo"),
+    (httpx.ConnectError("down"), 503, "media_unavailable"),
+])
+async def test_attachment_media_refusal_is_not_reported_as_outage(client, live, db_session, monkeypatch,
+                                                                  failure, status, detail):
+    """Накладная теми же байтами, что фото работ: media-service отвечает 409 — это повтор, а не «недоступно»."""
+    import uk_management_bot.integrations as integrations
+
+    async def upload(**kw):
+        raise failure
+
+    monkeypatch.setattr(settings, "ACCOUNTING_MODE", "live")
+    monkeypatch.setattr(integrations, "get_media_client", lambda: SimpleNamespace(upload_report_media=upload))
+    await _act_as(db_session, '["storekeeper"]')
+    r = await client.post("/api/v2/accounting/attachments", files={"file": ("n.png", PNG, "image/png")})
+    app.dependency_overrides.pop(get_current_user, None)
+    assert (r.status_code, r.json()["detail"]) == (status, detail)
+
+
+async def test_request_issues_validates_number(client, live, db_session, monkeypatch):
+    seen = _service(monkeypatch, lambda request: httpx.Response(200, json=[]))
+    await _act_as(db_session, '["storekeeper"]')
+    bad = await client.get("/api/v2/accounting/requests/abc/issues")
+    good = await client.get("/api/v2/accounting/requests/261028-004/issues")
+    app.dependency_overrides.pop(get_current_user, None)
+    assert (bad.status_code, good.status_code, len(seen)) == (422, 200, 1)
