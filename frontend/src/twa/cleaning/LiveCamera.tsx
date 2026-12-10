@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { X } from 'lucide-react'
-import { downscaleImage } from '../utils/downscaleImage'
+import { downscaleImage } from '@/utils/downscaleImage'
 import type { CameraSource } from './queue'
 
 /**

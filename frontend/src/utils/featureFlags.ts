@@ -19,6 +19,11 @@ export function isPassportEnabled(): boolean {
   return import.meta.env.VITE_PASSPORT_ENABLED === 'true'
 }
 
+/** Учёт материалов, «Материалы v2» (согласованно с backend ACCOUNTING_MODE ≠ off). */
+export function isAccountingEnabled(): boolean {
+  return import.meta.env.VITE_ACCOUNTING_ENABLED === 'true'
+}
+
 /** Витрина «до/после» (согласованно с backend WORK_REPORTS_ENABLED). */
 export function isWorkReportsEnabled(): boolean {
   return import.meta.env.VITE_WORK_REPORTS_ENABLED === 'true'

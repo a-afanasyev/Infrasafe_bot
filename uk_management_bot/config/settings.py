@@ -16,6 +16,8 @@ BOT_USERNAME — инстансная) достигаются конструкт
 import os
 import ipaddress
 import logging
+from datetime import datetime, timezone
+from typing import Optional
 from zoneinfo import ZoneInfo
 from dotenv import load_dotenv
 from pathlib import Path
@@ -45,6 +47,29 @@ def _is_local_host(host: str) -> bool:
         return False
 
 
+ACCOUNTING_MODES = ("off", "prepare", "live")
+ACCOUNTING_TOKEN_MIN_LENGTH = 32
+#: Подписанты печатных форм учёта (4.4): ФИО по должности, комиссия — списком.
+ACCOUNTING_SIGNER_KEYS = ("director", "accountant", "storekeeper", "engineer")
+
+
+def _form_signers(raw: str) -> dict:
+    """`ACCOUNTING_FORM_SIGNERS` — JSON `{"director": "ФИО", ..., "commission": ["ФИО", ...]}`; пусто — без ФИО."""
+    import json
+
+    if not raw.strip():
+        return {}
+    data = json.loads(raw)
+    ok = isinstance(data, dict) and all(
+        (key in ACCOUNTING_SIGNER_KEYS and isinstance(value, str) and len(value) <= 200)
+        or (key == "commission" and isinstance(value, list) and len(value) <= 10
+            and all(isinstance(name, str) and len(name) <= 200 for name in value))
+        for key, value in data.items())
+    if not ok:
+        raise ValueError(f"ACCOUNTING_FORM_SIGNERS: ключи {ACCOUNTING_SIGNER_KEYS} — строки, commission — список строк")
+    return data
+
+
 def _require_safe_outbound_url(name: str, url: str) -> None:
     """SEC-063: outbound InfraSafe URLs must be http(s) with a real host, and
     plaintext http is tolerated only for local/internal targets.
@@ -68,6 +93,19 @@ def _require_safe_outbound_url(name: str, url: str) -> None:
         raise ValueError(
             f"{name} must use https for non-local hosts (got plaintext http to '{host}')"
         )
+
+
+def _parse_utc_datetime(name: str, raw: str) -> Optional[datetime]:
+    """ISO 8601 → aware datetime (без зоны = UTC); пусто → None. Мусор роняет
+    старт: молча проигнорированная дата включила бы правило не с того момента."""
+    raw = raw.strip()
+    if not raw:
+        return None
+    try:
+        value = datetime.fromisoformat(raw)
+    except ValueError:
+        raise ValueError(f"{name} must be ISO 8601 datetime, got {raw!r}") from None
+    return value if value.tzinfo else value.replace(tzinfo=timezone.utc)
 
 
 class Settings:
@@ -106,8 +144,44 @@ class Settings:
         self._init_redis_and_cors()
         self._init_infrasafe()
         self._init_services()
+        self._init_photo_rules()
+        self._init_accounting()
         if not self.DEBUG:
             self._validate_production()
+
+    def _init_photo_rules(self) -> None:
+        """Фотофиксация (правило N2, «Материалы v2» этап 0).
+
+        Без флага «Выполнена» не требует фото (прежнее поведение). С флагом
+        канон отказывает в EXECUTOR_COMPLETE / MANAGER_COMPLETE без фото «до»
+        и «после». PHOTO_RULES_FROM — момент включения (ISO 8601, без зоны =
+        UTC): заявке, взятой в работу раньше, фото «до» не нужно (Р27).
+        Пусто — «до» требуется всем. Одинаково для бота и API."""
+        self.PHOTO_RULES_ENABLED = os.getenv("PHOTO_RULES_ENABLED", "False").lower() == "true"
+        self.PHOTO_RULES_FROM = _parse_utc_datetime(
+            "PHOTO_RULES_FROM", os.getenv("PHOTO_RULES_FROM", ""))
+
+    def _init_accounting(self) -> None:
+        """Учёт материалов («Материалы v2»): режим и адрес сервиса учёта.
+
+        ACCOUNTING_MODE: off — снаружи ничего не видно (`/api/v2/accounting` → 404);
+        prepare — панель со справочниками, приход и списание закрыты; live — всё.
+        Одинаково для бота и API. Токен живёт только на бэкенде; пусто при
+        включённом режиме → прокси отвечает 503 (fail-closed)."""
+        mode = os.getenv("ACCOUNTING_MODE", "off").strip().lower() or "off"
+        if mode not in ACCOUNTING_MODES:
+            raise ValueError(f"ACCOUNTING_MODE must be one of {ACCOUNTING_MODES} (got '{mode}')")
+        self.ACCOUNTING_MODE = mode
+        # Бухгалтерия (этап 4): правила проводок, пересборка, регистры. Только API.
+        self.ACCOUNTING_LEDGER_ENABLED = os.getenv("ACCOUNTING_LEDGER_ENABLED", "False").lower() == "true"
+        self.ACCOUNTING_FORM_SIGNERS = _form_signers(os.getenv("ACCOUNTING_FORM_SIGNERS", ""))
+        self.ACCOUNTING_SERVICE_URL = os.getenv(
+            "ACCOUNTING_SERVICE_URL", "http://accounting-api.internal:8102/v1")
+        self.ACCOUNTING_SERVICE_TOKEN = os.getenv("ACCOUNTING_SERVICE_TOKEN", "")
+        if self.ACCOUNTING_SERVICE_TOKEN and len(self.ACCOUNTING_SERVICE_TOKEN) < ACCOUNTING_TOKEN_MIN_LENGTH:
+            # Сервис с таким токеном не стартует — понятная ошибка здесь вместо 503.
+            raise ValueError(f"ACCOUNTING_SERVICE_TOKEN must contain at least {ACCOUNTING_TOKEN_MIN_LENGTH} characters")
+        _require_safe_outbound_url("ACCOUNTING_SERVICE_URL", self.ACCOUNTING_SERVICE_URL)
 
     def _init_core(self) -> None:
         # ── Telegram Bot ────────────────────────────────────────────────

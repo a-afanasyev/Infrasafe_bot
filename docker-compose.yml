@@ -79,6 +79,10 @@ services:
       # DARK-гейт модуля «Паспорт дома»: /api/v2/passports → 404 при выключенном флаге.
       # Область и район — строки адреса формы №3824 (п. 1.1). Несекретные.
       - PASSPORT_ENABLED=${PASSPORT_ENABLED:-false}
+      - PHOTO_RULES_ENABLED=${PHOTO_RULES_ENABLED:-false}
+      - PHOTO_RULES_FROM=${PHOTO_RULES_FROM:-}
+      # «Материалы v2»: off | prepare | live. Сервис учёта — docker-compose.accounting.yml.
+      - ACCOUNTING_MODE=${ACCOUNTING_MODE:-off}
       - PASSPORT_REGION=${PASSPORT_REGION:-}
       - PASSPORT_DISTRICT=${PASSPORT_DISTRICT:-}
       # A12-01: наименование оператора ПДн в тексте согласия (бот: /privacy и запрос
@@ -287,6 +291,10 @@ services:
       # DARK-гейт модуля «Паспорт дома»: /api/v2/passports → 404 при выключенном флаге.
       # Область и район — строки адреса формы №3824 (п. 1.1). Несекретные.
       - PASSPORT_ENABLED=${PASSPORT_ENABLED:-false}
+      - PHOTO_RULES_ENABLED=${PHOTO_RULES_ENABLED:-false}
+      - PHOTO_RULES_FROM=${PHOTO_RULES_FROM:-}
+      # «Материалы v2»: off | prepare | live. Сервис учёта — docker-compose.accounting.yml.
+      - ACCOUNTING_MODE=${ACCOUNTING_MODE:-off}
       - PASSPORT_REGION=${PASSPORT_REGION:-}
       - PASSPORT_DISTRICT=${PASSPORT_DISTRICT:-}
       # A12-01: наименование оператора ПДн в тексте согласия (бот: /privacy и запрос
@@ -644,6 +652,8 @@ services:
         # DARK-гейт модуля «Уборка»: пусто = OFF, включать вместе с CLEANING_ENABLED.
         VITE_CLEANING_ENABLED: "${VITE_CLEANING_ENABLED:-}"
         VITE_PASSPORT_ENABLED: "${VITE_PASSPORT_ENABLED:-}"
+        # DARK-гейт учёта материалов: пусто = OFF, включать вместе с ACCOUNTING_MODE.
+        VITE_ACCOUNTING_ENABLED: "${VITE_ACCOUNTING_ENABLED:-}"
         # DARK-гейт раздела «Отключения»: пусто = OFF, прод ставит true вместе с NEWS_WATCH_ENABLED.
         VITE_NEWS_WATCH_ENABLED: "${VITE_NEWS_WATCH_ENABLED:-}"
         # DARK-гейт раздела «Контроль платежей»: пусто = OFF. Включать только там,

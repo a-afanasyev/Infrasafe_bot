@@ -11,11 +11,13 @@ export default function MediaUploadTile({
   label,
   testId,
   disabled,
+  accept = UPLOAD_ACCEPT,
   onFiles,
 }: {
   label: string
   testId: string
   disabled?: boolean
+  accept?: string
   onFiles: (files: File[]) => void
 }) {
   const inputRef = useRef<HTMLInputElement>(null)
@@ -40,7 +42,7 @@ export default function MediaUploadTile({
         ref={inputRef}
         type="file"
         multiple
-        accept={UPLOAD_ACCEPT}
+        accept={accept}
         onChange={(e) => {
           const files = Array.from(e.target.files ?? [])
           if (files.length > 0) onFiles(files)

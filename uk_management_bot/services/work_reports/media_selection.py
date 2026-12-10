@@ -14,16 +14,24 @@ MAX_MEDIA_PER_SIDE = 4
 _AUTOFILL_FETCH_LIMIT = MAX_MEDIA_PER_SIDE * 4
 _VALIDATE_FETCH_LIMIT = 200
 BEFORE_SIDE_CATEGORIES = ("request_photo", "before_photo")
+# Правило фото включено (N6, Р9): «до» — только фото мастера, фото жителя в
+# публикацию не попадает; автоподбор берёт первое фото группы, менеджер может
+# сменить вручную (Р48). Уже опубликованные отчёты не переписываются.
+_MASTER_BEFORE_CATEGORIES = ("before_photo",)
+_AUTOFILL_PER_SIDE_STRICT = 1
 
 # ===========================================================================
 # autofill_media / validate_media_ids
 # ===========================================================================
 
 
-def _filter_and_cap(items: list[dict]) -> list[int]:
-    """Молча отфильтровать неподходящие элементы и оставить первые
-    MAX_MEDIA_PER_SIDE (без переупорядочивания — порядок, как вернул
-    media-service)."""
+def _before_side_categories() -> tuple[str, ...]:
+    return _MASTER_BEFORE_CATEGORIES if settings.PHOTO_RULES_ENABLED else BEFORE_SIDE_CATEGORIES
+
+
+def _filter_and_cap(items: list[dict], cap: int = MAX_MEDIA_PER_SIDE) -> list[int]:
+    """Молча отфильтровать неподходящие элементы и оставить первые `cap`
+    (без переупорядочивания — порядок, как вернул media-service)."""
     eligible = [
         item for item in items
         if item.get("file_type") == "photo"
@@ -31,7 +39,7 @@ def _filter_and_cap(items: list[dict]) -> list[int]:
         and item.get("file_size") is not None
         and item["file_size"] <= settings.PUBLIC_MEDIA_MAX_BYTES
     ]
-    return [item["id"] for item in eligible[:MAX_MEDIA_PER_SIDE]]
+    return [item["id"] for item in eligible[:cap]]
 
 
 async def fetch_media_selection(
@@ -44,18 +52,21 @@ async def fetch_media_selection(
     вынуждали держать транзакцию с локами через HTTP-таймауты (30 с × 3
     ретрая на вызов). БД не трогает вовсе.
     """
-    # «До»: фото исполнителя «до работ», без них — фото жителя (как было).
+    strict = settings.PHOTO_RULES_ENABLED
+    cap = _AUTOFILL_PER_SIDE_STRICT if strict else MAX_MEDIA_PER_SIDE
+    # «До»: фото исполнителя «до работ»; без них — фото жителя, но только пока
+    # правило фото выключено (при включённом «до» от мастера обязательно).
     before_ids = _filter_and_cap(await media_client.get_request_media(
         request_number, category="before_photo", limit=_AUTOFILL_FETCH_LIMIT
-    ))
-    if not before_ids:
+    ), cap)
+    if not before_ids and not strict:
         before_ids = _filter_and_cap(await media_client.get_request_media(
             request_number, category="request_photo", limit=_AUTOFILL_FETCH_LIMIT
-        ))
+        ), cap)
     after_raw = await media_client.get_request_media(
         request_number, category="completion_photo", limit=_AUTOFILL_FETCH_LIMIT
     )
-    return before_ids, _filter_and_cap(after_raw)
+    return before_ids, _filter_and_cap(after_raw, cap)
 
 
 def apply_media_selection(
@@ -110,10 +121,12 @@ async def before_side_media(media_client: Any, request_number: str) -> dict[int,
     """Все допустимые фото стороны «до» по id: фото жителя и фото исполнителя
     «до работ». Приоритет before_photo — только в автоподборе; проверка выбора
     и сага публикации обязаны принимать обе категории, иначе автоподобранное
-    «до» падает на публикации."""
+    «до» падает на публикации. При включённом правиле фото — только фото
+    исполнителя: отчёт, набранный раньше с фото жителя, на публикации получит
+    отказ и пересоберётся синхронизацией."""
     return {
         item["id"]: item
-        for category in BEFORE_SIDE_CATEGORIES
+        for category in _before_side_categories()
         for item in await media_client.get_request_media(
             request_number, category=category, limit=_VALIDATE_FETCH_LIMIT
         )

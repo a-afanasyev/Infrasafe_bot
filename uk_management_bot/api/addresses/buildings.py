@@ -23,8 +23,10 @@ async def list_all_buildings(
     yard_id: Optional[int] = Query(None),
     include_inactive: bool = Query(False),
     db: AsyncSession = Depends(get_db),
-    user: User = Depends(require_action("addresses.manage")),
+    user: User = Depends(require_action("addresses.read")),
 ):
+    if not is_manager(user):  # неактивные — только правке справочника, как у дворов
+        include_inactive = False
     rows, apt_map = await queries.list_all_buildings(
         db, yard_id=yard_id, include_inactive=include_inactive
     )

@@ -25,6 +25,7 @@ from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from uk_management_bot.database.models.webhook_outbox import WebhookOutbox
+from uk_management_bot.database.models.request_material import MaterialPosting, RequestMaterialLine
 from uk_management_bot.services import webhook_sender
 
 # ARCH-010 (доменная фикстура pg_domain_factory ниже):
@@ -238,6 +239,8 @@ _DOMAIN_TABLES = [
     UserApartment.__table__, Request.__table__, RequestAssignment.__table__,
     AuditLog.__table__, ShiftTemplate.__table__, Shift.__table__,
     Rating.__table__, WebhookOutbox.__table__,
+    # «Выполнена» закрывает черновик материалов (DomainOp close_material_draft).
+    MaterialPosting.__table__, RequestMaterialLine.__table__,
 ]
 
 

@@ -30,7 +30,7 @@ import TransitionModal, { type TransitionData } from './TransitionModal'
 import ReassignExecutorModal from './ReassignExecutorModal'
 import RestoreCancelledModal from './RestoreCancelledModal'
 import { REASSIGNABLE_STATUSES } from './transitions'
-import RequestMaterialsBlock from '../materials/RequestMaterialsBlock'
+import RequestAccountingBlock from '../accounting/RequestAccountingBlock'
 import RequestMedia from './RequestMedia'
 import RequestAlertContext from './RequestAlertContext'
 import StatusDropdown from './StatusDropdown'
@@ -448,10 +448,15 @@ export default function RequestDetailModal({ requestNumber, onClose, onOpenRelat
                   <span className="text-text-primary">{request.completion_report}</span>
                 </div>
               )}
-              {/* Складской учёт: списанные материалы + себестоимость
-                  (рендерится только при materials.manage и при наличии списаний) */}
+              {request.no_visit_reason && (
+                <div className="bg-amber/8 border border-amber/20 rounded-[10px] px-3 py-2.5 text-[13px]" data-testid="no-visit-mark">
+                  <span className="font-semibold text-[#d97706]">{t('kanban.noVisitMark')}: </span>
+                  <span className="text-text-primary">{request.no_visit_reason}</span>
+                </div>
+              )}
+              {/* «Материалы v2»: материалы мастера, себестоимость, «за чей счёт». */}
               <div className="bg-bg-surface border border-border-default rounded-[10px] px-3 py-2.5 text-[13px] empty:hidden">
-                <RequestMaterialsBlock requestNumber={request.request_number} />
+                <RequestAccountingBlock requestNumber={request.request_number} />
               </div>
               {request.return_reason && (
                 <div className="bg-red/8 border border-red/20 rounded-[10px] px-3 py-2.5 text-[13px]">

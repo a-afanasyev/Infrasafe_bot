@@ -257,7 +257,7 @@ flowchart LR
    pending-аккаунт с нужной ролью. Приглашённый, но не одобренный менеджер проходит
    92 из 148 менеджерских маршрутов API ядра. Pending-исполнитель проходит гейты
    маршрутов пула, взятия, выполнения и «проблемы» простого режима (дальнейшие
-   проверки workflow — отдельно). Статус проверяют лифты, отчёты о работах, склад,
+   проверки workflow — отдельно). Статус проверяют лифты, отчёты о работах, учёт материалов,
    контроль платежей, создание заявок, адресные чтения и весь API охраны.
    Исправление — пометить действия `approved_only=True` (одна строка на действие),
    снимок покажет разницу.
@@ -288,6 +288,7 @@ flowchart LR
 | `access.registry.manage` | `manager`, `system_admin` | да | Охрана: база авто и заявок, история |
 | `access.resident.self` | `applicant` | да | Охрана: свои авто и пропуска жителя |
 | `access.zones.manage` | `manager`, `system_admin` | да | Охрана: зоны и шлагбаумы |
+| `accounting.*` | `manager`, `engineer`, `material_accountant`, `storekeeper`, `director` — по действию | да | Учёт материалов («Материалы v2»); раскладка по ролям — [ACCOUNTING.md](ACCOUNTING.md) |
 | `addresses.manage` | `manager` |  | Справочник адресов: изменение и модерация |
 | `addresses.read` | `dispatcher`, `inspector`, `manager` | да | Чтение дворов и домов |
 | `admin_panel.use` | `admin`, `manager` |  | Бот: админ-панель и менеджерские экраны |
@@ -311,7 +312,6 @@ flowchart LR
 | `feedback.manage` | `manager` |  | Обратная связь жителей |
 | `group_intake.manage` | `manager` |  | Group Intake: группы и заявки из чатов |
 | `management.decide` | `manager` |  | Решения именно менеджера (без admin): назначение, приёмка, workflow |
-| `materials.manage` | `manager`, `system_admin` | да | Склад материалов |
 | `payments.manage` | `admin`, `manager` | да | Контроль платежей |
 | `rbac.manage` | суперадмин |  | Роли и права: изменение (только суперадмин) |
 | `rbac.view` | `manager` |  | Роли и права: просмотр |

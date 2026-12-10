@@ -121,6 +121,16 @@ describe('DashboardLayout — навигация и роли', () => {
     expect(screen.queryByText('Персонал')).not.toBeInTheDocument()
   })
 
+  it('бухгалтер видит «Адреса» (чтение), но не «Жителей» и не персонал (4.5)', () => {
+    login(['material_accountant'])
+    renderLayout()
+    expect(screen.getByRole('link', { name: /адреса/i })).toBeInTheDocument()
+    for (const name of [/жители/i, /аналитика/i]) {
+      expect(screen.queryByRole('link', { name })).not.toBeInTheDocument()
+    }
+    expect(screen.queryByText('Персонал')).not.toBeInTheDocument()
+  })
+
   it('менеджер по-прежнему видит все свои разделы', async () => {
     renderLayout()
     for (const name of [/аналитика/i, /адреса/i, /обратная связь/i]) {
@@ -129,16 +139,6 @@ describe('DashboardLayout — навигация и роли', () => {
     expect(screen.getByText('Персонал')).toBeInTheDocument()
     await openSettings()
     expect(screen.getByRole('link', { name: /витрин/i })).toBeInTheDocument()
-  })
-
-  it('«Склад» виден только ролям модуля материалов', () => {
-    login(['executor'])
-    const first = renderLayout()
-    expect(screen.queryByRole('link', { name: /склад/i })).not.toBeInTheDocument()
-    first.unmount()
-    login(['manager'])
-    renderLayout()
-    expect(screen.getByRole('link', { name: /склад/i })).toBeInTheDocument()
   })
 })
 

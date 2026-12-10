@@ -56,6 +56,12 @@ describe('ProtectedRoute — /dashboard/ai-manager', () => {
     expect(screen.getByText('home')).toBeInTheDocument()
   })
 
+  it('engineer (в дашборд входит, раздела нет) — на доску, а не на /home', () => {
+    login(['executor', 'engineer'])
+    renderAt('/dashboard/ai-manager')
+    expect(screen.getByText('dashboard')).toBeInTheDocument()
+  })
+
   it('anonymous is sent to /login', () => {
     renderAt('/dashboard/ai-manager')
     expect(screen.getByText('login')).toBeInTheDocument()

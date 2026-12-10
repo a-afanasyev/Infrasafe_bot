@@ -17,7 +17,7 @@ router = APIRouter()
 @router.get("/stats", response_model=AddressStatsOut)
 async def get_stats(
     db: AsyncSession = Depends(get_db),
-    user: User = Depends(require_action("addresses.manage")),
+    user: User = Depends(require_action("addresses.read")),
 ):
     stats = await queries.get_stats(db)
     return AddressStatsOut(**stats)

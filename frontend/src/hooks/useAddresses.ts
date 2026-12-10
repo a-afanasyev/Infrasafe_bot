@@ -1,4 +1,5 @@
 import { useCallback } from 'react'
+import { useCan } from './useCan'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import i18n from '../i18n'
@@ -111,9 +112,10 @@ export function useApartmentDetail(apartmentId: number | null) {
   })
 }
 
-export function usePendingModeration() {
+export function usePendingModeration(enabled = true) {
   return useQuery<ModerationItem[]>({
     queryKey: ['moderation'],
+    enabled,
     queryFn: () => apiClient.get('/api/v2/addresses/moderation').then(r => r.data),
     staleTime: 30_000,
     // Ту же очередь разбирают из раздела «Жители» и из бота, поэтому она
@@ -420,7 +422,8 @@ export function useAddressesWebSocket() {
       queryClient.invalidateQueries({ queryKey: ['address-stats'] })
     }
   }, [queryClient])
-  useWebSocket('buildings', onEvent)
+  // 4.5: бухгалтер читает адреса без живого канала дашборда — сокет ему не открываем.
+  useWebSocket('buildings', onEvent, useCan('dashboard.live'))
 }
 
 

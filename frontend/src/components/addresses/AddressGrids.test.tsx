@@ -1,9 +1,10 @@
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen, fireEvent } from '../../test/test-utils'
 import type { YardBrief, BuildingBrief, ApartmentBrief } from '../../types/api'
 import YardGrid from './YardGrid'
 import BuildingGrid from './BuildingGrid'
 import ApartmentGrid from './ApartmentGrid'
+import { useAuthStore } from '../../stores/authStore'
 
 // FE-09 (PR-33): извлечённые из AddressesPage презентационные гриды.
 // Покрываем рендер тайлов, пустое состояние и проброс колбэков.
@@ -54,6 +55,9 @@ const apartment = (over: Partial<ApartmentBrief> = {}): ApartmentBrief => ({
 })
 
 const noop = () => {}
+
+const actAs = (actions: string[]) => useAuthStore.setState({ user: { actions } as never, isAuthenticated: true, hydrating: false })
+beforeEach(() => actAs(['addresses.manage', 'addresses.read', 'payments.manage', 'payments.read', 'residents.manage']))
 
 describe('YardGrid', () => {
   it('renders yard tiles and fires onYardClick', () => {
@@ -149,4 +153,13 @@ describe('ApartmentGrid', () => {
     const btn = screen.getByText(/./, { selector: 'button' })
     expect(btn).toBeInTheDocument()
   })
+})
+
+it('без addresses.manage: ни массового создания, ни меню действий (4.5)', () => {
+  actAs(['addresses.read', 'addresses.apartments.read'])
+  render(<ApartmentGrid apartments={[apartment({ apartment_number: '42' })]} onProfileClick={noop} onEdit={noop}
+    onToggleActive={noop} onDelete={noop} onPurge={noop} onBulkCreate={noop} />)
+  expect(screen.getByText('42')).toBeInTheDocument()
+  expect(screen.queryByText('...')).toBeNull()
+  expect(screen.queryByRole('button', { name: /Массово|Bulk/i })).toBeNull()
 })

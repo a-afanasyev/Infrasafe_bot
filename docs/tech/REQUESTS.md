@@ -8,7 +8,7 @@
 >
 > Смежные документы:
 > - Смены и алгоритм назначения на смены: [SHIFTS_AND_ASSIGNMENT.md](./SHIFTS_AND_ASSIGNMENT.md)
-> - Списание материалов исполнителем и складской учёт: [../MATERIALS_MODULE.md](../MATERIALS_MODULE.md)
+> - Материалы заявки (корзина исполнителя, проведение) и учёт: [ACCOUNTING.md](./ACCOUNTING.md)
 > - Руководство жителя: [../manuals/01-resident.md](../manuals/01-resident.md)
 > - Руководство исполнителя: [../manuals/03-executor.md](../manuals/03-executor.md)
 
@@ -123,9 +123,9 @@ call-site Group Intake для staff-репортов — задаёт прави
 ### 3.3 RequestComment — `database/models/request_comment.py`
 
 Комментарии с типом `comment_type`: `status_change`, `clarification`,
-`purchase`, `report` (`request_comment.py:24`, `constants.py:85-89`). Списание
-материалов пишет комментарий с типом `'material'` (см.
-[MATERIALS_MODULE.md](../MATERIALS_MODULE.md)). Поля контекста: `previous_status`,
+`purchase`, `report` (`request_comment.py:24`, `constants.py:85-89`). Проведение
+материалов при «Выполнена» пишет комментарий с типом `'material'`
+(`services/request_materials/close.py`, см. [ACCOUNTING.md](./ACCOUNTING.md)). Поля контекста: `previous_status`,
 `new_status`, `is_internal`, `media_files` (`request_comment.py:27-30`).
 
 ## 4. Нумерация заявок
@@ -481,8 +481,8 @@ scripts/group_intake_eval.sample.jsonl --keywords-only` (без API).
   Завершить без медиа») → `EXECUTOR_COMPLETE`. Медиа грузятся в Media Service
   **до** транзакции (сетевой I/O вне лока); отчёт → `completion_report`, файлы →
   `completion_media` (`executor.py:385-591`).
-- **Списание материалов** — кнопка «📦 Материалы» в карточке «В работе»
-  (`handlers/requests/materials.py`); детали — [MATERIALS_MODULE.md](../MATERIALS_MODULE.md).
+- **Материалы** — кнопка «📦 Материалы» в карточке «В работе» открывает корзину
+  в TWA-карточке заявки (только при `ACCOUNTING_MODE=live`); детали — [ACCOUNTING.md](./ACCOUNTING.md).
 
 ## 10. Приёмка и возврат
 

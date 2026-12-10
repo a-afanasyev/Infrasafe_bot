@@ -30,6 +30,8 @@ from uk_management_bot.api.lifecycle import lifespan
 from uk_management_bot.api.auth.router import router as auth_router
 from uk_management_bot.api.requests.router import router as requests_router
 from uk_management_bot.api.requests.executor_actions import router as requests_executor_router
+from uk_management_bot.api.requests.photos import router as requests_photos_router
+from uk_management_bot.api.requests.materials import router as requests_materials_router
 from uk_management_bot.api.requests.address_bind import router as requests_address_router
 from uk_management_bot.api.callcenter.router import router as callcenter_router
 # DEAD-08 (PR-11): api/notifications удалён — 0 вызовов с фронта, 0 хитов в
@@ -67,7 +69,7 @@ from uk_management_bot.api.webhooks.router import router as webhooks_router
 from uk_management_bot.api.registration.router import router as registration_router
 from uk_management_bot.api.feedback.router import router as feedback_router
 from uk_management_bot.api.group_intake.router import router as monitored_groups_router
-from uk_management_bot.api.materials.router import router as materials_router
+from uk_management_bot.api.accounting.router import router as accounting_router
 from uk_management_bot.api.payment_control.router import router as payment_control_router
 from uk_management_bot.api.resource_accounting.router import router as resource_accounting_router
 from uk_management_bot.api.routes.health import router as health_router
@@ -214,6 +216,8 @@ app.include_router(requests_pool_router, prefix="/api/v2/requests", tags=["reque
 app.include_router(requests_handover_router, prefix="/api/v2/requests", tags=["requests"])
 app.include_router(requests_router, prefix="/api/v2/requests", tags=["requests"])
 app.include_router(requests_executor_router, prefix="/api/v2/requests", tags=["requests"])
+app.include_router(requests_photos_router, prefix="/api/v2/requests", tags=["requests"])
+app.include_router(requests_materials_router, prefix="/api/v2/requests", tags=["requests"])
 app.include_router(requests_address_router, prefix="/api/v2/requests", tags=["requests"])
 app.include_router(callcenter_router, prefix="/api/v2/callcenter", tags=["callcenter"])
 app.include_router(profile_router, prefix="/api/v2/profile", tags=["profile"])
@@ -239,11 +243,12 @@ app.include_router(registration_router, prefix="/api/v2/registration", tags=["re
 app.include_router(feedback_router, prefix="/api/v2/feedback", tags=["feedback"])
 # ⚠️ Новый префикс: на проде InfraSafe edge требует добавления в allowlist.
 app.include_router(monitored_groups_router, prefix="/api/v2/monitored-groups", tags=["group-intake"])
-app.include_router(materials_router, prefix="/api/v2/materials", tags=["materials"])
 # ⚠️ Новый префикс: на проде InfraSafe edge требует добавления в allowlist
 # (см. docs/audit/2026-06-07-infrasafe-edge-allowlist-contract.md) — до заявки
 # раздел отвечает 404 на обеих площадках.
 app.include_router(payment_control_router, prefix="/api/v2/payment-control", tags=["payment-control"])
+# ⚠️ Новый префикс: на проде edge требует добавления в allowlist ДО включения. Гейт — ACCOUNTING_MODE.
+app.include_router(accounting_router, prefix="/api/v2/accounting", tags=["accounting"])
 app.include_router(work_reports_router, prefix="/api/v2/work-reports", tags=["work-reports"])
 # ⚠️ Новый префикс: на проде InfraSafe edge требует добавления в allowlist. Гейт — ELEVATORS_ENABLED.
 app.include_router(elevators_router, prefix="/api/v2/elevators", tags=["elevators"])

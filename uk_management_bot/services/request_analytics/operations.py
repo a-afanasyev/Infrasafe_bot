@@ -256,7 +256,7 @@ class Costs:
 
 
 async def costs(db: AsyncSession, first: date, last: date) -> Costs:
-    from uk_management_bot.services.material_service import get_requests_material_costs
+    from uk_management_bot.services.request_analytics.material_costs import get_requests_material_costs
 
     rows = await load_accepted(db, first, last)
     per_request = await get_requests_material_costs(db, [r.request_number for r in rows])

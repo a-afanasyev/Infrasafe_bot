@@ -47,7 +47,7 @@
 | **Group Intake, витрина, авто-менеджер** | `monitored_groups`, `work_reports`, `auto_manager_config` | бот/API |
 | **Права (RBAC-админка)** | `rbac_roles`, `rbac_role_permissions`, `rbac_state` (023) | API, читает и access-api — см. [RBAC.md](RBAC.md) |
 | **Мониторинг отключений** | `news_items`, `news_watch_config` (028) | API + юзербот — см. [NEWS_WATCH.md](NEWS_WATCH.md) |
-| **Склад материалов** | `materials`, `material_receipts`, `material_issues`, `material_issue_allocations` | бот/API — см. [MATERIALS_MODULE.md](../MATERIALS_MODULE.md) |
+| **Склад материалов v1 (legacy)** | `materials`, `material_receipts`, `material_issues`, `material_issue_allocations` | только чтение: аналитика (`services/request_analytics/material_costs.py`); код склада удалён, таблицы — до шага 2.8b. Учёт материалов теперь в БД `uk_accounting` — см. [ACCOUNTING.md](ACCOUNTING.md) |
 | **Лифты** | `elevators`, `elevator_status_events`, `elevator_maintenance_occurrences`, `elevators_config` (+2 колонки `requests`) | бот/API — см. [ELEVATORS_MODULE.md](../ELEVATORS_MODULE.md) |
 | **access_control (СКУД/ANPR)** | 22 таблицы (`parking_zones`, `vehicles`, `access_passes`, `camera_events`, `access_decisions`, `barrier_commands`, …) | отдельный сервис (`Dockerfile.access`), raw-миграции 025–035 |
 
@@ -349,9 +349,14 @@ erDiagram
 
 ---
 
-## 7. Домен «Склад материалов»
+## 7. Домен «Склад материалов» v1 (legacy)
 
-Полная модель, FIFO-инварианты и API — в **[MATERIALS_MODULE.md](../MATERIALS_MODULE.md)**. Схема агрегата:
+> Код склада v1 удалён («Материалы v2»); таблицы остаются до шага 2.8b и только
+> читаются аналитикой — исторические затраты по заявкам
+> (`services/request_analytics/material_costs.py`). Новый учёт — отдельная БД
+> `uk_accounting`, см. [ACCOUNTING.md](ACCOUNTING.md).
+
+Историческая модель и FIFO-инварианты — в **[MATERIALS_MODULE.md](../MATERIALS_MODULE.md)**. Схема агрегата:
 
 ```mermaid
 erDiagram

@@ -58,6 +58,11 @@ class Settings(BaseSettings):
     max_file_size: int = 50 * 1024 * 1024  # 50MB
     allowed_file_types: List[str] = ["image/jpeg", "image/png", "image/gif", "video/mp4", "video/mov"]
 
+    # Контроль повторов фото работ (N12, материалы v2 этап 0): тот же файл в
+    # другой заявке или группе → 409 duplicate_photo. Выключено — поведение
+    # прежнее, хэш не считается. Включать вместе с PHOTO_RULES_ENABLED у UK.
+    photo_dedup_enabled: bool = False
+
     # AUD6-P2-46: удалены фантомные секции REDIS (redis в сервисе не
     # используется вовсе), MONITORING (log_level задан и в env, но не читался
     # никем) и FEATURES (три флага без единой строчки реализации) — 11 полей,
@@ -190,6 +195,8 @@ class FileCategories:
     COMPLETION_VIDEO = "completion_video"
     # Фото исполнителя «до работ» — тот же канал отчётов, что «после»
     BEFORE_PHOTO = "before_photo"
+    # Фото материалов/обрезков (UK «Материалы v2»: /requests/{n}/materials/waste)
+    MATERIALS_PHOTO = "materials_photo"
     # Фото уборки подъезда — канал отчётов; в белый список UK-прокси НЕ входит:
     # грузит только сервер UK своим протоколом (services/cleaning/uploads.py)
     CLEANING_PHOTO = "cleaning_photo"
@@ -223,6 +230,7 @@ class FileCategories:
         COMPLETION_PHOTO: TelegramChannels.REPORTS,
         COMPLETION_VIDEO: TelegramChannels.REPORTS,
         BEFORE_PHOTO: TelegramChannels.REPORTS,
+        MATERIALS_PHOTO: TelegramChannels.REPORTS,
         CLEANING_PHOTO: TelegramChannels.REPORTS,
         PASSPORT_PHOTO: TelegramChannels.REPORTS,
         FEEDBACK_PHOTO: TelegramChannels.REQUESTS,

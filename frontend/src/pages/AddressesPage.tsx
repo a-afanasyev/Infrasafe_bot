@@ -38,6 +38,7 @@ import AddressTabBar from '../components/addresses/AddressTabBar'
 import AddressBreadcrumb from '../components/addresses/AddressBreadcrumb'
 import AddressModals, { type ConfirmState } from '../components/addresses/AddressModals'
 import { usePageTitle } from '../hooks/usePageTitle'
+import { useCan } from '../hooks/useCan'
 import { Button } from '@/components/ui/button'
 import TopbarSearch from '../components/shared/TopbarSearch'
 
@@ -53,6 +54,10 @@ export default function AddressesPage() {
   usePageTitle(t('nav.addresses'))
   const { setActions, clearActions } = useTopbar()
   const navigate = useNavigate()
+  // 4.5: без addresses.manage (бухгалтер, инспектор) — справочник только для чтения:
+  // без правки, модерации, владельцев счетов и карточки квартиры (там жители).
+  const canManage = useCan('addresses.manage')
+  const canResidents = useCan('residents.manage')
 
   // State
   const [view, setView] = useState<View>('directory')
@@ -95,7 +100,7 @@ export default function AddressesPage() {
     selectedBuilding?.id ?? null,
     showInactive,
   )
-  const { data: moderationItems = [] } = usePendingModeration()
+  const { data: moderationItems = [] } = usePendingModeration(canManage)
 
   // Flat view filters
   const [filterYardId, setFilterYardId] = useState<number | null>(null)
@@ -170,7 +175,7 @@ export default function AddressesPage() {
         onSearch={setSearchQuery}
         className="w-[200px]"
       />
-      {level === 'apartments' ? (
+      {!canManage ? null : level === 'apartments' ? (
         <Button onClick={() => setShowCreateModal(true)}>
           + {t('addressModals.addApartment')}
         </Button>
@@ -180,7 +185,7 @@ export default function AddressesPage() {
         </Button>
       )}
     </div>
-  ), [level, t])
+  ), [level, t, canManage])
 
   useEffect(() => {
     setActions(actionsNode)
@@ -194,7 +199,7 @@ export default function AddressesPage() {
   // Плитка «Жителей» ведёт в свой раздел (список/карточки/верификация).
   // Вкладка «Модерация» здесь остаётся: она про очередь заявок на привязку,
   // а не про администрирование людей.
-  const onStatsResidents = () => { navigate('/dashboard/residents') }
+  const onStatsResidents = () => { if (canResidents) navigate('/dashboard/residents') }
 
   // Loading state
   const isLoading =
@@ -229,10 +234,11 @@ export default function AddressesPage() {
         showInactive={showInactive}
         onShowInactiveChange={setShowInactive}
         moderationCount={moderationItems.length}
+        canManage={canManage}
       />
 
       {/* Content area */}
-      {view === 'moderation' ? (
+      {view === 'moderation' && canManage ? (
         <>
           <AccountOwnersImport />
           <ModerationPanel />
@@ -269,7 +275,7 @@ export default function AddressesPage() {
             <AddressTable
               level="apartments"
               apartments={allApartments.filter(a => filterBySearch(a.apartment_number))}
-              onApartmentClick={(apt) => setProfileApartmentId(apt.id)}
+              onApartmentClick={(apt) => { if (canManage) setProfileApartmentId(apt.id) }}
               onEditApartment={(apt) => setEditingApartment(apt)}
               onToggleApartment={(id, active) => updateApartment.mutate({ id, is_active: active })}
               onDeleteApartment={(id) => deleteApartment.mutate(id)}
@@ -302,7 +308,7 @@ export default function AddressesPage() {
                   {level === 'apartments' && (
                     <ApartmentGrid
                       apartments={filteredApartments}
-                      onProfileClick={(apt) => setProfileApartmentId(apt.id)}
+                      onProfileClick={(apt) => { if (canManage) setProfileApartmentId(apt.id) }}
                       onEdit={(apt) => setEditingApartment(apt)}
                       onToggleActive={(apt) => updateApartment.mutate({ id: apt.id, is_active: !apt.is_active })}
                       onDelete={(apt) => setConfirmState({ open: true, title: t('addressModals.deleteApartmentTitle'), description: t('addressModals.confirmDeleteApartment', { name: apt.apartment_number }), onConfirm: () => deleteApartment.mutate(apt.id) })}
@@ -313,7 +319,7 @@ export default function AddressesPage() {
                 </>
               ) : (
                 <>
-                {level === 'apartments' && (
+                {level === 'apartments' && canManage && (
                   <div className="flex justify-end">
                     <Button variant="outline" onClick={() => setShowBulkCreate(true)}>
                       {t('addresses.bulkCreate')}
@@ -327,7 +333,7 @@ export default function AddressesPage() {
                   apartments={level === 'apartments' ? filteredApartments : undefined}
                   onYardClick={handleYardClick}
                   onBuildingClick={handleBuildingClick}
-                  onApartmentClick={(apt) => setProfileApartmentId(apt.id)}
+                  onApartmentClick={(apt) => { if (canManage) setProfileApartmentId(apt.id) }}
                   onEditYard={(yard) => setEditingYard(yard)}
                   onEditBuilding={(building) => setEditingBuilding(building)}
                   onEditApartment={(apt) => setEditingApartment(apt)}

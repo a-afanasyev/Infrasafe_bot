@@ -217,6 +217,10 @@ def _init_button_texts() -> dict:
         "base.handlers.btn_dispatch",
         fallback_text="📞 Заявка по звонку"
     )
+    button_texts['stock'] = get_button_texts_for_all_languages(
+        "base.handlers.btn_stock",
+        fallback_text="📦 Склад"
+    )
 
     # Onboarding. «Указать телефон» удалена (спека 2026-09-03): телефон только
     # из Telegram-контакта, кнопка request_contact текстового фильтра не требует.
@@ -546,6 +550,11 @@ def get_select_apartment_texts() -> List[str]:
 def get_register_webapp_texts() -> List[str]:
     """Тексты кнопки «📝 Регистрация (форма)» для всех языков."""
     return BUTTON_TEXTS.get('register_webapp', ["📝 Регистрация (форма)"])
+
+
+def get_stock_texts() -> List[str]:
+    """Тексты кнопки «📦 Склад» для всех языков."""
+    return BUTTON_TEXTS.get('stock', ["📦 Склад"])
 
 
 def get_meter_entry_texts() -> List[str]:

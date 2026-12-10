@@ -24,7 +24,7 @@ from uk_management_bot.utils.constants import (
 
 from .payloads import PAYLOAD_SCHEMAS
 from .projections import normalize_status, project_public_status
-from .guards import _executor_can_work, _is_assigned_executor
+from .guards import _executor_can_work, _is_assigned_executor, missing_photo_groups
 from .specs import ACTION_TABLE, allowed_actions
 from .types import (
     STATUS_RETURNED,
@@ -41,6 +41,7 @@ from .types import (
     NotAuthorized,
     Op,
     PayloadInvalid,
+    PhotosRequired,
     PrincipalRef,
     RepeatConflict,
     RepeatPolicy,
@@ -124,6 +125,11 @@ def _build_patch(action: Action, to_canon: str, actor: ActorContext,
             ops += [("completion_report", Op.SET, payload["completion_report"])]
         if payload.get("completion_media") is not None:
             ops += [("completion_media", Op.SET, payload["completion_media"])]
+        # «Решено без выезда» (И4): причина — пометка для отчётов; обычное
+        # выполнение её снимает (повтор после возврата уже с выездом).
+        no_visit = payload.get("no_visit_reason")
+        ops += [("no_visit_reason", Op.SET, no_visit.strip())
+                if isinstance(no_visit, str) else ("no_visit_reason", Op.CLEAR, None)]
         # Повтор после возврата: пользовательский цикл очищает флаг возврата
         ops += [("is_returned", Op.SET, False),
                 # момент сдачи работы — для аналитики; повтор перезаписывает
@@ -197,6 +203,12 @@ def _build_domain_ops(action: Action, snap: WorkflowSnapshot,
         if payload.get("executor_id") is not None or payload.get("group") is not None:
             return (DomainOp("create_assignment", dict(payload)),)
         return ()
+    if action in (Action.EXECUTOR_COMPLETE, Action.MANAGER_COMPLETE):
+        # Черновик материалов закрывается вместе со сменой статуса: проведённое
+        # списание применяется, «нет в справочнике» уходит в разбор, а
+        # непроведённый материал из справочника — отказ (design 2.1).
+        return (DomainOp("close_material_draft", {"posting_id": payload.get("posting_id"),
+                                                  "no_visit": payload.get("no_visit_reason") is not None}),)
     return ()
 
 
@@ -322,6 +334,14 @@ def plan_transition(snap: WorkflowSnapshot, command: ActionCommand,
             and command.payload.get("executor_id") == snap.request.executor_id):
         raise SameExecutor(
             f"{action.value}: заявка уже назначена этому исполнителю")
+
+    if action in (Action.EXECUTOR_COMPLETE, Action.MANAGER_COMPLETE):
+        # Правило N2 — после авторизации: чужой по отказу не узнаёт о фото.
+        # «Решено без выезда» (И4) фото не требует: снимать нечего.
+        no_visit = command.payload.get("no_visit_reason") is not None
+        missing = () if no_visit else missing_photo_groups(snap)
+        if missing:
+            raise PhotosRequired(missing)
 
     if action is Action.MANAGER_CHANGE_CATEGORY:
         # Статус не меняется — общий путь (status в patch, инвариант

@@ -7,6 +7,8 @@ export interface MediaItem {
   file_type: string
   mime_type: string
   category?: string | null
+  /** Фото работ («до» / фотоотчёт), приложенное менеджером за мастера (Р26). */
+  uploaded_by_manager?: boolean
 }
 
 /** Список медиа заявки; загрузка (`useRequestMediaUpload`) инвалидирует этот ключ. */

@@ -29,6 +29,7 @@ BASE = ROOT / "docker-compose.yml"
 PROFK = ROOT / "docker-compose.profk.yml"
 MEDIA = ROOT / "docker-compose.media.yml"
 PAYMENTS = ROOT / "docker-compose.payments.yml"
+ACCOUNTING = ROOT / "docker-compose.accounting.yml"
 
 # Секрет -> сервисы, которым он обязан быть проброшен, в базовом и profk-файлах.
 # app/api/access-api/migrate импортируют общий settings.py — его эагерная prod-валидация
@@ -240,6 +241,21 @@ def test_payment_overlay_secrets_mapped():
     for service, variables in PAYMENTS_EXPECTED.items():
         problems += _check(PAYMENTS, service, variables)
     assert not problems, "Payment control SSOT: " + "; ".join(problems)
+
+
+# «Материалы v2»: оверлей сервиса учёта — те же правила, что у платежей.
+ACCOUNTING_EXPECTED = {
+    "api": ("ACCOUNTING_SERVICE_TOKEN",),
+    "accounting-migrate": ("ACCOUNTING_OWNER_PASSWORD",),
+    "accounting-api": ("ACCOUNTING_APP_PASSWORD", "ACCOUNTING_SERVICE_TOKEN"),
+}
+
+
+def test_accounting_overlay_secrets_mapped():
+    problems = []
+    for service, variables in ACCOUNTING_EXPECTED.items():
+        problems += _check(ACCOUNTING, service, variables)
+    assert not problems, "Accounting SSOT: " + "; ".join(problems)
 
 
 def test_redis_password_is_mandatory_in_prod_compose():

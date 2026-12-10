@@ -21,5 +21,8 @@ VITE_CLEANING_ENABLED=true
 # Паспорт дома: включать вместе с PASSPORT_ENABLED и после заявки
 # /api/v2/passports в edge-allowlist. Пусто = OFF.
 VITE_PASSPORT_ENABLED=
+# Учёт материалов (Материалы v2): включать вместе с ACCOUNTING_MODE=prepare|live и после
+# заявки /api/v2/accounting в edge-allowlist. Пусто = OFF.
+VITE_ACCOUNTING_ENABLED=
 # Мониторинг отключений (news-watch): пусто = OFF; true только вместе с NEWS_WATCH_ENABLED у api и edge-allowlist.
 VITE_NEWS_WATCH_ENABLED=true

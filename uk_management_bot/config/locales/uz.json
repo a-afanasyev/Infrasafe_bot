@@ -856,6 +856,9 @@
     "request_in_work": "✅ Ariza ishda",
     "executor_not_authorized": "❌ Buni qila olmaysiz: ariza sizga berilmagan yoki siz smenada emassiz.",
     "executor_status_conflict": "❌ Ariza hozir bu holatda, buni qilib bo‘lmaydi.",
+    "photos_required": "❌ Arizani «oldin» va «keyin» suratlarisiz (materiallar kiritilgan bo‘lsa — ularning suratisiz ham) bajarib bo‘lmaydi. Yetishmayotgan suratlarni qo‘shib, qayta urinib ko‘ring.",
+    "photos_check_unavailable": "❌ Ariza suratlarini tekshirib bo‘lmadi. Bir daqiqadan so‘ng qayta urinib ko‘ring.",
+    "materials_not_posted": "❌ Arizaga materiallar kiritilgan — uni surat bilan «Tayyor» tugmasi orqali yoping (botda yoki ilovada).",
     "page_not_found": "Sahifa topilmadi",
     "active_requests_title": "Faol arizalar",
     "archive_title": "Arxiv arizalari",
@@ -966,6 +969,9 @@
     "resource_meter_entry": "Ko'rsatkich kirituvchi",
     "engineer": "Muhandis",
     "dispatcher": "Dispetcher",
+    "material_accountant": "Materiallar bo'yicha buxgalter",
+    "storekeeper": "Omborchi",
+    "director": "Direktor",
     "none": "Rollar tayinlanmagan"
   },
   "search": {
@@ -2422,6 +2428,8 @@
     "handlers": {
       "admin_password_prompt": "<b>Administrator tayinlash</b>\n\nMenejer huquqlarini olish uchun administrator parolini kiriting:",
       "bot_restarted": "Bot qayta ishga tushirildi!",
+      "btn_stock": "📦 Ombor",
+      "stock_prompt": "📦 Ombor — quyidagi tugmani bosing:",
       "btn_dispatch": "📞 Qo'ng'iroq bo'yicha ariza",
       "dispatch_prompt": "📞 Qo'ng'iroq bo'yicha ariza — quyidagi tugmani bosing:",
       "btn_meter_entry": "📊 Ko'rsatkich kiritish",
@@ -2497,6 +2505,8 @@
     "main": "📋 Asosiy menyu"
   },
   "notifications": {
+    "materials_arrived": "📦 <b>{request_number}</b> ariza bo‘yicha materiallar omborga keldi: {materials}",
+    "materials_low_stock": "⚠️ Qoldiq minimumdan past — xarid qilish vaqti:\n{materials}",
     "shift_reminder_title": "⏰ Smena haqida eslatma",
     "shift_reminder_body": "Smenangiz {time_until} dan keyin boshlanadi ({started} da).",
     "comment": "💬 **Izoh:**\n{comment}",
@@ -2689,32 +2699,6 @@
       "created_with_code": "✅ Mehmon ruxsatnomasi {until} gacha yaratildi.\n🔑 Bir martalik kod: {code}\nUni mehmonga bering — kod bir marta ishlaydi va keyin o'chadi.",
       "not_found": "Ruxsatnoma topilmadi.",
       "cancelled": "Ruxsatnoma bekor qilindi."
-    }
-  },
-  "materials": {
-    "units": {
-      "pcs": "dona",
-      "m": "m",
-      "m2": "m²",
-      "l": "l",
-      "kg": "kg",
-      "pack": "o'ram",
-      "set": "to'plam"
-    },
-    "issue": {
-      "select_material": "№{request_number} arizaga hisobdan chiqarish uchun materialni tanlang:",
-      "no_materials": "Omborda qoldig'i musbat materiallar yo'q.",
-      "enter_quantity": "«{name}» — qoldiq {stock} {unit}.\nHisobdan chiqarish miqdorini kiriting:",
-      "invalid_quantity": "Noto'g'ri miqdor. Noldan katta son kiriting (kasr qismi 3 xonagacha).",
-      "not_enough": "Omborda yetarli emas: qoldiq {stock} {unit}.",
-      "confirm": "№{request_number} arizaga hisobdan chiqarish:\n{name} — {qty} {unit}?",
-      "success": "✅ Hisobdan chiqarildi: {name} — {qty} {unit} (ariza №{request_number}).",
-      "comment": "📦 Списано: {name} — {qty} {unit}",
-      "cancelled": "Hisobdan chiqarish bekor qilindi.",
-      "not_executor": "Materiallarni faqat arizaga tayinlangan ijrochi hisobdan chiqara oladi.",
-      "wrong_status": "Hisobdan chiqarish faqat «Ishda» holatidagi arizalar uchun mavjud.",
-      "material_unavailable": "Material hisobdan chiqarish uchun mavjud emas.",
-      "error": "Hisobdan chiqarishda xatolik. Qayta urinib ko'ring."
     }
   },
   "auto_manager": {
@@ -2965,6 +2949,10 @@
     "err_in_progress": "Yopilmoqda, kuting.",
     "err_photo": "Rasm to'g'ri kelmadi. Yangisini oling.",
     "err_media": "Rasm yuborilmadi. Yana urinib ko'ring.",
+    "err_duplicate": "Bu rasm boshqa arizaga biriktirilgan. Yangisini oling.",
+    "err_materials": "Ariza materiallari o‘tkazilmadi. Arizani ilovada oching va «Materiallar»ni tekshiring.",
+    "err_accounting": "Materiallar hisobi hozir ishlamayapti. Bir daqiqadan so‘ng urinib ko‘ring.",
+    "err_stock": "Omborda arizadagi material yetarli emas. Ilovada «Materiallar»ni tuzating yoki menejerni chaqiring.",
     "err_generic": "Bo'lmadi. Keyinroq urinib ko'ring."
   },
   "analytics_report": {
@@ -3035,6 +3023,7 @@
     "err_not_yours": "Bu sizning arizangiz emas",
     "err_photo": "Surat mos kelmadi — boshqasini yuboring",
     "err_media": "Surat xizmati vaqtincha ishlamayapti — keyinroq urinib ko‘ring",
+    "err_duplicate": "Bu surat boshqa arizaga biriktirilgan — yangisini oling",
     "err_generic": "Ishdan oldingi suratni yuklab bo‘lmadi"
   },
   "tutorial": {

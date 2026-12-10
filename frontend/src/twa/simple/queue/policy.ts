@@ -15,7 +15,7 @@ export type ErrorClass =
   | { kind: 'retry'; noShift: boolean }
   | { kind: 'final'; reason: FinalReason }
 
-function detailOf(err: unknown): string | null {
+export function detailOf(err: unknown): string | null {
   const detail = (err as { response?: { data?: { detail?: unknown } } } | null)?.response?.data?.detail
   return typeof detail === 'string' ? detail : null
 }
@@ -48,7 +48,9 @@ export function classifyCompletionError(err: unknown): ErrorClass {
   if (status === 404) return { kind: 'final', reason: 'not_yours' }
   if (status === 409) {
     if (detail === 'in_progress') return { kind: 'retry', noShift: false }
-    return { kind: 'final', reason: detail === 'before_limit' ? 'limit' : 'closed' }
+    // Это же фото уже приложено к другой заявке или группе — нужен новый снимок.
+    if (detail === 'duplicate_photo') return { kind: 'final', reason: 'bad_photo' }
+    return { kind: 'final', reason: detail === 'before_limit' || detail === 'materials_photo_limit' ? 'limit' : 'closed' }
   }
   if (status === 413 || status === 415 || status === 422) return { kind: 'final', reason: 'bad_photo' }
   return { kind: 'final', reason: 'closed' }

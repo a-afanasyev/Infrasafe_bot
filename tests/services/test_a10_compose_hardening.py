@@ -16,11 +16,12 @@ COMPOSE_FILES = (
     "docker-compose.profk.yml",
     "docker-compose.media.yml",
     "docker-compose.payments.yml",
+    "docker-compose.accounting.yml",
     "docker-compose.infrasafe.yml",
 )
 APP_SERVICES = {
     "app", "group-intake-bot", "api", "access-api", "frontend",
-    "media-service", "resource-api", "resource-worker", "payment-api",
+    "media-service", "resource-api", "resource-worker", "payment-api", "accounting-api",
 }
 
 
@@ -135,11 +136,13 @@ def test_payment_services_never_join_shared_network():
     """A10-INT-04: на profk `uk-network` — общая с InfraSafe (edge-nginx, asset-web);
     платёжная БД и payment-api живут только в приватной `uk-internal`."""
     offenders = []
-    for svc, body in _services("docker-compose.payments.yml").items():
-        nets = (body or {}).get("networks") or []
-        names = list(nets) if isinstance(nets, (list, dict)) else [nets]
-        if svc.startswith("payment") and "uk-network" in names:
-            offenders.append(svc)
+    for name, prefix in (("docker-compose.payments.yml", "payment"),
+                         ("docker-compose.accounting.yml", "accounting")):
+        for svc, body in _services(name).items():
+            nets = (body or {}).get("networks") or []
+            names = list(nets) if isinstance(nets, (list, dict)) else [nets]
+            if svc.startswith(prefix) and "uk-network" in names:
+                offenders.append(svc)
     assert offenders == [], offenders
 
 

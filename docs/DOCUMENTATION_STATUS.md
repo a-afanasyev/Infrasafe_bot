@@ -125,7 +125,7 @@
 | Элемент | Док | Статус | Проблема |
 |---|---|---|---|
 | **Единый перечень эндпоинтов + RBAC-матрица** | — | ❌ | OpenAPI в prod off, репо-снапшота нет |
-| **Materials-API** (12 эндпоинтов) | `docs/MATERIALS_MODULE.md` (создан) | 🟢 | было ❌ — закрыто этим аудитом |
+| Materials-API v1 (`/api/v2/materials`) | `docs/MATERIALS_MODULE.md` | ⚫ | удалён из кода (2026-12-10); замена — прокси `/api/v2/accounting`, `docs/tech/ACCOUNTING.md` |
 | Web-auth (cookie `uk_access`, MFA/OTP) | — | ❌ | `AUTH_P1/2/3` описывают **бот**, а не 8 HTTP-эндпоинтов `auth/router.py` |
 | Edge-allowlist контракт | `docs/audit/2026-06-07-infrasafe-edge-allowlist-contract.md` | 🟡 | нет materials; есть удалённый notifications |
 | Stats-API + ARC-06 stats_service | — | ❌ | не зафиксировано |
@@ -140,7 +140,7 @@
 | Набор локалей | `README.md`, `CLAUDE.md` | 🔴 | заявлен `en.json`, которого нет (реально `{ru,uz}`) — **исправлено** |
 | i18n-конвенции фронта | — | ❌ | `LOCALIZATION_GUIDE` только про бот |
 | «Как добавить раздел/роут» | — | ❌ | реальный процесс = 4-5 файлов |
-| MaterialsPage (раздел) | `docs/MATERIALS_MODULE.md` (создан) | 🟢 | было ❌ |
+| MaterialsPage (раздел) | `docs/MATERIALS_MODULE.md` | ⚫ | склад v1 удалён из кода (2026-12-10); замена — панель `/dashboard/accounting`, `docs/tech/ACCOUNTING.md` |
 | RBAC-константы ролей | `frontend/src/constants/roles.ts` (inline JSDoc) | 🟢 | отличная inline-дока |
 | Архплан / UX-аудит фронта | `docs/modernization/architecture-plan.md`, `docs/ux-audit-report.md` | ⚫ | до-модернизационный AS-IS, всё уже реализовано |
 
@@ -163,7 +163,7 @@
 
 | Элемент | Док | Статус | Проблема |
 |---|---|---|---|
-| **Модуль «Склад материалов»** | `docs/MATERIALS_MODULE.md` (создан) | 🟢 | было ❌ — задеплоенный домен без единой доки |
+| Модуль «Склад материалов» (v1) | `docs/MATERIALS_MODULE.md` | ⚫ | удалён из кода (2026-12-10), таблицы до шага 2.8b; замена — «Материалы v2», `docs/tech/ACCOUNTING.md` |
 | Access-control ТЗ | `docs/access-control/TECHNICAL_SPEC.md` v1.4 | 🟡 | статус «до реализации», а модуль в проде |
 | Access-control модель/деплой/README | `DATA_MODEL_PILOT.md`, `DEPLOYMENT_CHECKLIST.md`, `access_control/README.md` | 🟢 | актуальны (порт 8086/8087 уточнить) |
 | **ANPR-камеры DS-TCG205-B (топология Б)** | — | ❌ | решение владельца только в `~/.claude/plans`, в репо нет; TECHNICAL_SPEC §18 держит вопрос открытым |

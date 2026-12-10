@@ -13,7 +13,9 @@ from uk_management_bot.database.models.apartment import Apartment
 from uk_management_bot.database.models.user import User
 
 router = APIRouter()
+# 4.5: чтение (баланс, счёт, история загрузок) — payments.read, загрузка и (де)активация — payments.manage.
 staff = require_action("payments.manage")
+reader = require_action("payments.read")
 MAX_BYTES = 5 * 1024 * 1024
 
 
@@ -53,7 +55,7 @@ def _balance_fields(data) -> tuple[str, object]:
 
 
 @router.get("/apartments/{apartment_id}")
-async def apartment_balance(apartment_id: int, user: User = Depends(staff), db: AsyncSession = Depends(get_db)):
+async def apartment_balance(apartment_id: int, user: User = Depends(reader), db: AsyncSession = Depends(get_db)):
     apartment = await db.get(Apartment, apartment_id)
     if apartment is None:
         raise HTTPException(404, "Apartment not found")
@@ -83,7 +85,7 @@ class PaymentAccountIn(BaseModel):
 # (A10-SAT-10). До сервиса — внутренняя сеть, там прежний GET.
 @router.post("/account")
 @limiter.limit("60/minute")
-async def account(request: Request, body: PaymentAccountIn, user: User = Depends(staff)):
+async def account(request: Request, body: PaymentAccountIn, user: User = Depends(reader)):
     return await service_request("GET", "/account", user, params={"account_number": body.account_number})
 
 
@@ -99,13 +101,13 @@ class PaymentAccountsIn(BaseModel):
 # показать «нет данных», а не ноль.
 @router.post("/accounts/balances")
 @limiter.limit("60/minute")
-async def account_balances(request: Request, body: PaymentAccountsIn, user: User = Depends(staff)):
+async def account_balances(request: Request, body: PaymentAccountsIn, user: User = Depends(reader)):
     """Текущие снимки балансов сразу по нескольким лицевым счетам."""
     return await service_request("POST", "/accounts/balances", user, json=body.model_dump())
 
 
 @router.get("/imports")
-async def imports(offset: int = Query(0, ge=0), user: User = Depends(staff)):
+async def imports(offset: int = Query(0, ge=0), user: User = Depends(reader)):
     return await service_request("GET", "/imports", user, params={"offset": offset})
 
 
@@ -123,7 +125,7 @@ async def preview(request: Request, kind: Literal["balances", "payments"] = Form
 
 
 @router.get("/imports/{batch_id}")
-async def import_detail(batch_id: int, offset: int = Query(0, ge=0), user: User = Depends(staff)):
+async def import_detail(batch_id: int, offset: int = Query(0, ge=0), user: User = Depends(reader)):
     return await service_request("GET", f"/imports/{batch_id}", user, params={"offset": offset})
 
 

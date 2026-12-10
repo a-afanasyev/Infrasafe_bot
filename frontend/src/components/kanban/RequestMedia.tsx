@@ -2,13 +2,15 @@ import { useState, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ImageOff, X as XIcon } from 'lucide-react'
 import { useCan } from '../../hooks/useCan'
-import { useMediaBlob, useRequestMediaList } from '../../hooks/useRequestMedia'
-import { useRequestMediaUpload } from '../../hooks/useRequestMediaUpload'
+import { useMediaBlob, useRequestMediaList, type MediaItem } from '../../hooks/useRequestMedia'
+import { BEFORE_ACCEPT, useRequestMediaUpload } from '../../hooks/useRequestMediaUpload'
 import MediaUploadTile from './MediaUploadTile'
+import WorkPhotoEditor from './WorkPhotoEditor'
 
 // Категории фотоотчёта — зеркалят FileCategories media-прокси (SEC-021 whitelist).
 const COMPLETION_CATEGORIES = new Set(['completion_photo', 'completion_video', 'completion_document'])
 const BEFORE_CATEGORY = 'before_photo'
+const MATERIALS_CATEGORY = 'materials_photo'
 
 /**
  * Медиа карточки заявки: фото заявки + фотоотчёт (менеджер может дозагрузить).
@@ -28,13 +30,9 @@ export default function RequestMedia({ requestNumber }: { requestNumber: string 
   const { data: items = [], isError } = useRequestMediaList(requestNumber)
 
   const uploadRequest = useRequestMediaUpload({ requestNumber, kind: 'request' })
-  const uploadCompletion = useRequestMediaUpload({ requestNumber, kind: 'completion' })
 
-  const requestItems = items.filter((m) => !COMPLETION_CATEGORIES.has(m.category ?? '') && m.category !== BEFORE_CATEGORY)
-  // Фото исполнителя «до работ»: только просмотр — грузит их исполнитель
-  // (POST /requests/{n}/before-photo), общий upload эту категорию не принимает.
-  const beforeItems = items.filter((m) => m.category === BEFORE_CATEGORY)
-  const completionItems = items.filter((m) => COMPLETION_CATEGORIES.has(m.category ?? ''))
+  const requestItems = items.filter((m) => !COMPLETION_CATEGORIES.has(m.category ?? '')
+    && m.category !== BEFORE_CATEGORY && m.category !== MATERIALS_CATEGORY)
 
   // Сбой media-service — не «фото нет»: прокси отвечает ошибкой, а не [].
   if (items.length === 0 && !canUpload && !isError) return null
@@ -62,27 +60,96 @@ export default function RequestMedia({ requestNumber }: { requestNumber: string 
           </div>
         </div>
       )}
-      {beforeItems.length > 0 && (
+      <WorkPhotoGroups requestNumber={requestNumber} items={items} onOpen={setLightboxId} />
+      {lightboxId !== null && (
+        <MediaLightbox key={lightboxId} id={lightboxId} onClose={() => setLightboxId(null)} />
+      )}
+    </div>
+  )
+}
+
+const SECTION_TITLE = 'text-[11px] font-bold text-text-muted uppercase tracking-wide font-[family-name:var(--font-display)] mb-2'
+
+/**
+ * Фото работ: «до» и фотоотчёт, с дозагрузкой. Общий блок карточки заявки и
+ * модалки перевода в «Выполнена» — менеджер прикладывает фото за мастера ДО
+ * смены статуса (правило фото: сервер без них откажет). Фото уходят сразу при
+ * выборе, подтверждение перехода их не ждёт и не теряет.
+ */
+export function WorkPhotoUpload({ requestNumber }: { requestNumber: string }) {
+  const { data: items = [] } = useRequestMediaList(requestNumber)
+  return <WorkPhotoGroups requestNumber={requestNumber} items={items} />
+}
+
+interface WorkPhotoGroupsProps {
+  requestNumber: string
+  /** Список — пропсом: второй наблюдатель того же запроса внутри карточки
+   *  перемонтировался бы при ошибке списка и зацикливал перезапрос. */
+  items: MediaItem[]
+  onOpen?: (id: number) => void
+}
+
+function WorkPhotoGroups({ requestNumber, items, onOpen }: WorkPhotoGroupsProps) {
+  const { t } = useTranslation()
+  const canUpload = useCan('requests.photos.attach')
+  // «До» за мастера — решение менеджера (сервер: management.decide).
+  const canUploadBefore = useCan('management.decide')
+  const uploadBefore = useRequestMediaUpload({ requestNumber, kind: 'before' })
+  const uploadCompletion = useRequestMediaUpload({ requestNumber, kind: 'completion' })
+  const uploadMaterials = useRequestMediaUpload({ requestNumber, kind: 'materials' })
+
+  const beforeItems = items.filter((m) => m.category === BEFORE_CATEGORY)
+  const completionItems = items.filter((m) => COMPLETION_CATEGORIES.has(m.category ?? ''))
+  const materialsItems = items.filter((m) => m.category === MATERIALS_CATEGORY)
+  // Удалить/заменить фото работ (N7) — менеджер; фото, а не видео.
+  const canManagePhotos = useCan('requests.photos.manage')
+  const [editingId, setEditingId] = useState<number | null>(null)
+  const thumb = (m: MediaItem) => (
+    <div key={m.id} className="relative">
+      <MediaThumb
+        id={m.id}
+        isVideo={m.file_type === 'video'}
+        byManager={m.uploaded_by_manager}
+        onOpen={() => onOpen?.(m.id)}
+      />
+      {canManagePhotos && m.file_type !== 'video' && (
+        <button
+          type="button"
+          aria-label={t('photoRules.change.open')}
+          title={t('photoRules.change.open')}
+          onClick={() => setEditingId(m.id)}
+          className="absolute top-0.5 right-0.5 w-5 h-5 rounded-full bg-black/60 text-white flex items-center justify-center"
+        >
+          <XIcon size={12} />
+        </button>
+      )}
+    </div>
+  )
+
+  return (
+    <>
+      {(beforeItems.length > 0 || canUploadBefore) && (
         <div data-testid="before-photos">
-          <div className="text-[11px] font-bold text-text-muted uppercase tracking-wide font-[family-name:var(--font-display)] mb-2">
-            {t('kanban.beforePhotos')}
-          </div>
+          <div className={SECTION_TITLE}>{t('kanban.beforePhotos')}</div>
           <div className="flex flex-wrap gap-2">
-            {beforeItems.map((m) => (
-              <MediaThumb key={m.id} id={m.id} isVideo={false} onOpen={() => setLightboxId(m.id)} />
-            ))}
+            {beforeItems.map(thumb)}
+            {canUploadBefore && (
+              <MediaUploadTile
+                label={t('photoRules.addBeforePhotos')}
+                testId="before-upload-input"
+                accept={BEFORE_ACCEPT}
+                disabled={uploadBefore.isPending}
+                onFiles={(files) => uploadBefore.mutate(files)}
+              />
+            )}
           </div>
         </div>
       )}
       {(completionItems.length > 0 || canUpload) && (
-        <div>
-          <div className="text-[11px] font-bold text-text-muted uppercase tracking-wide font-[family-name:var(--font-display)] mb-2">
-            {t('kanban.completionPhotos')}
-          </div>
+        <div data-testid="completion-photos">
+          <div className={SECTION_TITLE}>{t('kanban.completionPhotos')}</div>
           <div className="flex flex-wrap gap-2">
-            {completionItems.map((m) => (
-              <MediaThumb key={m.id} id={m.id} isVideo={m.file_type === 'video'} onOpen={() => setLightboxId(m.id)} />
-            ))}
+            {completionItems.map(thumb)}
             {canUpload && (
               <MediaUploadTile
                 label={t('kanban.addWorkPhotos')}
@@ -94,14 +161,36 @@ export default function RequestMedia({ requestNumber }: { requestNumber: string 
           </div>
         </div>
       )}
-      {lightboxId !== null && (
-        <MediaLightbox key={lightboxId} id={lightboxId} onClose={() => setLightboxId(null)} />
+      {(materialsItems.length > 0 || canUploadBefore) && (
+        <div data-testid="materials-photos">
+          <div className={SECTION_TITLE}>{t('kanban.materialsPhotos')}</div>
+          <div className="flex flex-wrap gap-2">
+            {materialsItems.map(thumb)}
+            {canUploadBefore && (
+              <MediaUploadTile
+                label={t('photoRules.addMaterialsPhotos')}
+                testId="materials-upload-input"
+                accept={BEFORE_ACCEPT}
+                disabled={uploadMaterials.isPending}
+                onFiles={(files) => uploadMaterials.mutate(files)}
+              />
+            )}
+          </div>
+        </div>
       )}
-    </div>
+      {editingId !== null && (
+        <WorkPhotoEditor
+          key={editingId}
+          requestNumber={requestNumber}
+          mediaId={editingId}
+          onClose={() => setEditingId(null)}
+        />
+      )}
+    </>
   )
 }
 
-function MediaThumb({ id, isVideo, onOpen }: { id: number; isVideo: boolean; onOpen: () => void }) {
+function MediaThumb({ id, isVideo, byManager, onOpen }: { id: number; isVideo: boolean; byManager?: boolean; onOpen: () => void }) {
   const { t } = useTranslation()
   // FE-11: cache the blob data-URL by media id (shared queryKey with the
   // lightbox) so re-opening the modal or the viewer doesn't re-download.
@@ -131,6 +220,15 @@ function MediaThumb({ id, isVideo, onOpen }: { id: number; isVideo: boolean; onO
       )}
       {isVideo && (
         <span className="absolute inset-0 flex items-center justify-center text-white text-lg drop-shadow">▶</span>
+      )}
+      {byManager && (
+        <span
+          title={t('photoRules.uploadedByManager')}
+          aria-label={t('photoRules.uploadedByManager')}
+          className="absolute bottom-0 inset-x-0 bg-black/60 text-white text-[9px] leading-tight py-0.5 text-center"
+        >
+          {t('photoRules.uploadedByManager')}
+        </span>
       )}
     </button>
   )

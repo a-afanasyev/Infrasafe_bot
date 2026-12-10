@@ -78,6 +78,7 @@ class AcceptedRequest:
     apartment_id: Optional[int]
     building_id: Optional[int]
     yard_id: Optional[int]
+    no_visit: bool = False
 
     @property
     def work_hours(self) -> Optional[float]:
@@ -114,6 +115,22 @@ class AcceptedRequest:
         return hours > limit
 
 
+NO_VISIT_MARK = "Решено без выезда"
+
+
+def report_with_no_visit_mark(report: Optional[str], no_visit_reason: Optional[str]) -> Optional[str]:
+    """Текст отчёта с пометкой «решено без выезда» (И4) — одна точка для реестра
+    CSV и отчёта проверяющим: такие заявки закрыты без фото и материалов.
+
+    ponytail: пометка по-русски и в тексте отчёта, без отдельной колонки и
+    счётчика; отдельный показатель — когда понадобится в сводке аналитики.
+    """
+    if not no_visit_reason:
+        return report
+    mark = f"{NO_VISIT_MARK}: {no_visit_reason.strip()}"  # html-raw: текст уходит в CSV/XLSX, не в Telegram
+    return f"{mark}. {report.strip()}" if report and report.strip() else mark  # html-raw: то же
+
+
 async def load_accepted(
     db: AsyncSession, first: date, last: date, *, executor_id: Optional[int] = None,
     limit: Optional[int] = None,
@@ -131,6 +148,7 @@ async def load_accepted(
             Request.completion_report, Request.completion_media, Rating.rating,
             Rating.review, Request.apartment_id,
             func.coalesce(Request.building_id, Apartment.building_id), Request.yard_id,
+            Request.no_visit_reason,
         )
         .outerjoin(executor, Request.executor_id == executor.id)
         .outerjoin(Rating, Rating.request_number == Request.request_number)
@@ -153,9 +171,10 @@ async def load_accepted(
             request_number=r[0], executor_id=r[1], executor_name=person_name(r[2], r[3]),
             category=r[4], urgency=URGENCY_RU_TO_KEY.get(r[5], r[5]), source=r[6], address=r[7], created_at=r[8],
             assigned_at=r[9], executed_at=r[10], completed_at=r[11], returned_at=r[12],
-            manager_return_reason=r[13], return_reason=r[14], completion_report=r[15],
+            manager_return_reason=r[13], return_reason=r[14],
+            completion_report=report_with_no_visit_mark(r[15], r[22]),
             has_photos=bool(r[16]), rating=r[17], review=r[18], apartment_id=r[19],
-            building_id=r[20], yard_id=r[21],
+            building_id=r[20], yard_id=r[21], no_visit=bool(r[22]),
         )
         for r in rows
     ]
@@ -246,7 +265,7 @@ def summarize(
 async def executor_summaries(
     db: AsyncSession, first: date, last: date, sla_hours: dict,
 ) -> list[ExecutorSummary]:
-    from uk_management_bot.services.material_service import get_requests_material_costs
+    from uk_management_bot.services.request_analytics.material_costs import get_requests_material_costs
 
     accepted = await load_accepted(db, first, last)
     executed = await executed_counts(db, first, last)

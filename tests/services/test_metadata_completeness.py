@@ -35,6 +35,8 @@ _ENV_IMPORTS_SNIPPET = (
 # Снимок фактического Base.metadata (60 таблиц UK + access_control домен).
 # media_* здесь НЕТ — они на чужой Base (SDK), в UK-контракт не входят.
 _EXPECTED_TABLES = frozenset({
+    "material_postings",
+    "request_material_lines",
     "access_audit_logs",
     "access_barriers",
     "access_cameras",

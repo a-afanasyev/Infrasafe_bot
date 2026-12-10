@@ -8,7 +8,7 @@ import RequestDetailModal from './RequestDetailModal'
 
 // Гейты карточки — действия (useCan). Две группы, как и раньше:
 //  * менеджерские (правка полей, переназначение) — mockHasRole, задаётся per test;
-//  * склад и загрузчик фото (RequestMaterialsBlock, фотоотчёт) — mockHasAnyRole,
+//  * загрузчик фото (фотоотчёт) — mockHasAnyRole,
 //    по умолчанию false (beforeEach), включается точечно в тестах фотоотчёта.
 const MANAGER_ACTIONS = new Set(['requests.manage', 'management.decide'])
 const mockHasRole = vi.fn()
@@ -177,9 +177,6 @@ describe('RequestDetailModal — фотоотчёт: загрузка менед
       http.get('*/api/v2/media/request/:number', () => HttpResponse.json(items)),
       http.get('*/api/v2/media/:id/file', () =>
         new HttpResponse(jpegBytes, { headers: { 'Content-Type': 'image/jpeg' } })),
-      // RequestMaterialsBlock активируется тем же моком (группа склада/фото).
-      http.get('*/api/v2/materials/by-request/:number', () =>
-        HttpResponse.json({ items: [], total_cost: 0 })),
     )
   }
 
@@ -203,8 +200,6 @@ describe('RequestDetailModal — фотоотчёт: загрузка менед
     mockHasAnyRole.mockReturnValue(false)
     server.use(
       http.get('*/api/v2/media/request/:number', () => new HttpResponse(null, { status: 502 })),
-      http.get('*/api/v2/materials/by-request/:number', () =>
-        HttpResponse.json({ items: [], total_cost: 0 })),
     )
     await renderModal(makeRequest({}))
     expect(await screen.findByText('Не удалось загрузить фото — попробуйте позже')).toBeInTheDocument()

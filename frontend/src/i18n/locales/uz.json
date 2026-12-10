@@ -533,7 +533,6 @@
     "accessHistory": "O'tishlar tarixi",
     "accessDatabase": "Kirish bazasi",
     "accessEquipment": "Jihozlar",
-    "materials": "Ombor",
     "resourceAccounting": "Resurs hisobi",
     "workReports": "Ishlar hisobotlari",
     "residents": "Aholi",
@@ -543,7 +542,8 @@
     "newsWatch": "O'chirishlar",
     "notices": "Yangiliklar va xabarnomalar",
     "aiManager": "AI qoidalari",
-    "groupSettings": "Sozlamalar"
+    "groupSettings": "Sozlamalar",
+    "accounting": "Materiallar hisobi"
   },
   "resourceAccounting": {
     "unavailable": "Resurs hisobi bo'limi vaqtincha mavjud emas. Keyinroq urinib ko'ring yoki administratorga murojaat qiling.",
@@ -1630,7 +1630,10 @@
     "system_admin": "Tizim administratori",
     "security_operator": "Xavfsizlik operatori",
     "engineer": "Muhandis",
-    "dispatcher": "Dispetcher"
+    "dispatcher": "Dispetcher",
+    "material_accountant": "Materiallar bo'yicha buxgalter",
+    "storekeeper": "Omborchi",
+    "director": "Direktor"
   },
   "verificationStatus": {
     "verified": "Tasdiqlangan",
@@ -1733,6 +1736,10 @@
     "questionPlaceholder": "Masalan: Aniq manzil va qavatni ko'rsating",
     "describeWork": "Nima qilinganini yozing:",
     "workPlaceholder": "Masalan: Oshxonada aralashtirgich almashtirildi, oqish bartaraf etildi",
+    "noVisit": "Borilmasdan hal qilindi (fotosiz)",
+    "noVisitReasonLabel": "Sabab — nega borish kerak bo‘lmadi:",
+    "noVisitReasonPlaceholder": "Masalan: Telefon orqali maslahat berildi, yashovchi o‘zi bartaraf etdi",
+    "noVisitMark": "Borilmasdan hal qilindi",
     "confirmExecutedMessage": "Arizani \"Ijro etildi\" holatiga o'tkazishni tasdiqlaysizmi? Aholi qabul qilish uchun bildirishnoma oladi.",
     "createdAt": "Yaratilgan:",
     "executor": "Ijrochi:",
@@ -1800,7 +1807,8 @@
     "categorySpecMismatch": "Joriy ijrochining mutaxassisligi yangi kategoriyaga mos kelmaydi",
     "categoryLeftUnassigned": "Ariza guruhsiz «Yangi» holatida qoldi — ijrochi tayinlang",
     "mediaListError": "Rasmlarni yuklab bo'lmadi — keyinroq urinib ko'ring",
-    "beforePhotos": "Ishdan oldin"
+    "beforePhotos": "Ishdan oldin",
+    "materialsPhotos": "Materiallar"
   },
   "addressPicker": {
     "yard": "Hovli *",
@@ -3446,6 +3454,7 @@
       "comments": "Izohlar",
       "media": "Fotosuratlar",
       "photoReport": "Foto-hisobot",
+      "materialsPhotos": "Materiallar surati",
       "clarification": "Aniqlashtirish",
       "report": "Bajarish hisoboti",
       "dialog": "Muloqot",
@@ -3582,6 +3591,48 @@
         "uploaded": "Ishdan oldingi surat yuklandi: {{count}}",
         "failed": "Ishdan oldingi surat yuklanmadi: {{count}}",
         "count": "Ishdan oldingi suratlar: {{count}} / {{max}}"
+      },
+      "materials": {
+        "title": "Materiallar",
+        "pick": "Materialni tanlang",
+        "name": "Material nomi",
+        "qty": "Miqdori",
+        "add": "Qo'shish",
+        "remove": "Olib tashlash",
+        "notInCatalog": "ma'lumotnomada yo'q",
+        "photo": "Materiallar surati",
+        "photoLimit": "Materiallarning 4 ta surati bor — boshqa qo‘shib bo‘lmaydi",
+        "photoSent": "Materiallar surati qo‘shildi",
+        "photoFailed": "Materiallar suratini yuborib bo‘lmadi",
+        "needTitle": "Sotib olish kerak",
+        "needHint": "Xarid uchun — ombordan chiqarilmaydi.",
+        "wasteHint": "Qoldiq: material, miqdor va surat — menejer tekshirib hisobdan chiqaradi",
+        "wasteQty": "Qoldiq miqdori",
+        "wastePick": "Qoldiq — material",
+        "wasteSend": "Qoldiqni suratga olish",
+        "wasteSent": "Qoldiq tekshiruvga yuborildi",
+        "wasteFailed": "Qoldiqni yuborib bo'lmadi",
+        "wasteState": { "waste_pending": "qoldiq, tekshiruvda", "waste_posted": "qoldiq, hisobdan chiqarildi", "rejected": "qoldiq, rad etildi" },
+        "posted": "hisobdan chiqarildi",
+        "free": "bo'sh {{qty}} {{unit}}",
+        "hint": "«Tayyor» bosilganda ombordan hisobdan chiqariladi. Material ro'yxatda bo'lmasa — «ma'lumotnomada yo'q».",
+        "addFailed": "Materialni qo'shib bo'lmadi",
+        "removeFailed": "Materialni olib tashlab bo'lmadi",
+        "errors": {
+          "insufficient_stock": "Omborda material yetarli emas — miqdorni kamaytiring yoki omborchidan aniqlang",
+          "posting_in_progress": "Materiallar hisobdan chiqarilmoqda — bir daqiqa kuting",
+          "accounting_unavailable": "Materiallar hisobi mavjud emas — keyinroq urinib ko'ring",
+          "awaiting_stock": "Omborda inventarizatsiya — suratlar saqlandi, ariza qayta sanoqdan so‘ng o‘zi yopiladi",
+          "materials_not_posted": "Materiallar hisobdan chiqarilmadi — «Tayyor»ni yana bosing",
+          "accounting_not_live": "Materiallar hisobi hali yoqilmagan",
+          "integer_qty_required": "Bu material donalab hisoblanadi — butun son kiriting",
+          "invalid_qty": "Noto'g'ri miqdor",
+          "invalid_status": "Materiallar faqat «Ishda» yoki «Xarid» holatidagi arizada o'zgartiriladi",
+          "too_many_lines": "Material qatorlari juda ko'p",
+          "material_not_found": "Material ma'lumotnomada topilmadi",
+          "warehouse_locked": "Ombor inventarizatsiya uchun yopiq — keyinroq urinib ko'ring",
+          "period_closed": "Hisobda oy yopilgan — buxgalterga murojaat qiling"
+        }
       }
     },
     "timeline": {
@@ -4005,133 +4056,6 @@
     "title": "Bajarilgan ishlar hisoboti",
     "notFound": "Hisobot topilmadi yoki nashrdan olingan"
   },
-  "materials": {
-    "title": "Materiallar ombori",
-    "subtitle": "Xaridlar, qoldiqlar va moddiy vositalar harakati",
-    "tabs": {
-      "stock": "Qoldiqlar",
-      "operations": "Amaliyotlar jurnali",
-      "procurement": "Xaridga"
-    },
-    "units": {
-      "pcs": "dona",
-      "m": "m",
-      "m2": "m²",
-      "l": "l",
-      "kg": "kg",
-      "pack": "o'ram",
-      "set": "to'plam"
-    },
-    "actions": {
-      "newMaterial": "Material",
-      "receipt": "Kirim",
-      "issue": "Chiqim",
-      "adjustment": "Tuzatish"
-    },
-    "columns": {
-      "name": "Material",
-      "unit": "Birlik",
-      "category": "Kategoriya",
-      "stock": "Qoldiq",
-      "stockValue": "Summa",
-      "minStock": "Min. qoldiq",
-      "date": "Sana",
-      "opType": "Amaliyot",
-      "qty": "Miqdor",
-      "amount": "Summa",
-      "request": "Ariza",
-      "detail": "Tafsilot",
-      "toBuy": "Xarid qilish"
-    },
-    "opType": {
-      "receipt": "Kirim",
-      "issue": "Chiqim"
-    },
-    "docType": {
-      "purchase": "xarid",
-      "surplus": "ortiqcha/storno",
-      "request": "ariza bo'yicha",
-      "household": "xo'jalik",
-      "shortage": "kamomad/storno"
-    },
-    "stock": {
-      "search": "Nomi bo'yicha qidirish…",
-      "onlyLow": "Faqat kamomad",
-      "empty": "Materiallar topilmadi",
-      "lowBadge": "kam"
-    },
-    "operations": {
-      "allTypes": "Barcha amaliyotlar",
-      "allMaterials": "Barcha materiallar",
-      "receipt": "Kirim",
-      "issue": "Chiqim",
-      "empty": "Amaliyotlar yo'q"
-    },
-    "procurement": {
-      "empty": "Kamomad yo'q — barcha qoldiqlar minimumdan yuqori",
-      "openRequests": "«Xarid» holatidagi arizalar"
-    },
-    "form": {
-      "createTitle": "Yangi material",
-      "editTitle": "Material",
-      "name": "Nomi",
-      "unit": "O'lchov birligi",
-      "category": "Kategoriya",
-      "categoryNone": "— kategoriyasiz —",
-      "minStock": "Minimal qoldiq",
-      "isActive": "Faol",
-      "material": "Material",
-      "selectMaterial": "— materialni tanlang —",
-      "qty": "Miqdor",
-      "reason": "Sabab",
-      "note": "Izoh"
-    },
-    "receipt": {
-      "title": "Material kirimi",
-      "unitPrice": "Birlik narxi",
-      "supplier": "Yetkazib beruvchi",
-      "docNumber": "Hujjat №",
-      "docDate": "Hujjat sanasi",
-      "submit": "Kirim qilish"
-    },
-    "issue": {
-      "title": "Material chiqimi",
-      "target": "Maqsad",
-      "byRequest": "Arizaga",
-      "household": "Xo'jalik ehtiyojlari",
-      "requestNumber": "Ariza raqami",
-      "submit": "Hisobdan chiqarish"
-    },
-    "adjustment": {
-      "title": "Tuzatish (inventarizatsiya)",
-      "subtitle": "Ortiqcha partiya sifatida kirim qilinadi, kamomad FIFO bo'yicha chiqariladi",
-      "direction": "Turi",
-      "surplus": "Ortiqcha (+)",
-      "shortage": "Kamomad (−)",
-      "submit": "O'tkazish"
-    },
-    "reversal": {
-      "action": "Storno",
-      "issueTitle": "Chiqim stornosi",
-      "receiptTitle": "Kirim stornosi",
-      "summary": "{{name}} — {{qty}} {{unit}}.",
-      "issueHint": "Storno to'liq va bir martalik: material asl narxlarda partiyalar bilan qaytadi.",
-      "receiptHint": "Faqat tegilmagan partiya uchun mumkin (hech narsa chiqarilmagan).",
-      "submit": "Storno qilish"
-    },
-    "requestBlock": {
-      "title": "Materiallar",
-      "total": "Jami tannarx: {{total}}",
-      "reversed": "storno qilingan"
-    },
-    "toast": {
-      "created": "Material yaratildi",
-      "updated": "Material yangilandi",
-      "receiptCreated": "Kirim o'tkazildi",
-      "issueCreated": "Chiqim o'tkazildi",
-      "adjustmentCreated": "Tuzatish o'tkazildi"
-    }
-  },
   "groups": {
     "title": "Telegram guruhlari",
     "subtitle": "Bot ushbu guruhlardagi xabarlarni kuzatadi va yashovchilarga ariza yaratishni taklif qiladi. Xodimlar guruhlari hozircha qayta ishlanmaydi.",
@@ -4526,7 +4450,10 @@
       "security_operator": "Xavfsizlik operatori",
       "resource_meter_entry": "Ko'rsatkich nazoratchisi",
       "engineer": "Muhandis",
-      "dispatcher": "Dispetcher"
+      "dispatcher": "Dispetcher",
+      "material_accountant": "Materiallar bo'yicha buxgalter",
+      "storekeeper": "Omborchi",
+      "director": "Direktor"
     },
     "roleDescriptions": {
       "applicant": "Ariza beradi, o'z avtomobillari va ruxsatnomalari",
@@ -4538,7 +4465,10 @@
       "security_operator": "Qo'riqlash posti: hodisalar, ruxsatnomalar, fotosuratlar",
       "resource_meter_entry": "Mini App orqali hisoblagich ko'rsatkichlarini kiritish",
       "engineer": "InfraSafe eskalatsiyalari, smenasiz ishlash, ustaga topshirish",
-      "dispatcher": "Mini App orqali telefon bo'yicha arizalarni qabul qilish"
+      "dispatcher": "Mini App orqali telefon bo'yicha arizalarni qabul qilish",
+      "material_accountant": "Materiallar hisobi: kirim, hisobdan chiqarish, inventarizatsiya, oyni yopish",
+      "storekeeper": "Ombor: kirim, inventarizatsiyada qayta sanash",
+      "director": "Materiallar hisobi: faqat ombor va hisobotlarni ko'rish"
     },
     "actionTitles": {
       "access.diagnostics": "Kirish nazorati: diagnostika",
@@ -4555,6 +4485,7 @@
       "access.zones.manage": "Kirish nazorati: zonalar va shlagbaumlar",
       "addresses.manage": "Manzillar ma'lumotnomasi: o'zgartirish va moderatsiya",
       "addresses.read": "Hovli va uylarni ko'rish",
+      "addresses.apartments.read": "Xonadonlar ro'yxatini ko'rish",
       "admin_panel.use": "Bot: admin paneli va menejer ekranlari",
       "apartments.moderate": "Yashovchining xonadonni biriktirish arizasini tasdiqlash yoki rad etish",
       "auto_manager.configure": "Avtomatik menejerni sozlash",
@@ -4579,8 +4510,27 @@
       "feedback.manage": "Yashovchilardan qayta aloqa",
       "group_intake.manage": "Group Intake: guruhlar va chatlardan arizalar",
       "management.decide": "Faqat menejer qarorlari (admin emas): tayinlash, qabul, workflow",
-      "materials.manage": "Materiallar ombori",
       "payments.manage": "To'lovlar nazorati",
+      "requests.photos.manage": "Arizaning istalgan ish suratini o'chirish yoki almashtirish",
+      "requests.materials.own": "O'z arizasining materiallari: sarf qoralamasi, qoldiq bo'lakni qayd etish",
+      "requests.cost_bearer.set": "Ariza materiallari kimning hisobidan ekanini ko'rsatish",
+      "payments.read": "To'lovlar nazorati: faqat o'qish",
+      "accounting.panel": "Materiallar hisobi: hisob paneliga kirish",
+      "accounting.stock.read": "Materiallar hisobi: ombor, harakatlar, narxlar",
+      "accounting.catalog.manage": "Materiallar hisobi: materiallar va yetkazib beruvchilar ma'lumotnomasi",
+      "accounting.receipts.post": "Materiallar hisobi: kirim",
+      "accounting.purchases.manage": "Materiallar hisobi: xaridlar",
+      "accounting.purchases.approve": "Materiallar hisobi: xaridlarni tasdiqlash",
+      "accounting.issues.object": "Materiallar hisobi: arizasiz hisobdan chiqarish",
+      "accounting.issues.backdate": "Materiallar hisobi: o'tgan sana bilan va suratsiz hisobdan chiqarish",
+      "accounting.issues.resolve": "Materiallar hisobi: «ma'lumotnomada yo'q» pozitsiyalarini ko'rib chiqish",
+      "accounting.issues.reverse": "Materiallar hisobi: storno",
+      "accounting.waste.decide": "Materiallar hisobi: qoldiq bo'laklar va chiqindilar bo'yicha qaror",
+      "accounting.inventory.manage": "Materiallar hisobi: inventarizatsiya",
+      "accounting.inventory.post": "Materiallar hisobi: inventarizatsiya qaydnomasini o‘tkazish",
+      "accounting.inventory.unlock": "Materiallar hisobi: ombor blokini yechish",
+      "accounting.periods.close": "Materiallar hisobi: oyni yopish, dalolatnomalar, eksport",
+      "accounting.reports.read": "Materiallar hisobi: registrlar va hisobotlar",
       "rbac.manage": "Rollar va huquqlar: o'zgartirish (faqat superadmin)",
       "rbac.view": "Rollar va huquqlar: ko'rish",
       "requests.create": "Ariza berish va uning uchun manzillarni olish",
@@ -4591,6 +4541,7 @@
       "requests.manage": "Arizalarni boshqarish: kategoriyani o'zgartirish, navbatchiga tayinlash, istalganini tahrirlash",
       "requests.own": "Muallifning o'z arizasi bilan amallari: yangisini bekor qilish, baholash",
       "requests.photos.attach": "Boshqaruv paneli: arizaga foto biriktirish tugmasi",
+      "requests.complete_no_visit": "Arizani «borilmasdan hal qilindi» deb yopish (fotosiz)",
       "requests.read_all": "Istalgan arizani ko'rish: kartochka va ro'yxat «o'zimniki/tayinlangan» cheklovisiz",
       "requests.problems": "Arizalar bo'yicha SI tahlilini ishga tushirish",
       "requests.stats": "Arizalar statistikasi",
@@ -4893,5 +4844,382 @@
     "phonesSummary": "egalar telefonlari: {{total}} hisob, xonadonlarga mos: {{linked}}",
     "phonesImported": "Egalar telefonlari yuklandi: {{total}} hisob, xonadonlarga mos: {{linked}}, o‘tkazib yuborilgan qatorlar: {{skipped}}",
     "importFailed": "Hisob egalarini yuklab bo‘lmadi"
+  },
+  "photoRules": {
+    "missing": {
+      "before": "Arizani «ishdan oldin» suratisiz bajarib bo‘lmaydi. Surat qo‘shib, qayta urinib ko‘ring.",
+      "after": "Arizani natija suratisiz bajarib bo‘lmaydi. Surat qo‘shib, qayta urinib ko‘ring.",
+      "both": "Arizani «ishdan oldin» va natija suratlarisiz bajarib bo‘lmaydi. Suratlarni qo‘shib, qayta urinib ko‘ring.",
+      "materials": "Materiallar kiritilgan — ularning suratini qo‘shing («Materiallar» → «Materiallar surati»)."
+    },
+    "duplicate": "Bu surat boshqa arizaga biriktirilgan. Yangisini oling.",
+    "change": {
+      "open": "Suratni o‘chirish yoki almashtirish",
+      "reasonPlaceholder": "Sabab — surat nega o‘chirilmoqda yoki almashtirilmoqda",
+      "remove": "O‘chirish",
+      "replace": "Almashtirish…",
+      "removed": "Surat o‘chirildi",
+      "replaced": "Surat almashtirildi",
+      "failed": "Suratni o‘zgartirib bo‘lmadi",
+      "not_allowed": "Bu suratni o‘zgartirib bo‘lmaydi",
+      "photo_not_found": "Surat topilmadi — kartochkani yangilang",
+      "invalid_status": "Ariza bajarilgan — suratni menejer o‘zgartiradi",
+      "last_required_photo": "Bu bajarilgan arizaning oxirgi majburiy surati — uni faqat almashtirish mumkin",
+      "photo_published": "Surat hisobotda e’lon qilingan — avval e’lonni olib tashlang",
+      "same_photo": "Bu o‘sha surat — boshqasini tanlang",
+      "media_unavailable": "Surat xizmati vaqtincha ishlamayapti — keyinroq urinib ko‘ring"
+    },
+    "uploadedByManager": "Menejer yuklagan",
+    "addBeforePhotos": "«Oldin» suratini qo‘shish",
+    "beforePhotosUploaded": "«Ishdan oldin» suratlari yuklandi",
+    "beforePhotosUploadFailed": "«Ishdan oldin» suratlarini yuklab bo‘lmadi",
+    "addMaterialsPhotos": "Materiallar suratini qo‘shish",
+    "materialsPhotosUploaded": "Materiallar suratlari yuklandi",
+    "materialsPhotosUploadFailed": "Materiallar suratlarini yuklab bo‘lmadi",
+    "photosNotUploaded": "№{{numbers}} surat(lar) yuklanmadi — ariza yopilmadi. Qayta yuboring."
+  },
+  "accounting": {
+    "title": "Materiallar hisobi",
+    "unavailable": "Materiallar hisobi mavjud emas",
+    "prepareMode": "Tayyorlash rejimi: ombor amallarisiz ma'lumotnomalar",
+    "tabs": {
+    "inventory": "Inventarizatsiya",
+    "forms": "Bosma shakllar",
+      "reports": "Hisobotlar",
+      "ledger": "Buxgalteriya",
+    "purchases": "Xaridlar",
+    "waste": "Qoldiqlar",
+      "stock": "Ombor",
+      "catalog": "Ma'lumotnoma",
+      "receipt": "Kirim",
+      "object": "Arizasiz",
+      "unresolved": "Tahlil"
+    },
+    "stockEmpty": "Ombor bo'sh",
+    "material": "Material",
+    "qty": "Miqdori",
+    "amount": "Summa",
+    "total": "Jami",
+    "materials": "Materiallar",
+    "categories": "Toifalar",
+    "category": "Toifa",
+    "suppliers": "Yetkazib beruvchilar",
+    "supplier": "Yetkazib beruvchi",
+    "unit": "O'lchov birligi",
+    "isInteger": "Donali",
+    "add": "Qo'shish",
+    "saved": "Saqlandi",
+    "docNumber": "Hujjat №",
+    "docDate": "Hujjat sanasi",
+    "addLine": "Yana qator",
+    "attach": "Yuk xati surati: {{count}}",
+    "uploading": "Yuklanmoqda…",
+    "postReceipt": "Kirimni o'tkazish",
+    "receiptPosted": "Kirim o'tkazildi",
+    "requestBlock": "Materiallar (hisob)",
+    "reverse": "storno",
+    "reverseReason": "Storno sababi",
+    "reversed": "Stornolandi",
+    "confirm": "ok",
+    "cancel": "bekor",
+    "costBearer": "Kim hisobidan:",
+    "bearer": {
+      "uk": "BK",
+      "resident": "aholi",
+      "contractor_warranty": "pudratchi (kafolat)"
+    },
+    "purchases": {
+      "list": "Xaridlar",
+      "empty": "Hozircha xaridlar yo‘q",
+      "needs": "Sotib olish kerak",
+      "noNeeds": "Taqchillik va «Xarid»dagi arizalar yo‘q",
+      "deficitLine": "{{qty}} {{unit}} yetishmaydi (omborda {{stock}}, minimum {{min}})",
+      "notInCatalog": "ma’lumotnomada yo‘q",
+      "ordered": "xaridga kiritilgan",
+      "create": "Xarid tuzish",
+      "stockUp": "Zaxiraga xarid",
+      "price": "Birlik narxi",
+      "save": "Saqlash",
+      "submit": "Tasdiqlashga",
+      "approve": "Tasdiqlash",
+      "return": "Qaytarish",
+      "close": "Yopish",
+      "export": "Yetkazib beruvchi uchun fayl",
+      "received": "qabul qilindi {{qty}}",
+      "returnReason": "Qaytarish sababi",
+      "forPurchase": "Xarid bo‘yicha",
+      "noPurchase": "Xaridsiz",
+      "status": {
+        "draft": "Qoralama",
+        "pending_approval": "Tasdiqlash kutilmoqda",
+        "approved": "Tasdiqlangan",
+        "closed": "Yopilgan"
+      },
+      "source": {
+        "request": "ariza",
+        "deficit": "taqchillik",
+        "stock_up": "zaxiraga"
+      }
+    },
+    "reports": {
+      "turnover": "Aylanma qaydnoma",
+      "consumption": "Materiallar sarfi",
+      "group": "Kesim",
+      "groups": {
+        "object": "Obyekt",
+        "executor": "Ijrochi",
+        "category": "Toifa",
+        "doc_type": "Hisobdan chiqarish turi"
+      },
+      "docTypes": {
+        "request": "Arizalar bo'yicha",
+        "object": "Arizasiz",
+        "waste": "Chiqindilar",
+        "shortage": "Kamomad"
+      },
+      "opening": "Boshida",
+      "in": "Kirim",
+      "out": "Chiqim",
+      "closing": "Oxirida",
+      "requests": "Arizalar",
+      "empty": "Davr uchun harakat yo'q",
+      "signals": {
+        "title": "Nazorat signallari",
+        "hint": "Arizani ko‘rib chiqish yoki usta bilan gaplashish uchun sabab, xulosa emas.",
+        "noMaterials": "Odatda materiallar bo‘ladigan joyda materialsiz",
+        "share": "toifada materiallar arizalarning {{pct}}% ida",
+        "aboveTypical": "Sarf odatdagidan yuqori (3 baravar va undan ko‘p)",
+        "typical": "odatda {{amount}}",
+        "byExecutor": "Ijrochilar bo‘yicha",
+        "wasteShare": "Chiqindilar",
+        "noPhotoShare": "Fotosiz (arizasiz)",
+        "none": "Yo‘q",
+        "similarPhotos": "Turli arizalarda o‘xshash fotosuratlar",
+        "photosUnavailable": "Foto xizmati javob bermadi",
+        "photosOff": "O‘xshash fotosuratlarni tekshirish o‘chirilgan",
+        "photosTruncated": "Bir qismi ko‘rsatildi — davrni qisqartiring",
+        "photoGroups": {
+          "before_photo": "oldin",
+          "completion_photo": "keyin",
+          "materials_photo": "materiallar"
+        }
+      }
+    },
+    "forms": {
+      "acts": "Hisobdan chiqarish dalolatnomalari",
+      "inventories": "Inventarizatsiyalar",
+      "notFound": "Hujjat topilmadi",
+      "print": "Chop etish",
+      "supplier": "Yetkazib beruvchi",
+      "inn": "STIR",
+      "invoice": "Yuk xati",
+      "warehouse": "Ombor",
+      "reversalOf": "Hujjat storno",
+      "reversal": "storno",
+      "material": "Material",
+      "unit": "O‘lch.",
+      "qty": "Miqdor",
+      "amount": "Summa",
+      "total": "Jami",
+      "date": "Sana",
+      "basis": "Asos",
+      "request": "Ariza",
+      "address": "Manzil",
+      "executor": "Ijrochi",
+      "period": "Davr",
+      "status": "Holat",
+      "fact": "Haqiqatda",
+      "book": "Hisob bo‘yicha",
+      "category": "Toifa",
+      "description": "Tavsif",
+      "executedAt": "Bajarildi",
+      "surplus": "Ortiqcha",
+      "shortage": "Kamomad",
+      "inventory": "Inventarizatsiya",
+      "title": {
+        "receipt": "Kirim orderi",
+        "request": "Ariza bo‘yicha materiallarni hisobdan chiqarish dalolatnomasi",
+        "summary": "Materiallarni hisobdan chiqarish yig‘ma dalolatnomasi",
+        "waste": "Chiqindilarni hisobdan chiqarish dalolatnomasi",
+        "inventory": "Inventarizatsiya ro‘yxati",
+        "compare": "Solishtirma qaydnoma"
+      },
+      "inventoryStatus": {
+        "counting": "qayta sanalmoqda",
+        "posted": "o‘tkazildi",
+        "aborted": "bekor qilindi"
+      },
+      "signer": {
+        "director": "Direktor",
+        "accountant": "Buxgalter",
+        "storekeeper": "Omborchi",
+        "engineer": "Muhandis",
+        "commission": "Komissiya a’zosi"
+      }
+    },
+    "ledger": {
+      "from": "Dan",
+      "to": "Gacha",
+      "account": "Hisob",
+      "views": {
+        "journal": "Provodkalar jurnali",
+        "card": "Hisob kartochkasi",
+        "balance": "Aylanma-saldo qaydnomasi",
+        "receipts": "Kirimlar (EHF)",
+        "rules": "Provodka qoidalari",
+        "periods": "Oyni yopish"
+      },
+      "date": "Sana",
+      "debit": "Dt",
+      "credit": "Kt",
+      "amount": "Summa",
+      "source": "Asos",
+      "reversal": "storno",
+      "opening": "Boshlang‘ich saldo",
+      "turnoverDebit": "Dt aylanmasi",
+      "turnoverCredit": "Kt aylanmasi",
+      "closing": "Yakuniy saldo",
+      "total": "Jami",
+      "empty": "Davr uchun provodkalar yo‘q",
+      "more": "Birinchi yozuvlar ko‘rsatilgan — davrni qisqartiring",
+      "periods": {
+        "month": "Oy",
+        "blockers": "Yopishga nima xalaqit beradi",
+        "ready": "To‘siq yo‘q — oyni yopish mumkin",
+        "close": "Oyni yopish",
+        "closed": "Oy yopildi",
+        "reopen": "Qayta ochish",
+        "reopened": "Oy qayta ochildi",
+        "reason": "Qayta ochish sababi",
+        "isClosed": "Oy yopilgan ({{by}}): uning sanasi bilan operatsiyalar taqiqlangan",
+        "reopenedBy": "{{at}}: {{by}} qayta ochdi — {{reason}}",
+        "blocker": {
+          "month_not_finished": "Oy hali tugamagan",
+          "previous_period_open": "Avval {{month}} oyini yoping",
+          "inventory_in_progress": "Inventarizatsiya o‘tkazilmoqda",
+          "k5_mismatch": "K5 solishtiruvi mos emas: provodkalar bo‘yicha {{ledger}}, partiyalar bo‘yicha {{stock}}",
+          "awaiting_stock": "«Omborni kutmoqda» arizalari: {{count}}",
+          "postings_unfinished": "Arizalar bo‘yicha tugallanmagan o‘tkazmalar: {{count}}",
+          "unresolved_lines": "«Ma’lumotnomada yo‘q» ajratilmagan pozitsiyalar: {{count}}"
+        }
+      },
+      "exports": {
+        "hint": "«PROFK Учёт» uchun fayl: u tomonda oy to‘liq almashtiriladi. Yangi versiya — faqat qayta ochilgandan keyin.",
+        "xlsx": "XLSX yuklab olish",
+        "version": "Versiya {{version}} — {{by}}, {{at}}"
+      },
+      "receipts": {
+        "number": "Hujjat raqami",
+        "supplier": "Yetkazib beruvchi",
+        "inn": "STIR",
+        "empty": "Davr uchun kirimlar yo‘q"
+      },
+      "operation": "Operatsiya",
+      "save": "Saqlash",
+      "saved": "Qoida saqlandi",
+      "rebuild": "Provodkalarni oydan boshlab qayta yig‘ish",
+      "rebuildHint": "Hisoblar o‘zgargach, provodkalarni birinchi ochiq oydan bugungacha qayta yig‘ing — summalar o‘zgarmaydi, faqat hisoblar.",
+      "rebuilt": "Provodkalar qayta yig‘ildi",
+      "ops": {
+        "receipt.purchase": "Yetkazib beruvchidan kirim",
+        "receipt.surplus": "Inventarizatsiya ortiqchasi",
+        "issue.request": "Ariza bo‘yicha hisobdan chiqarish",
+        "issue.object": "Uy / hovliga hisobdan chiqarish",
+        "issue.general": "BK umumiy xarajatlari",
+        "issue.waste": "Chiqindilar",
+        "issue.shortage": "Inventarizatsiya kamomadi"
+      }
+    },
+    "inventory": {
+      "start": "Inventarizatsiyani boshlash",
+      "startHint": "Ombor bloklanadi: qaydnoma o‘tkazilgunga qadar kirim va chiqim yopiq. Ustalarni olganlarini arizalarga kiritishga ogohlantiring.",
+      "started": "Inventarizatsiya boshlandi, ombor bloklandi",
+      "sheet": "Qaydnoma №{{id}}",
+      "locked": "Ombor bloklangan. Materialli «Tayyor» blok olingandan so‘ng o‘zi yopiladi.",
+      "book": "Hisob",
+      "inRequests": "Arizalarda",
+      "fact": "Haqiqiy",
+      "diff": "Farq",
+      "surplus": "Ortiqcha",
+      "surplusPost": "Kirim qilish",
+      "surplusIgnore": "Eski zaxira — hisobga olinmasin",
+      "price": "Birlik narxi",
+      "saveFacts": "Haqiqiyni saqlash",
+      "post": "Qaydnomani o‘tkazish",
+      "posted": "Qaydnoma o‘tkazildi, ombor ochiq",
+      "abort": "Blokni olib tashlash",
+      "abortReason": "Sababi",
+      "aborted": "Blok olindi, qaydnoma bekor qilindi",
+      "status": {
+        "counting": "Sanoq ketmoqda",
+        "posted": "O‘tkazilgan",
+        "aborted": "Bekor qilingan"
+      }
+    },
+    "lineKind": {
+      "need": "sotib olish kerak"
+    },
+    "lineState": {
+    "waste_pending": "qoldiq, tekshiruvda",
+    "waste_posted": "qoldiq, hisobdan chiqarildi",
+      "draft": "qoralama",
+      "posting": "hisobdan chiqarilmoqda",
+      "posted": "hisobdan chiqarildi",
+      "unresolved": "ma'lumotnomada yo'q",
+      "rejected": "rad etildi",
+      "old_stock": "eski zaxiralardan"
+    },
+    "errors": {
+      "generic": "Hisob amalini bajarib bo'lmadi",
+      "upload": "Suratni yuklab bo'lmadi",
+      "codes": {
+        "insufficient_stock": "Omborda qoldiq yetarli emas",
+        "already_resolved": "Pozitsiya allaqachon tahlil qilingan",
+        "material_not_found": "Material topilmadi",
+        "material_required": "Materialni tanlang",
+        "integer_qty_required": "Donali material — faqat butun son",
+        "invalid_qty": "Miqdor noto'g'ri",
+        "accounting_unavailable": "Hisob xizmati mavjud emas",
+        "accounting_not_live": "Hisob ish rejimida emas",
+        "cost_bearer_locked": "Materiallar hisobdan chiqarilgan — to'lovchini o'zgartirib bo'lmaydi",
+        "posting_in_progress": "Hisobdan chiqarilmoqda, keyinroq urinib ko'ring",
+        "backdate_not_allowed": "O'tgan sana bilan yoki suratsiz hisobdan chiqarishga huquq yo'q",
+        "op_date_in_future": "Sana kelajakda bo'lishi mumkin emas",
+        "period_closed": "Oy yopilgan",
+        "warehouse_locked": "Omborda inventarizatsiya",
+        "posting_conflict": "Boshqa mazmun bilan takror — sahifani yangilang",
+        "not_found": "Topilmadi",
+        "executed_at_missing": "Arizada bajarilgan sana yo'q — hisobdan chiqarib bo'lmaydi",
+        "posting_result_invalid": "Hisob xizmati kutilmagan javob qaytardi",
+        "duplicate_photo": "Bu surat allaqachon ish surati sifatida yuklangan — hujjatni qaytadan suratga oling",
+        "media_unavailable": "Suratlar ombori vaqtincha ishlamayapti — keyinroq urinib ko‘ring",
+        "attachment_too_large": "Fayl 8 MB dan katta",
+        "unsupported_attachment_type": "JPEG yoki PNG surat kerak"
+      }
+    },
+    "removeLine": "Qatorni olib tashlash",
+    "request": "ariza",
+    "unresolvedEmpty": "Tahlil qilinmagan pozitsiyalar yo'q",
+    "wasteEmpty": "Tekshiruvdagi qoldiqlar yo'q",
+    "wasteConfirm": "Chiqindiga hisobdan chiqarish",
+    "wasteReject": "Rad etish",
+    "wasteDecided": "Qoldiq bo'yicha qaror saqlandi",
+    "wastePhoto": "Qoldiq surati",
+    "resolveMaterial": "Hisobdan chiqarish",
+    "resolveOldStock": "Eski zaxiralardan",
+    "resolveReject": "Rad etish",
+    "resolved": "Pozitsiya tahlil qilindi",
+    "objectKind": "Obyekt",
+    "objectKinds": {
+      "general": "BK umumiy xarajatlari",
+      "building": "Uy",
+      "yard": "Hovli"
+    },
+    "opDate": "Hisobdan chiqarish sanasi",
+    "reason": "Hisobdan chiqarish sababi",
+    "attachPhoto": "Surat: {{count}}",
+    "noPhotoReason": "Nega surat yo'q",
+    "postObjectIssue": "Hisobdan chiqarish",
+    "objectIssued": "Hisobdan chiqarish o'tkazildi"
   }
 }

@@ -1,4 +1,5 @@
 import axios from 'axios'
+import { photosRequiredMessage } from './photosRequired'
 
 /**
  * A9-P3-20: ЕДИНЫЙ разбор `detail` ответа API (дашборд, TWA — twa/utils/errors.ts
@@ -66,6 +67,8 @@ export function apiErrorStatus(error: unknown): number | null {
  * payload'ы (≥200) и не-axios ошибки → fallback.
  */
 export function safeErrorMessage(error: unknown, fallback: string): string {
+  const photos = photosRequiredMessage(error)
+  if (photos) return photos
   if (axios.isAxiosError(error)) {
     const detail = apiErrorDetail(error)
     if (detail && detail.length < 200) {

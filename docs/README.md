@@ -43,7 +43,8 @@
 - [tech/PAYMENT_CONTROL.md](tech/PAYMENT_CONTROL.md) — контроль платежей
 - [tech/MEDIA_SERVICE.md](tech/MEDIA_SERVICE.md) — media-service: эндпоинты, потребители, ручной поиск фото через VPN
 - [tech/openapi.json](tech/openapi.json) — снапшот OpenAPI `/api/v2/*`
-- [MATERIALS_MODULE.md](MATERIALS_MODULE.md) — модуль «Склад материалов» (FIFO)
+- [tech/ACCOUNTING.md](tech/ACCOUNTING.md) — учёт материалов («Материалы v2»): `accounting_service/`, панель учёта, корзина мастера
+- [MATERIALS_MODULE.md](MATERIALS_MODULE.md) — бывший «Склад материалов» v1 (FIFO): из кода удалён, таблицы живут до шага 2.8b
 - [ELEVATORS_MODULE.md](ELEVATORS_MODULE.md) — модуль «Лифты»
 - [CLEANING_MODULE.md](CLEANING_MODULE.md) — модуль «Уборка»: план, фото, нагрузка в этажах и м²
 - [PASSPORT_MODULE.md](PASSPORT_MODULE.md) — модуль «Паспорт дома» (форма №3824); соответствие полей — [PASSPORT_FORM_MAPPING.md](PASSPORT_FORM_MAPPING.md)

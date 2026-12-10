@@ -3,7 +3,7 @@
 import json
 
 from aiogram import F
-from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup
+from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
 from aiogram.exceptions import TelegramBadRequest
 from aiogram.fsm.context import FSMContext
 from sqlalchemy.orm import Session
@@ -20,6 +20,8 @@ from uk_management_bot.services.request_service import RequestService
 
 # Localization imports - TASK 17 Phase 2
 from uk_management_bot.utils.helpers import get_text, get_user_language
+from uk_management_bot.config.settings import settings
+from uk_management_bot.utils.twa_links import executor_task_url
 from uk_management_bot.utils.auth_helpers import parse_roles_safe
 from uk_management_bot.services.request_access import has_request_access_sync
 from uk_management_bot.utils.specializations import parse_specializations
@@ -289,8 +291,11 @@ async def handle_view_request(callback: CallbackQuery, state: FSMContext):
                 materials_text = get_text("request_status.keyboards.materials", language=lang) or "📦 Материалы"
                 rows.append([InlineKeyboardButton(text=complete_text, callback_data=f"executor_complete_{request.request_number}")])
                 rows.append([InlineKeyboardButton(text=purchase_text, callback_data=f"executor_purchase_{request.request_number}")])
-                # Складской учёт: списание материалов на заявку (FSM matissue_*)
-                rows.append([InlineKeyboardButton(text=materials_text, callback_data=f"matissue_start_{request.request_number}")])
+                # Материалы v2 (2.5): корзина мастера — в карточке TWA (черновик, обрезки, фото).
+                materials_url = (executor_task_url(request.request_number)
+                                 if settings.ACCOUNTING_MODE == "live" else None)
+                if materials_url:
+                    rows.append([InlineKeyboardButton(text=materials_text, web_app=WebAppInfo(url=materials_url))])
             elif request.status == "Закуп":
                 back_to_work_text = get_text("buttons.back_to_work", language=lang) or "🔄 Вернуть в работу"
                 rows.append([InlineKeyboardButton(text=back_to_work_text, callback_data=f"executor_work_{request.request_number}")])

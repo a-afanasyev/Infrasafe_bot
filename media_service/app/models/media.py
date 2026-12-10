@@ -10,6 +10,10 @@ from typing import List
 
 Base = declarative_base()
 
+# «Живая» запись для контроля повторов: всё, кроме архива и удалённого.
+# archiving/deleting входят — переход может откатиться обратно в active.
+_LIVE_HASH_PREDICATE = "content_sha256 IS NOT NULL AND status NOT IN ('archived', 'deleted')"
+
 
 class MediaFile(Base):
     """Метаданные медиа-файлов в Telegram каналах"""
@@ -22,6 +26,16 @@ class MediaFile(Base):
             "ix_media_files_publication_locked",
             "publication_locked",
             postgresql_where=text("publication_locked"),
+        ),
+        # Контроль повторов фото работ (migrations/0003_content_sha256.sql): один
+        # и тот же файл — одна живая запись. Хэш пишется только фото работ и
+        # только при включённой проверке, остальные строки — NULL и вне индекса.
+        Index(
+            "uq_media_files_content_sha256_live",
+            "content_sha256",
+            unique=True,
+            postgresql_where=text(_LIVE_HASH_PREDICATE),
+            sqlite_where=text(_LIVE_HASH_PREDICATE),
         ),
     )
 
@@ -38,6 +52,10 @@ class MediaFile(Base):
     original_filename = Column(String(255), nullable=True)
     file_size = Column(Integer, nullable=True)       # Размер в байтах
     mime_type = Column(String(100), nullable=True)   # image/jpeg, video/mp4
+    # SHA-256 загруженных байтов (hex) — контроль повторов фото работ (N12).
+    content_sha256 = Column(String(64), nullable=True)
+    # dHash 64 бита (migrations/0004) — похожие фото в разных заявках, только сигнал (5.2).
+    content_phash = Column(BigInteger, nullable=True)
 
     # === CONTENT METADATA ===
     title = Column(String(255), nullable=True)       # Заголовок файла

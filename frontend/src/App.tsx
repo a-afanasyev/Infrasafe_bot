@@ -47,9 +47,7 @@ const AccessControlPage = lazy(() => import('./pages/access/AccessControlPage'))
 const AccessHistoryPage = lazy(() => import('./pages/access/AccessHistoryPage'))
 const AccessDatabasePage = lazy(() => import('./pages/access/AccessDatabasePage'))
 const AccessEquipmentPage = lazy(() => import('./pages/access/AccessEquipmentPage'))
-// Складской учёт материалов (приход/расход по заявкам). Гард — materials.manage.
 const PaymentControlPage = lazy(() => import('./pages/PaymentControlPage'))
-const MaterialsPage = lazy(() => import('./pages/materials/MaterialsPage'))
 // Нативный раздел «Учёт ресурсов УК» (портируемый модуль). DARK за build-флагом
 // VITE_RESOURCES_ENABLED — пока партнёрский edge не проксирует resource-api.
 const ResourceAccountingSection = lazy(() => import('./pages/ResourceAccountingSection'))
@@ -88,6 +86,10 @@ const CLEANING_ENABLED = import.meta.env.VITE_CLEANING_ENABLED === 'true'
 const PassportListPage = lazy(() => import('./pages/passport/PassportListPage'))
 const PassportHousePage = lazy(() => import('./pages/passport/PassportHousePage'))
 const PASSPORT_ENABLED = import.meta.env.VITE_PASSPORT_ENABLED === 'true'
+// Учёт материалов («Материалы v2»). DARK за VITE_ACCOUNTING_ENABLED (backend ACCOUNTING_MODE=off → 404).
+const ACCOUNTING_ENABLED = import.meta.env.VITE_ACCOUNTING_ENABLED === 'true'
+const AccountingPage = lazy(() => import('./pages/accounting/AccountingPage'))
+const AccountingPrintPage = lazy(() => import('./pages/accounting/PrintPage'))
 
 // Мониторинг отключений (очередь новостей + настройки). DARK за
 // VITE_NEWS_WATCH_ENABLED (согласованно с backend NEWS_WATCH_ENABLED → 404).
@@ -118,7 +120,12 @@ export function ProtectedRoute({ children, action }: ProtectedRouteProps) {
     if (action !== 'callcenter.use' && isDispatcherOnly(user?.actions)) return <Navigate to="/dispatch" replace />
     // Инспектор: дашборда нет, но паспорта домов он читает — его раздел там.
     const toPassports = PASSPORT_ENABLED && action !== 'passport.read' && hasAction(user?.actions, 'passport.read')
-    return <Navigate to={toPassports ? '/dashboard/passports' : '/home'} replace />
+    if (toPassports) return <Navigate to="/dashboard/passports" replace />
+    // В дашборд вход есть, а раздела нет (инженер на «Адресах») — назад на доску.
+    if (action !== 'dashboard.use' && hasAction(user?.actions, 'dashboard.use')) return <Navigate to="/dashboard" replace />
+    // Кладовщик/бухгалтер: дашборда нет — их раздел учётная панель.
+    const toAccounting = ACCOUNTING_ENABLED && action !== 'accounting.panel' && hasAction(user?.actions, 'accounting.panel')
+    return <Navigate to={toAccounting ? '/dashboard/accounting' : '/home'} replace />
   }
   return <>{children}</>
 }
@@ -180,8 +187,6 @@ export default function App() {
                 <Route path="employees" element={<ActionRoute action="staff.manage"><PageErrorBoundary><EmployeesPage /></PageErrorBoundary></ActionRoute>} />
                 <Route path="employees/:id" element={<ActionRoute action="staff.manage"><PageErrorBoundary><EmployeeDetailPage /></PageErrorBoundary></ActionRoute>} />
                 <Route path="templates" element={<ActionRoute action="shifts.manage"><PageErrorBoundary><TemplatesPage /></PageErrorBoundary></ActionRoute>} />
-                <Route path="payment-control" element={<ActionRoute action="payments.manage"><PageErrorBoundary><PaymentControlPage /></PageErrorBoundary></ActionRoute>} />
-                <Route path="addresses" element={<ActionRoute action="addresses.manage"><PageErrorBoundary><AddressesPage /></PageErrorBoundary></ActionRoute>} />
                 <Route path="residents" element={<ActionRoute action="residents.manage"><PageErrorBoundary><ResidentsPage /></PageErrorBoundary></ActionRoute>} />
                 <Route path="residents/:id" element={<ActionRoute action="residents.manage"><PageErrorBoundary><ResidentDetailPage /></PageErrorBoundary></ActionRoute>} />
                 {/* Group Intake: реестр ТГ-групп (как residents — пункт меню
@@ -230,12 +235,6 @@ export default function App() {
                 <Route index element={<PageErrorBoundary><RolesPage /></PageErrorBoundary>} />
               </Route>
 
-              {/* Складской учёт материалов: номенклатура, остатки, журнал
-                  операций, «на закуп». Гард — materials.manage. */}
-              <Route path="/dashboard/materials" element={<ProtectedRoute action="materials.manage"><DashboardLayout /></ProtectedRoute>}>
-                <Route index element={<PageErrorBoundary><MaterialsPage /></PageErrorBoundary>} />
-              </Route>
-
               {/* Лифты: реестр/карточка/форма/календарь — отдельный route group,
                   т.к. общий /dashboard пускает только admin/manager, а реестр
                   читает и executor (elevators.read). Конфиг — только
@@ -257,6 +256,24 @@ export default function App() {
                   <Route path="control" element={<PageErrorBoundary><CleaningControlPage /></PageErrorBoundary>} />
                   <Route path="tasks/:id" element={<PageErrorBoundary><CleaningTaskPage /></PageErrorBoundary>} />
                 </Route>
+              )}
+              {/* Платежи и адреса: отдельные group — бухгалтер читает их без dashboard.use (4.5);
+                  правка внутри страниц — по *.manage. */}
+              <Route path="/dashboard/payment-control" element={<ProtectedRoute action="payments.read"><DashboardLayout /></ProtectedRoute>}>
+                <Route index element={<PageErrorBoundary><PaymentControlPage /></PageErrorBoundary>} />
+              </Route>
+              <Route path="/dashboard/addresses" element={<ProtectedRoute action="addresses.apartments.read"><DashboardLayout /></ProtectedRoute>}>
+                <Route index element={<PageErrorBoundary><AddressesPage /></PageErrorBoundary>} />
+              </Route>
+              {/* Учётная панель: отдельный group — кладовщик и бухгалтер без dashboard.use. */}
+              {ACCOUNTING_ENABLED && (
+                <Route path="/dashboard/accounting" element={<ProtectedRoute action="accounting.panel"><DashboardLayout /></ProtectedRoute>}>
+                  <Route index element={<PageErrorBoundary><AccountingPage /></PageErrorBoundary>} />
+                </Route>
+              )}
+              {/* Печатные формы учёта (4.4): без меню — лист под печать из браузера. */}
+              {ACCOUNTING_ENABLED && (
+                <Route path="/dashboard/accounting/print" element={<ProtectedRoute action="accounting.stock.read"><PageErrorBoundary><AccountingPrintPage /></PageErrorBoundary></ProtectedRoute>} />
               )}
               {/* Паспорта домов: отдельный group — инспектор читает без dashboard.use. */}
               {PASSPORT_ENABLED && (

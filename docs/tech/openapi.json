@@ -69,6 +69,55 @@
         "title": "AccountOwnersSummaryOut",
         "type": "object"
       },
+      "AccountingStatusOut": {
+        "properties": {
+          "ledger": {
+            "default": false,
+            "title": "Ledger",
+            "type": "boolean"
+          },
+          "mode": {
+            "enum": [
+              "prepare",
+              "live"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "service": {
+            "enum": [
+              "ok",
+              "unavailable"
+            ],
+            "title": "Service",
+            "type": "string"
+          },
+          "signers": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                }
+              ]
+            },
+            "default": {},
+            "title": "Signers",
+            "type": "object"
+          }
+        },
+        "required": [
+          "mode",
+          "service"
+        ],
+        "title": "AccountingStatusOut",
+        "type": "object"
+      },
       "ActionOut": {
         "properties": {
           "approved_only": {
@@ -328,111 +377,6 @@
           "repeats"
         ],
         "title": "AddressesOut",
-        "type": "object"
-      },
-      "AdjustmentCreate": {
-        "description": "Два взаимоисключающих режима: инвентаризация (qty обязателен) или\nсторно (qty запрещён — объём берётся из исходной операции).",
-        "properties": {
-          "direction": {
-            "enum": [
-              "surplus",
-              "shortage"
-            ],
-            "title": "Direction",
-            "type": "string"
-          },
-          "material_id": {
-            "title": "Material Id",
-            "type": "integer"
-          },
-          "qty": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Qty"
-          },
-          "reason": {
-            "title": "Reason",
-            "type": "string"
-          },
-          "reversal_of_issue_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Reversal Of Issue Id"
-          },
-          "reversal_of_receipt_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Reversal Of Receipt Id"
-          },
-          "unit_price": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Unit Price"
-          }
-        },
-        "required": [
-          "material_id",
-          "direction",
-          "reason"
-        ],
-        "title": "AdjustmentCreate",
-        "type": "object"
-      },
-      "AdjustmentOut": {
-        "description": "Результат корректировки: созданные операции (сторно расхода может\nсоздать несколько партий — по одной на каждую цену исходных аллокаций).",
-        "properties": {
-          "issue": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/IssueCard"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "receipts": {
-            "default": [],
-            "items": {
-              "$ref": "#/components/schemas/ReceiptCard"
-            },
-            "title": "Receipts",
-            "type": "array"
-          }
-        },
-        "title": "AdjustmentOut",
         "type": "object"
       },
       "AiBreakerStatus": {
@@ -1320,6 +1264,61 @@
         "title": "Body_add_before_photo_api_v2_requests__request_number__before_photo_post",
         "type": "object"
       },
+      "Body_add_materials_photo_api_v2_requests__request_number__materials_photo_post": {
+        "properties": {
+          "idempotency_key": {
+            "description": "UUID попытки; повтор с ним же безопасен",
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "photo": {
+            "contentMediaType": "application/octet-stream",
+            "description": "Фото израсходованных материалов: JPEG/PNG, до 8 МиБ",
+            "title": "Photo",
+            "type": "string"
+          }
+        },
+        "required": [
+          "photo",
+          "idempotency_key"
+        ],
+        "title": "Body_add_materials_photo_api_v2_requests__request_number__materials_photo_post",
+        "type": "object"
+      },
+      "Body_add_request_waste_api_v2_requests__request_number__materials_waste_post": {
+        "properties": {
+          "idempotency_key": {
+            "maxLength": 64,
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "material_id": {
+            "exclusiveMaximum": 2147483648.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Material Id",
+            "type": "integer"
+          },
+          "photo": {
+            "contentMediaType": "application/octet-stream",
+            "description": "Фото обрезка: JPEG/PNG, до 8 МиБ",
+            "title": "Photo",
+            "type": "string"
+          },
+          "qty": {
+            "maxLength": 20,
+            "title": "Qty",
+            "type": "string"
+          }
+        },
+        "required": [
+          "material_id",
+          "qty",
+          "idempotency_key",
+          "photo"
+        ],
+        "title": "Body_add_request_waste_api_v2_requests__request_number__materials_waste_post",
+        "type": "object"
+      },
       "Body_complete_request_api_v2_requests__request_number__complete_post": {
         "properties": {
           "idempotency_key": {
@@ -1443,6 +1442,42 @@
           "request_number"
         ],
         "title": "Body_proxy_media_upload_api_v2_media_upload_post",
+        "type": "object"
+      },
+      "Body_replace_photo_api_v2_requests__request_number__photos__media_id__put": {
+        "properties": {
+          "photo": {
+            "contentMediaType": "application/octet-stream",
+            "description": "Новое фото: JPEG/PNG, до 8 МиБ",
+            "title": "Photo",
+            "type": "string"
+          },
+          "reason": {
+            "maxLength": 255,
+            "minLength": 3,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "photo",
+          "reason"
+        ],
+        "title": "Body_replace_photo_api_v2_requests__request_number__photos__media_id__put",
+        "type": "object"
+      },
+      "Body_upload_attachment_api_v2_accounting_attachments_post": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_upload_attachment_api_v2_accounting_attachments_post",
         "type": "object"
       },
       "Body_upload_photo_api_v2_cleaning_tasks__task_id__photos_post": {
@@ -2186,6 +2221,27 @@
           "can_reassign"
         ],
         "title": "CategoryChangeOut",
+        "type": "object"
+      },
+      "CategoryIn": {
+        "properties": {
+          "account_code": {
+            "default": "1010",
+            "pattern": "^\\d{4}$",
+            "title": "Account Code",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "CategoryIn",
         "type": "object"
       },
       "CategoryReturnsOut": {
@@ -3999,6 +4055,37 @@
           "emergency"
         ],
         "title": "ContactsCfgIn",
+        "type": "object"
+      },
+      "CostBearerIn": {
+        "properties": {
+          "cost_bearer": {
+            "enum": [
+              "uk",
+              "resident",
+              "contractor_warranty"
+            ],
+            "title": "Cost Bearer",
+            "type": "string"
+          }
+        },
+        "required": [
+          "cost_bearer"
+        ],
+        "title": "CostBearerIn",
+        "type": "object"
+      },
+      "CostBearerOut": {
+        "properties": {
+          "cost_bearer": {
+            "title": "Cost Bearer",
+            "type": "string"
+          }
+        },
+        "required": [
+          "cost_bearer"
+        ],
+        "title": "CostBearerOut",
         "type": "object"
       },
       "CostsOut": {
@@ -7192,6 +7279,77 @@
         "title": "ExecutorRow",
         "type": "object"
       },
+      "ExportIn": {
+        "properties": {
+          "format": {
+            "default": "xlsx",
+            "enum": [
+              "xlsx",
+              "json"
+            ],
+            "title": "Format",
+            "type": "string"
+          },
+          "month": {
+            "format": "date",
+            "title": "Month",
+            "type": "string"
+          }
+        },
+        "required": [
+          "month"
+        ],
+        "title": "ExportIn",
+        "type": "object"
+      },
+      "FactIn": {
+        "properties": {
+          "material_id": {
+            "exclusiveMaximum": 2147483648.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Material Id",
+            "type": "integer"
+          },
+          "qty_fact": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Qty Fact"
+          }
+        },
+        "required": [
+          "material_id"
+        ],
+        "title": "FactIn",
+        "type": "object"
+      },
+      "FactsIn": {
+        "properties": {
+          "facts": {
+            "items": {
+              "$ref": "#/components/schemas/FactIn"
+            },
+            "maxItems": 2000,
+            "minItems": 1,
+            "title": "Facts",
+            "type": "array"
+          }
+        },
+        "required": [
+          "facts"
+        ],
+        "title": "FactsIn",
+        "type": "object"
+      },
       "FeedbackDetailOut": {
         "properties": {
           "author_name": {
@@ -7438,7 +7596,9 @@
           "request_document",
           "completion_photo",
           "completion_video",
-          "completion_document"
+          "completion_document",
+          "before_photo",
+          "materials_photo"
         ],
         "title": "FileCategories",
         "type": "string"
@@ -7750,161 +7910,18 @@
         "title": "InboxOut",
         "type": "object"
       },
-      "IssueCard": {
+      "InventoryPostIn": {
         "properties": {
-          "created_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Created At"
-          },
-          "created_by": {
-            "title": "Created By",
-            "type": "integer"
-          },
-          "doc_type": {
-            "title": "Doc Type",
-            "type": "string"
-          },
-          "id": {
-            "title": "Id",
-            "type": "integer"
-          },
-          "is_reversed": {
-            "default": false,
-            "title": "Is Reversed",
-            "type": "boolean"
-          },
-          "material_id": {
-            "title": "Material Id",
-            "type": "integer"
-          },
-          "material_name": {
-            "title": "Material Name",
-            "type": "string"
-          },
-          "qty": {
-            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
-            "title": "Qty",
-            "type": "string"
-          },
-          "reason": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Reason"
-          },
-          "request_number": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Request Number"
-          },
-          "reversal_of_receipt_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Reversal Of Receipt Id"
-          },
-          "total_cost": {
-            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
-            "title": "Total Cost",
-            "type": "string"
-          },
-          "unit": {
-            "title": "Unit",
-            "type": "string"
+          "decisions": {
+            "items": {
+              "$ref": "#/components/schemas/SurplusDecisionIn"
+            },
+            "maxItems": 2000,
+            "title": "Decisions",
+            "type": "array"
           }
         },
-        "required": [
-          "id",
-          "material_id",
-          "doc_type",
-          "qty",
-          "total_cost",
-          "material_name",
-          "unit",
-          "created_by"
-        ],
-        "title": "IssueCard",
-        "type": "object"
-      },
-      "IssueCreate": {
-        "properties": {
-          "doc_type": {
-            "enum": [
-              "request",
-              "household"
-            ],
-            "title": "Doc Type",
-            "type": "string"
-          },
-          "material_id": {
-            "title": "Material Id",
-            "type": "integer"
-          },
-          "qty": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
-                "type": "string"
-              }
-            ],
-            "title": "Qty"
-          },
-          "reason": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Reason"
-          },
-          "request_number": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Request Number"
-          }
-        },
-        "required": [
-          "material_id",
-          "qty",
-          "doc_type"
-        ],
-        "title": "IssueCreate",
+        "title": "InventoryPostIn",
         "type": "object"
       },
       "KanbanColumn": {
@@ -8161,19 +8178,171 @@
         "title": "MFARequiredResponse",
         "type": "object"
       },
-      "MaterialCard": {
+      "MaterialIn": {
         "properties": {
-          "category": {
+          "category_id": {
+            "exclusiveMaximum": 2147483648.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Category Id",
+            "type": "integer"
+          },
+          "is_active": {
+            "default": true,
+            "title": "Is Active",
+            "type": "boolean"
+          },
+          "is_integer": {
+            "default": false,
+            "title": "Is Integer",
+            "type": "boolean"
+          },
+          "min_stock": {
             "anyOf": [
               {
+                "maximum": 999999999.999,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
                 "type": "string"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Category"
+            "title": "Min Stock"
           },
+          "name": {
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "name_uz": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name Uz"
+          },
+          "purchase_factor": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 999999.999,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              }
+            ],
+            "default": "1",
+            "title": "Purchase Factor"
+          },
+          "purchase_unit": {
+            "anyOf": [
+              {
+                "maxLength": 30,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Purchase Unit"
+          },
+          "sku": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sku"
+          },
+          "unit": {
+            "maxLength": 30,
+            "minLength": 1,
+            "title": "Unit",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "category_id",
+          "unit"
+        ],
+        "title": "MaterialIn",
+        "type": "object"
+      },
+      "MaterialLineIn": {
+        "properties": {
+          "kind": {
+            "default": "used",
+            "enum": [
+              "used",
+              "need"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "material_id": {
+            "anyOf": [
+              {
+                "exclusiveMaximum": 2147483648.0,
+                "exclusiveMinimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Material Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "qty": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              }
+            ],
+            "title": "Qty"
+          }
+        },
+        "required": [
+          "qty"
+        ],
+        "title": "MaterialLineIn",
+        "type": "object"
+      },
+      "MaterialLinePublic": {
+        "description": "Строка материалов заявки без денег — видна мастеру, менеджеру, жителю.",
+        "properties": {
           "created_at": {
             "anyOf": [
               {
@@ -8186,25 +8355,78 @@
             ],
             "title": "Created At"
           },
-          "id": {
-            "title": "Id",
-            "type": "integer"
+          "kind": {
+            "title": "Kind",
+            "type": "string"
           },
-          "is_active": {
-            "title": "Is Active",
-            "type": "boolean"
+          "line_id": {
+            "title": "Line Id",
+            "type": "string"
           },
-          "min_stock": {
+          "material_id": {
             "anyOf": [
               {
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Material Id"
+          },
+          "material_name": {
+            "title": "Material Name",
+            "type": "string"
+          },
+          "qty": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Qty",
+            "type": "string"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          },
+          "unit": {
+            "anyOf": [
+              {
                 "type": "string"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Min Stock"
+            "title": "Unit"
+          }
+        },
+        "required": [
+          "line_id",
+          "kind",
+          "material_id",
+          "material_name",
+          "unit",
+          "qty",
+          "state",
+          "created_at"
+        ],
+        "title": "MaterialLinePublic",
+        "type": "object"
+      },
+      "MaterialPublic": {
+        "description": "Позиция каталога для мастера: название, единица, свободный остаток.",
+        "properties": {
+          "free_qty": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Free Qty",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "is_integer": {
+            "title": "Is Integer",
+            "type": "boolean"
           },
           "name": {
             "title": "Name",
@@ -8219,118 +8441,10 @@
           "id",
           "name",
           "unit",
-          "is_active"
+          "is_integer",
+          "free_qty"
         ],
-        "title": "MaterialCard",
-        "type": "object"
-      },
-      "MaterialCreate": {
-        "properties": {
-          "category": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Category"
-          },
-          "min_stock": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Min Stock"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "unit": {
-            "title": "Unit",
-            "type": "string"
-          }
-        },
-        "required": [
-          "name",
-          "unit"
-        ],
-        "title": "MaterialCreate",
-        "type": "object"
-      },
-      "MaterialUpdate": {
-        "properties": {
-          "category": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Category"
-          },
-          "is_active": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Is Active"
-          },
-          "min_stock": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Min Stock"
-          },
-          "name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Name"
-          },
-          "unit": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Unit"
-          }
-        },
-        "title": "MaterialUpdate",
+        "title": "MaterialPublic",
         "type": "object"
       },
       "MeterEntryToggleRequest": {
@@ -8681,6 +8795,20 @@
           }
         },
         "title": "MonitoredGroupUpdate",
+        "type": "object"
+      },
+      "MonthIn": {
+        "properties": {
+          "month": {
+            "format": "date",
+            "title": "Month",
+            "type": "string"
+          }
+        },
+        "required": [
+          "month"
+        ],
+        "title": "MonthIn",
         "type": "object"
       },
       "NewsItemOut": {
@@ -9716,6 +9844,141 @@
         "title": "NoticesOut",
         "type": "object"
       },
+      "ObjectIssueIn": {
+        "properties": {
+          "building_name": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Building Name"
+          },
+          "client_key": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Key"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/ObjectIssueLineIn"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Lines",
+            "type": "array"
+          },
+          "no_photo_reason": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "No Photo Reason"
+          },
+          "object_kind": {
+            "enum": [
+              "building",
+              "yard",
+              "general"
+            ],
+            "title": "Object Kind",
+            "type": "string"
+          },
+          "op_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Op Date"
+          },
+          "photo_media_ids": {
+            "items": {
+              "exclusiveMaximum": 2147483648.0,
+              "exclusiveMinimum": 0.0,
+              "type": "integer"
+            },
+            "maxItems": 20,
+            "title": "Photo Media Ids",
+            "type": "array"
+          },
+          "reason": {
+            "maxLength": 2000,
+            "minLength": 3,
+            "title": "Reason",
+            "type": "string"
+          },
+          "yard_name": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Yard Name"
+          }
+        },
+        "required": [
+          "object_kind",
+          "reason",
+          "lines"
+        ],
+        "title": "ObjectIssueIn",
+        "type": "object"
+      },
+      "ObjectIssueLineIn": {
+        "properties": {
+          "material_id": {
+            "exclusiveMaximum": 2147483648.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Material Id",
+            "type": "integer"
+          },
+          "qty": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 999999.999,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              }
+            ],
+            "title": "Qty"
+          }
+        },
+        "required": [
+          "material_id",
+          "qty"
+        ],
+        "title": "ObjectIssueLineIn",
+        "type": "object"
+      },
       "OfficialReportIn": {
         "additionalProperties": false,
         "properties": {
@@ -9776,41 +10039,6 @@
         "title": "OfficialReportIn",
         "type": "object"
       },
-      "OpenPurchaseRequest": {
-        "properties": {
-          "executor_name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Executor Name"
-          },
-          "request_number": {
-            "title": "Request Number",
-            "type": "string"
-          },
-          "requested_materials": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Requested Materials"
-          }
-        },
-        "required": [
-          "request_number"
-        ],
-        "title": "OpenPurchaseRequest",
-        "type": "object"
-      },
       "OpenRequestOut": {
         "properties": {
           "age_days": {
@@ -9867,131 +10095,6 @@
           "age_days"
         ],
         "title": "OpenRequestOut",
-        "type": "object"
-      },
-      "OperationRow": {
-        "properties": {
-          "amount": {
-            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
-            "title": "Amount",
-            "type": "string"
-          },
-          "created_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Created At"
-          },
-          "created_by": {
-            "title": "Created By",
-            "type": "integer"
-          },
-          "doc_type": {
-            "title": "Doc Type",
-            "type": "string"
-          },
-          "id": {
-            "title": "Id",
-            "type": "integer"
-          },
-          "material_id": {
-            "title": "Material Id",
-            "type": "integer"
-          },
-          "material_name": {
-            "title": "Material Name",
-            "type": "string"
-          },
-          "op_type": {
-            "enum": [
-              "receipt",
-              "issue"
-            ],
-            "title": "Op Type",
-            "type": "string"
-          },
-          "qty": {
-            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
-            "title": "Qty",
-            "type": "string"
-          },
-          "reason": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Reason"
-          },
-          "request_number": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Request Number"
-          },
-          "supplier": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Supplier"
-          },
-          "unit": {
-            "title": "Unit",
-            "type": "string"
-          }
-        },
-        "required": [
-          "op_type",
-          "id",
-          "material_id",
-          "material_name",
-          "unit",
-          "doc_type",
-          "qty",
-          "amount",
-          "created_by"
-        ],
-        "title": "OperationRow",
-        "type": "object"
-      },
-      "OperationsPage": {
-        "properties": {
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/OperationRow"
-            },
-            "title": "Items",
-            "type": "array"
-          },
-          "total": {
-            "title": "Total",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "total",
-          "items"
-        ],
-        "title": "OperationsPage",
         "type": "object"
       },
       "OrgCfg": {
@@ -10482,6 +10585,19 @@
         "title": "PaymentAccountsIn",
         "type": "object"
       },
+      "PhotoReplacedOut": {
+        "properties": {
+          "media_id": {
+            "title": "Media Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "media_id"
+        ],
+        "title": "PhotoReplacedOut",
+        "type": "object"
+      },
       "PlannedWorkCfg": {
         "description": "Плановая работа для блока «Ближайшие работы» страницы жителей.\n\n`date` — бизнес-дата `YYYY-MM-DD` (без зоны: это день на стене объекта);\nвремя — `HH:MM` или пусто («весь день»). Прошедшие даты не отсекаются здесь —\nстраница сама показывает только сегодняшние и будущие.",
         "properties": {
@@ -10719,6 +10835,26 @@
           "items"
         ],
         "title": "PoolResponse",
+        "type": "object"
+      },
+      "PostingRuleIn": {
+        "properties": {
+          "credit": {
+            "pattern": "^\\d{4,10}$",
+            "title": "Credit",
+            "type": "string"
+          },
+          "debit": {
+            "pattern": "^\\d{4,10}$",
+            "title": "Debit",
+            "type": "string"
+          }
+        },
+        "required": [
+          "debit",
+          "credit"
+        ],
+        "title": "PostingRuleIn",
         "type": "object"
       },
       "Prefill": {
@@ -10981,71 +11117,6 @@
           "recent"
         ],
         "title": "ProblemsStatusOut",
-        "type": "object"
-      },
-      "ProcurementOut": {
-        "properties": {
-          "deficit": {
-            "items": {
-              "$ref": "#/components/schemas/ProcurementRow"
-            },
-            "title": "Deficit",
-            "type": "array"
-          },
-          "open_purchase_requests": {
-            "items": {
-              "$ref": "#/components/schemas/OpenPurchaseRequest"
-            },
-            "title": "Open Purchase Requests",
-            "type": "array"
-          }
-        },
-        "required": [
-          "deficit",
-          "open_purchase_requests"
-        ],
-        "title": "ProcurementOut",
-        "type": "object"
-      },
-      "ProcurementRow": {
-        "properties": {
-          "material_id": {
-            "title": "Material Id",
-            "type": "integer"
-          },
-          "min_stock": {
-            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
-            "title": "Min Stock",
-            "type": "string"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "stock": {
-            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
-            "title": "Stock",
-            "type": "string"
-          },
-          "to_buy": {
-            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
-            "title": "To Buy",
-            "type": "string"
-          },
-          "unit": {
-            "title": "Unit",
-            "type": "string"
-          }
-        },
-        "required": [
-          "material_id",
-          "name",
-          "unit",
-          "stock",
-          "min_stock",
-          "to_buy"
-        ],
-        "title": "ProcurementRow",
         "type": "object"
       },
       "ProfileOut": {
@@ -11738,6 +11809,114 @@
         "title": "PublicWorkReportsOut",
         "type": "object"
       },
+      "PurchaseIn": {
+        "properties": {
+          "comment": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comment"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/PurchaseLineIn"
+            },
+            "maxItems": 200,
+            "minItems": 1,
+            "title": "Lines",
+            "type": "array"
+          },
+          "supplier_id": {
+            "anyOf": [
+              {
+                "exclusiveMaximum": 2147483648.0,
+                "exclusiveMinimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Supplier Id"
+          }
+        },
+        "required": [
+          "lines"
+        ],
+        "title": "PurchaseIn",
+        "type": "object"
+      },
+      "PurchaseLineIn": {
+        "properties": {
+          "material_id": {
+            "exclusiveMaximum": 2147483648.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Material Id",
+            "type": "integer"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price"
+          },
+          "qty": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              }
+            ],
+            "title": "Qty"
+          },
+          "source_kind": {
+            "enum": [
+              "request",
+              "deficit",
+              "stock_up"
+            ],
+            "title": "Source Kind",
+            "type": "string"
+          },
+          "source_ref": {
+            "anyOf": [
+              {
+                "maxLength": 20,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Ref"
+          }
+        },
+        "required": [
+          "material_id",
+          "qty",
+          "source_kind"
+        ],
+        "title": "PurchaseLineIn",
+        "type": "object"
+      },
       "QualityOut": {
         "properties": {
           "by_urgency": {
@@ -11828,6 +12007,21 @@
         "title": "QueueOut",
         "type": "object"
       },
+      "ReasonIn": {
+        "properties": {
+          "reason": {
+            "maxLength": 500,
+            "minLength": 3,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "ReasonIn",
+        "type": "object"
+      },
       "ReassignShiftBody": {
         "properties": {
           "executor_id": {
@@ -11841,39 +12035,27 @@
         "title": "ReassignShiftBody",
         "type": "object"
       },
-      "ReceiptCard": {
+      "ReceiptIn": {
         "properties": {
-          "created_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Created At"
-          },
-          "created_by": {
-            "title": "Created By",
-            "type": "integer"
+          "attachment_media_ids": {
+            "items": {
+              "exclusiveMaximum": 2147483648.0,
+              "exclusiveMinimum": 0.0,
+              "type": "integer"
+            },
+            "maxItems": 20,
+            "title": "Attachment Media Ids",
+            "type": "array"
           },
           "doc_date": {
-            "anyOf": [
-              {
-                "format": "date",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Doc Date"
+            "format": "date",
+            "title": "Doc Date",
+            "type": "string"
           },
           "doc_number": {
             "anyOf": [
               {
+                "maxLength": 100,
                 "type": "string"
               },
               {
@@ -11882,138 +12064,76 @@
             ],
             "title": "Doc Number"
           },
-          "doc_type": {
-            "title": "Doc Type",
-            "type": "string"
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/ReceiptLineIn"
+            },
+            "maxItems": 200,
+            "minItems": 1,
+            "title": "Lines",
+            "type": "array"
           },
-          "id": {
-            "title": "Id",
-            "type": "integer"
-          },
-          "material_id": {
-            "title": "Material Id",
-            "type": "integer"
-          },
-          "material_name": {
-            "title": "Material Name",
-            "type": "string"
-          },
-          "note": {
+          "purchase_id": {
             "anyOf": [
               {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Note"
-          },
-          "qty": {
-            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
-            "title": "Qty",
-            "type": "string"
-          },
-          "qty_remaining": {
-            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
-            "title": "Qty Remaining",
-            "type": "string"
-          },
-          "reversal_of_issue_id": {
-            "anyOf": [
-              {
+                "exclusiveMaximum": 2147483648.0,
+                "exclusiveMinimum": 0.0,
                 "type": "integer"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Reversal Of Issue Id"
+            "title": "Purchase Id"
           },
-          "supplier": {
+          "supplier_id": {
             "anyOf": [
               {
-                "type": "string"
+                "exclusiveMaximum": 2147483648.0,
+                "exclusiveMinimum": 0.0,
+                "type": "integer"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Supplier"
-          },
-          "total_amount": {
-            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
-            "title": "Total Amount",
-            "type": "string"
-          },
-          "unit": {
-            "title": "Unit",
-            "type": "string"
-          },
-          "unit_price": {
-            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
-            "title": "Unit Price",
-            "type": "string"
+            "title": "Supplier Id"
           }
         },
         "required": [
-          "id",
-          "material_id",
-          "doc_type",
-          "qty",
-          "qty_remaining",
-          "unit_price",
-          "total_amount",
-          "material_name",
-          "unit",
-          "created_by"
+          "doc_date",
+          "lines"
         ],
-        "title": "ReceiptCard",
+        "title": "ReceiptIn",
         "type": "object"
       },
-      "ReceiptCreate": {
+      "ReceiptLineIn": {
         "properties": {
-          "doc_date": {
+          "amount": {
             "anyOf": [
               {
-                "format": "date",
-                "type": "string"
+                "maximum": 999999999999.99,
+                "minimum": 0.0,
+                "type": "number"
               },
               {
-                "type": "null"
-              }
-            ],
-            "title": "Doc Date"
-          },
-          "doc_number": {
-            "anyOf": [
-              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
                 "type": "string"
-              },
-              {
-                "type": "null"
               }
             ],
-            "title": "Doc Number"
+            "title": "Amount"
           },
           "material_id": {
+            "exclusiveMaximum": 2147483648.0,
+            "exclusiveMinimum": 0.0,
             "title": "Material Id",
             "type": "integer"
-          },
-          "note": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Note"
           },
           "qty": {
             "anyOf": [
               {
+                "exclusiveMinimum": 0.0,
+                "maximum": 999999.999,
                 "type": "number"
               },
               {
@@ -12022,37 +12142,14 @@
               }
             ],
             "title": "Qty"
-          },
-          "supplier": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Supplier"
-          },
-          "unit_price": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
-                "type": "string"
-              }
-            ],
-            "title": "Unit Price"
           }
         },
         "required": [
           "material_id",
           "qty",
-          "unit_price"
+          "amount"
         ],
-        "title": "ReceiptCreate",
+        "title": "ReceiptLineIn",
         "type": "object"
       },
       "RecentProblemsOut": {
@@ -12195,6 +12292,27 @@
           "reason"
         ],
         "title": "RejectIn",
+        "type": "object"
+      },
+      "ReopenIn": {
+        "properties": {
+          "month": {
+            "format": "date",
+            "title": "Month",
+            "type": "string"
+          },
+          "reason": {
+            "maxLength": 500,
+            "minLength": 3,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "month",
+          "reason"
+        ],
+        "title": "ReopenIn",
         "type": "object"
       },
       "RepeatOut": {
@@ -12700,6 +12818,17 @@
             ],
             "title": "Metric Value"
           },
+          "no_visit_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "No Visit Reason"
+          },
           "notes": {
             "anyOf": [
               {
@@ -12828,6 +12957,98 @@
         "title": "RequestCard",
         "type": "object"
       },
+      "RequestCardOut": {
+        "description": "Заявка для учётной панели — без ФИО и телефона жителя (Р49).",
+        "properties": {
+          "address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address"
+          },
+          "category": {
+            "title": "Category",
+            "type": "string"
+          },
+          "completed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed At"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "executed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Executed At"
+          },
+          "executor_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Executor Name"
+          },
+          "request_number": {
+            "title": "Request Number",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "request_number",
+          "category",
+          "status",
+          "address",
+          "description",
+          "executor_name",
+          "created_at",
+          "executed_at",
+          "completed_at"
+        ],
+        "title": "RequestCardOut",
+        "type": "object"
+      },
       "RequestCheckBody": {
         "additionalProperties": false,
         "description": "Заявка по звонку на проверку перед отправкой — те же поля, что у создания.",
@@ -12951,33 +13172,6 @@
           "issues"
         ],
         "title": "RequestCheckOut",
-        "type": "object"
-      },
-      "RequestMaterialsOut": {
-        "properties": {
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/IssueCard"
-            },
-            "title": "Items",
-            "type": "array"
-          },
-          "request_number": {
-            "title": "Request Number",
-            "type": "string"
-          },
-          "total_cost": {
-            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
-            "title": "Total Cost",
-            "type": "string"
-          }
-        },
-        "required": [
-          "request_number",
-          "items",
-          "total_cost"
-        ],
-        "title": "RequestMaterialsOut",
         "type": "object"
       },
       "RequestStatsOut": {
@@ -14026,6 +14220,49 @@
         "title": "ResidentVerificationRejectIn",
         "type": "object"
       },
+      "ResolveIn": {
+        "properties": {
+          "material_id": {
+            "anyOf": [
+              {
+                "exclusiveMaximum": 2147483648.0,
+                "exclusiveMinimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Material Id"
+          },
+          "outcome": {
+            "enum": [
+              "material",
+              "old_stock",
+              "rejected"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "qty": {
+            "anyOf": [
+              {
+                "maxLength": 20,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Qty"
+          }
+        },
+        "required": [
+          "outcome"
+        ],
+        "title": "ResolveIn",
+        "type": "object"
+      },
       "RespondTransferBody": {
         "properties": {
           "action": {
@@ -14873,29 +15110,71 @@
         "title": "StartShiftBody",
         "type": "object"
       },
-      "StockRow": {
+      "SupplierIn": {
         "properties": {
-          "category": {
+          "contacts": {
             "anyOf": [
               {
+                "maxLength": 2000,
                 "type": "string"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Category"
+            "title": "Contacts"
           },
-          "low_stock": {
-            "title": "Low Stock",
+          "inn": {
+            "anyOf": [
+              {
+                "pattern": "^\\d{9,14}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inn"
+          },
+          "is_active": {
+            "default": true,
+            "title": "Is Active",
             "type": "boolean"
           },
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "SupplierIn",
+        "type": "object"
+      },
+      "SurplusDecisionIn": {
+        "properties": {
+          "decision": {
+            "enum": [
+              "post",
+              "ignore"
+            ],
+            "title": "Decision",
+            "type": "string"
+          },
           "material_id": {
+            "exclusiveMaximum": 2147483648.0,
+            "exclusiveMinimum": 0.0,
             "title": "Material Id",
             "type": "integer"
           },
-          "min_stock": {
+          "price": {
             "anyOf": [
+              {
+                "type": "number"
+              },
               {
                 "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
                 "type": "string"
@@ -14904,36 +15183,14 @@
                 "type": "null"
               }
             ],
-            "title": "Min Stock"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "stock": {
-            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
-            "title": "Stock",
-            "type": "string"
-          },
-          "stock_value": {
-            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
-            "title": "Stock Value",
-            "type": "string"
-          },
-          "unit": {
-            "title": "Unit",
-            "type": "string"
+            "title": "Price"
           }
         },
         "required": [
           "material_id",
-          "name",
-          "unit",
-          "stock",
-          "stock_value",
-          "low_stock"
+          "decision"
         ],
-        "title": "StockRow",
+        "title": "SurplusDecisionIn",
         "type": "object"
       },
       "TWALogin": {
@@ -15214,6 +15471,61 @@
         "title": "TwaTicketIn",
         "type": "object"
       },
+      "UnresolvedOut": {
+        "description": "Позиция «нет в справочнике» для разбора — цен нет, это ещё не списание.",
+        "properties": {
+          "address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address"
+          },
+          "executed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Executed At"
+          },
+          "line_id": {
+            "title": "Line Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "qty": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Qty",
+            "type": "string"
+          },
+          "request_number": {
+            "title": "Request Number",
+            "type": "string"
+          }
+        },
+        "required": [
+          "line_id",
+          "request_number",
+          "name",
+          "qty",
+          "executed_at",
+          "address"
+        ],
+        "title": "UnresolvedOut",
+        "type": "object"
+      },
       "UpdateProfileBody": {
         "properties": {
           "email": {
@@ -15302,6 +15614,19 @@
               }
             ],
             "title": "Manager Confirmed"
+          },
+          "no_visit_reason": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "No Visit Reason"
           },
           "notes": {
             "anyOf": [
@@ -15917,6 +16242,126 @@
           "code"
         ],
         "title": "VerifyOTPRequest",
+        "type": "object"
+      },
+      "WasteDecisionIn": {
+        "properties": {
+          "decision": {
+            "enum": [
+              "confirm",
+              "reject"
+            ],
+            "title": "Decision",
+            "type": "string"
+          },
+          "qty": {
+            "anyOf": [
+              {
+                "maxLength": 20,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Qty"
+          }
+        },
+        "required": [
+          "decision"
+        ],
+        "title": "WasteDecisionIn",
+        "type": "object"
+      },
+      "WasteOut": {
+        "description": "Обрезок на решение: без денег — себестоимость появится в операции `waste`.",
+        "properties": {
+          "address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "line_id": {
+            "title": "Line Id",
+            "type": "string"
+          },
+          "material_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Material Id"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "photo_media_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Photo Media Id"
+          },
+          "qty": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Qty",
+            "type": "string"
+          },
+          "request_number": {
+            "title": "Request Number",
+            "type": "string"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          }
+        },
+        "required": [
+          "line_id",
+          "request_number",
+          "material_id",
+          "name",
+          "unit",
+          "qty",
+          "photo_media_id",
+          "created_at",
+          "address"
+        ],
+        "title": "WasteOut",
         "type": "object"
       },
       "WebTokenResponse": {
@@ -17187,6 +17632,2763 @@
           }
         },
         "summary": "Ratelimit Health"
+      }
+    },
+    "/api/v2/accounting/attachments": {
+      "post": {
+        "description": "Фото накладной → media-service (псевдономер `rc-…`, как у «Уборки»).",
+        "operationId": "upload_attachment_api_v2_accounting_attachments_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_attachment_api_v2_accounting_attachments_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Upload Attachment",
+        "tags": [
+          "accounting"
+        ]
+      }
+    },
+    "/api/v2/accounting/catalog": {
+      "get": {
+        "description": "Справочник со свободным остатком — для черновика мастера. Цен нет (R4).",
+        "operationId": "executor_catalog_api_v2_accounting_catalog_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "request_number",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 20,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Request Number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/MaterialPublic"
+                  },
+                  "title": "Response Executor Catalog Api V2 Accounting Catalog Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Executor Catalog",
+        "tags": [
+          "accounting"
+        ]
+      }
+    },
+    "/api/v2/accounting/categories": {
+      "get": {
+        "operationId": "list_categories_api_v2_accounting_categories_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Categories",
+        "tags": [
+          "accounting"
+        ]
+      },
+      "post": {
+        "operationId": "create_category_api_v2_accounting_categories_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CategoryIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create Category",
+        "tags": [
+          "accounting"
+        ]
+      }
+    },
+    "/api/v2/accounting/categories/{row_id}": {
+      "put": {
+        "operationId": "update_category_api_v2_accounting_categories__row_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "row_id",
+            "required": true,
+            "schema": {
+              "exclusiveMaximum": 2147483648,
+              "exclusiveMinimum": 0,
+              "title": "Row Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CategoryIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Update Category",
+        "tags": [
+          "accounting"
+        ]
+      }
+    },
+    "/api/v2/accounting/exports": {
+      "get": {
+        "operationId": "list_exports_api_v2_accounting_exports_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Exports",
+        "tags": [
+          "accounting"
+        ]
+      },
+      "post": {
+        "description": "Файл закрытого месяца для «PROFK Учёт»: та сторона заменяет период целиком (K9).\nНовая версия — только если месяц переоткрывали после прошлой выгрузки.",
+        "operationId": "create_export_api_v2_accounting_exports_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExportIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create Export",
+        "tags": [
+          "accounting"
+        ]
+      }
+    },
+    "/api/v2/accounting/forms/issues": {
+      "get": {
+        "description": "Списания за период — сводный акт (request+object) и акт списания отходов (waste).",
+        "operationId": "form_issues_api_v2_accounting_forms_issues_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "date_from",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Date From",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "date_to",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Date To",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "doc_type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "enum": [
+                      "request",
+                      "object",
+                      "waste",
+                      "shortage"
+                    ],
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Doc Type"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Form Issues",
+        "tags": [
+          "accounting"
+        ]
+      }
+    },
+    "/api/v2/accounting/forms/receipts": {
+      "get": {
+        "description": "Приходы за период — выбрать, какой приходный ордер печатать.",
+        "operationId": "form_receipts_api_v2_accounting_forms_receipts_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "date_from",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Date From",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "date_to",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Date To",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Form Receipts",
+        "tags": [
+          "accounting"
+        ]
+      }
+    },
+    "/api/v2/accounting/forms/receipts/{doc_id}": {
+      "get": {
+        "operationId": "form_receipt_api_v2_accounting_forms_receipts__doc_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "doc_id",
+            "required": true,
+            "schema": {
+              "exclusiveMaximum": 2147483648,
+              "exclusiveMinimum": 0,
+              "title": "Doc Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Form Receipt",
+        "tags": [
+          "accounting"
+        ]
+      }
+    },
+    "/api/v2/accounting/inventories": {
+      "get": {
+        "operationId": "list_inventories_api_v2_accounting_inventories_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Inventories",
+        "tags": [
+          "accounting"
+        ]
+      },
+      "post": {
+        "description": "Старт: склад заблокирован — приход и расход закрыты до проведения или снятия.",
+        "operationId": "start_inventory_api_v2_accounting_inventories_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Start Inventory",
+        "tags": [
+          "accounting"
+        ]
+      }
+    },
+    "/api/v2/accounting/inventories/{inventory_id}": {
+      "get": {
+        "operationId": "get_inventory_api_v2_accounting_inventories__inventory_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "inventory_id",
+            "required": true,
+            "schema": {
+              "exclusiveMaximum": 2147483648,
+              "exclusiveMinimum": 0,
+              "title": "Inventory Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Inventory",
+        "tags": [
+          "accounting"
+        ]
+      }
+    },
+    "/api/v2/accounting/inventories/{inventory_id}/abort": {
+      "post": {
+        "description": "Снять зависшую блокировку (Р54): ведомость отменяется.",
+        "operationId": "abort_inventory_api_v2_accounting_inventories__inventory_id__abort_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "inventory_id",
+            "required": true,
+            "schema": {
+              "exclusiveMaximum": 2147483648,
+              "exclusiveMinimum": 0,
+              "title": "Inventory Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReasonIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Abort Inventory",
+        "tags": [
+          "accounting"
+        ]
+      }
+    },
+    "/api/v2/accounting/inventories/{inventory_id}/facts": {
+      "put": {
+        "operationId": "set_inventory_facts_api_v2_accounting_inventories__inventory_id__facts_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "inventory_id",
+            "required": true,
+            "schema": {
+              "exclusiveMaximum": 2147483648,
+              "exclusiveMinimum": 0,
+              "title": "Inventory Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FactsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Set Inventory Facts",
+        "tags": [
+          "accounting"
+        ]
+      }
+    },
+    "/api/v2/accounting/inventories/{inventory_id}/post": {
+      "post": {
+        "description": "Проведение: «в заявках» считает ядро в момент проведения (И14), а не клиент.",
+        "operationId": "post_inventory_api_v2_accounting_inventories__inventory_id__post_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "inventory_id",
+            "required": true,
+            "schema": {
+              "exclusiveMaximum": 2147483648,
+              "exclusiveMinimum": 0,
+              "title": "Inventory Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InventoryPostIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Post Inventory",
+        "tags": [
+          "accounting"
+        ]
+      }
+    },
+    "/api/v2/accounting/issues/object": {
+      "post": {
+        "description": "Списание без заявки: дом, двор или общие расходы УК (Р22, Р45).\nЗадним числом или без фото — отдельное право (`accounting.issues.backdate`).",
+        "operationId": "post_object_issue_api_v2_accounting_issues_object_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ObjectIssueIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Post Object Issue",
+        "tags": [
+          "accounting"
+        ]
+      }
+    },
+    "/api/v2/accounting/issues/{issue_id}/reverse": {
+      "post": {
+        "operationId": "reverse_issue_api_v2_accounting_issues__issue_id__reverse_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "issue_id",
+            "required": true,
+            "schema": {
+              "exclusiveMaximum": 2147483648,
+              "exclusiveMinimum": 0,
+              "title": "Issue Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReasonIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Reverse Issue",
+        "tags": [
+          "accounting"
+        ]
+      }
+    },
+    "/api/v2/accounting/ledger/balance": {
+      "get": {
+        "operationId": "ledger_balance_api_v2_accounting_ledger_balance_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "date_from",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Date From",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "date_to",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Date To",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "account",
+            "required": false,
+            "schema": {
+              "default": "1010",
+              "pattern": "^\\d{4,10}$",
+              "title": "Account",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Ledger Balance",
+        "tags": [
+          "accounting"
+        ]
+      }
+    },
+    "/api/v2/accounting/ledger/card": {
+      "get": {
+        "operationId": "ledger_card_api_v2_accounting_ledger_card_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "account",
+            "required": true,
+            "schema": {
+              "pattern": "^\\d{4,10}$",
+              "title": "Account",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "date_from",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Date From",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "date_to",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Date To",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Ledger Card",
+        "tags": [
+          "accounting"
+        ]
+      }
+    },
+    "/api/v2/accounting/ledger/journal": {
+      "get": {
+        "operationId": "ledger_journal_api_v2_accounting_ledger_journal_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "date_from",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Date From",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "date_to",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Date To",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "account",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^\\d{4,10}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Account"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 1000000,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Ledger Journal",
+        "tags": [
+          "accounting"
+        ]
+      }
+    },
+    "/api/v2/accounting/ledger/rebuild": {
+      "post": {
+        "operationId": "rebuild_ledger_api_v2_accounting_ledger_rebuild_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MonthIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Rebuild Ledger",
+        "tags": [
+          "accounting"
+        ]
+      }
+    },
+    "/api/v2/accounting/materials": {
+      "get": {
+        "operationId": "list_materials_api_v2_accounting_materials_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Materials",
+        "tags": [
+          "accounting"
+        ]
+      },
+      "post": {
+        "operationId": "create_material_api_v2_accounting_materials_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MaterialIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create Material",
+        "tags": [
+          "accounting"
+        ]
+      }
+    },
+    "/api/v2/accounting/materials/{row_id}": {
+      "put": {
+        "operationId": "update_material_api_v2_accounting_materials__row_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "row_id",
+            "required": true,
+            "schema": {
+              "exclusiveMaximum": 2147483648,
+              "exclusiveMinimum": 0,
+              "title": "Row Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MaterialIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Update Material",
+        "tags": [
+          "accounting"
+        ]
+      }
+    },
+    "/api/v2/accounting/periods": {
+      "get": {
+        "operationId": "list_periods_api_v2_accounting_periods_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Periods",
+        "tags": [
+          "accounting"
+        ]
+      }
+    },
+    "/api/v2/accounting/periods/blockers": {
+      "get": {
+        "description": "Экран «что мешает закрыть»: заявки «ждёт склад», незавершённые posting, неразобранные позиции,\nинвентаризация, сверка K5, порядок месяцев.",
+        "operationId": "period_blockers_view_api_v2_accounting_periods_blockers_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "month",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Month",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Period Blockers View",
+        "tags": [
+          "accounting"
+        ]
+      }
+    },
+    "/api/v2/accounting/periods/close": {
+      "post": {
+        "operationId": "close_period_api_v2_accounting_periods_close_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MonthIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Close Period",
+        "tags": [
+          "accounting"
+        ]
+      }
+    },
+    "/api/v2/accounting/periods/reopen": {
+      "post": {
+        "operationId": "reopen_period_api_v2_accounting_periods_reopen_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReopenIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Reopen Period",
+        "tags": [
+          "accounting"
+        ]
+      }
+    },
+    "/api/v2/accounting/posting-rules": {
+      "get": {
+        "operationId": "list_posting_rules_api_v2_accounting_posting_rules_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Posting Rules",
+        "tags": [
+          "accounting"
+        ]
+      }
+    },
+    "/api/v2/accounting/posting-rules/{rule_id}": {
+      "put": {
+        "description": "Счета правила меняет бухгалтер; записанные проводки — пересборкой месяца.",
+        "operationId": "set_posting_rule_api_v2_accounting_posting_rules__rule_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "rule_id",
+            "required": true,
+            "schema": {
+              "exclusiveMaximum": 2147483648,
+              "exclusiveMinimum": 0,
+              "title": "Rule Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PostingRuleIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Set Posting Rule",
+        "tags": [
+          "accounting"
+        ]
+      }
+    },
+    "/api/v2/accounting/purchases": {
+      "get": {
+        "operationId": "list_purchases_api_v2_accounting_purchases_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "draft",
+                    "pending_approval",
+                    "approved",
+                    "closed"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Purchases",
+        "tags": [
+          "accounting"
+        ]
+      },
+      "post": {
+        "operationId": "create_purchase_api_v2_accounting_purchases_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PurchaseIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create Purchase",
+        "tags": [
+          "accounting"
+        ]
+      }
+    },
+    "/api/v2/accounting/purchases/needs": {
+      "get": {
+        "description": "Сводная потребность (D2): ниже минимума — из сервиса, по заявкам в «Закупе» — из ядра.",
+        "operationId": "purchase_needs_api_v2_accounting_purchases_needs_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Purchase Needs",
+        "tags": [
+          "accounting"
+        ]
+      }
+    },
+    "/api/v2/accounting/purchases/{purchase_id}": {
+      "put": {
+        "operationId": "update_purchase_api_v2_accounting_purchases__purchase_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "purchase_id",
+            "required": true,
+            "schema": {
+              "exclusiveMaximum": 2147483648,
+              "exclusiveMinimum": 0,
+              "title": "Purchase Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PurchaseIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Update Purchase",
+        "tags": [
+          "accounting"
+        ]
+      }
+    },
+    "/api/v2/accounting/purchases/{purchase_id}/approve": {
+      "post": {
+        "operationId": "approve_purchase_api_v2_accounting_purchases__purchase_id__approve_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "purchase_id",
+            "required": true,
+            "schema": {
+              "exclusiveMaximum": 2147483648,
+              "exclusiveMinimum": 0,
+              "title": "Purchase Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Approve Purchase",
+        "tags": [
+          "accounting"
+        ]
+      }
+    },
+    "/api/v2/accounting/purchases/{purchase_id}/close": {
+      "post": {
+        "operationId": "close_purchase_api_v2_accounting_purchases__purchase_id__close_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "purchase_id",
+            "required": true,
+            "schema": {
+              "exclusiveMaximum": 2147483648,
+              "exclusiveMinimum": 0,
+              "title": "Purchase Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Close Purchase",
+        "tags": [
+          "accounting"
+        ]
+      }
+    },
+    "/api/v2/accounting/purchases/{purchase_id}/export.csv": {
+      "get": {
+        "description": "Заказ поставщику: позиции без цен; ячейки-формулы обезврежены.",
+        "operationId": "export_purchase_api_v2_accounting_purchases__purchase_id__export_csv_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "purchase_id",
+            "required": true,
+            "schema": {
+              "exclusiveMaximum": 2147483648,
+              "exclusiveMinimum": 0,
+              "title": "Purchase Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Export Purchase",
+        "tags": [
+          "accounting"
+        ]
+      }
+    },
+    "/api/v2/accounting/purchases/{purchase_id}/return": {
+      "post": {
+        "operationId": "return_purchase_api_v2_accounting_purchases__purchase_id__return_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "purchase_id",
+            "required": true,
+            "schema": {
+              "exclusiveMaximum": 2147483648,
+              "exclusiveMinimum": 0,
+              "title": "Purchase Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReasonIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Return Purchase",
+        "tags": [
+          "accounting"
+        ]
+      }
+    },
+    "/api/v2/accounting/purchases/{purchase_id}/submit": {
+      "post": {
+        "description": "На утверждение; в пределах порога и с ценами — утверждается сразу.",
+        "operationId": "submit_purchase_api_v2_accounting_purchases__purchase_id__submit_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "purchase_id",
+            "required": true,
+            "schema": {
+              "exclusiveMaximum": 2147483648,
+              "exclusiveMinimum": 0,
+              "title": "Purchase Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Submit Purchase",
+        "tags": [
+          "accounting"
+        ]
+      }
+    },
+    "/api/v2/accounting/receipts": {
+      "post": {
+        "operationId": "post_receipt_api_v2_accounting_receipts_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReceiptIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Post Receipt",
+        "tags": [
+          "accounting"
+        ]
+      }
+    },
+    "/api/v2/accounting/receipts/{doc_id}/reverse": {
+      "post": {
+        "operationId": "reverse_receipt_api_v2_accounting_receipts__doc_id__reverse_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "doc_id",
+            "required": true,
+            "schema": {
+              "exclusiveMaximum": 2147483648,
+              "exclusiveMinimum": 0,
+              "title": "Doc Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReasonIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Reverse Receipt",
+        "tags": [
+          "accounting"
+        ]
+      }
+    },
+    "/api/v2/accounting/reports/consumption": {
+      "get": {
+        "description": "G2 (4.6): расход за период (за вычетом сторно) по объекту, исполнителю, категории, виду.",
+        "operationId": "consumption_report_api_v2_accounting_reports_consumption_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "date_from",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Date From",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "date_to",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Date To",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "group",
+            "required": true,
+            "schema": {
+              "enum": [
+                "object",
+                "executor",
+                "category",
+                "doc_type"
+              ],
+              "title": "Group",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Consumption Report",
+        "tags": [
+          "accounting"
+        ]
+      }
+    },
+    "/api/v2/accounting/reports/receipts": {
+      "get": {
+        "description": "Приходы за период для сверки с ЭСФ: поставщик, ИНН, номер, дата, сумма (сторно — с минусом).",
+        "operationId": "receipts_report_api_v2_accounting_reports_receipts_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "date_from",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Date From",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "date_to",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Date To",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "format",
+            "required": false,
+            "schema": {
+              "default": "json",
+              "enum": [
+                "xlsx",
+                "json"
+              ],
+              "title": "Format",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Receipts Report",
+        "tags": [
+          "accounting"
+        ]
+      }
+    },
+    "/api/v2/accounting/reports/signals": {
+      "get": {
+        "description": "Контрольные сигналы H2 (5.2): заявки без материалов и с расходом выше типичного по категории,\nдоли отходов и списаний без фото по исполнителям. Сервис первым проверяет период.",
+        "operationId": "signals_report_api_v2_accounting_reports_signals_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "date_from",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Date From",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "date_to",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Date To",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Signals Report",
+        "tags": [
+          "accounting"
+        ]
+      }
+    },
+    "/api/v2/accounting/reports/turnover": {
+      "get": {
+        "description": "G1 (4.6): оборотная ведомость по материалам — начало, приход, расход, конец.",
+        "operationId": "turnover_report_api_v2_accounting_reports_turnover_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "date_from",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Date From",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "date_to",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Date To",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Turnover Report",
+        "tags": [
+          "accounting"
+        ]
+      }
+    },
+    "/api/v2/accounting/requests/{request_number}": {
+      "get": {
+        "description": "Заявка как основание списания — без жителя: ФИО и телефона нет, телефоны в описании скрыты (Р49).",
+        "operationId": "request_card_api_v2_accounting_requests__request_number__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_number",
+            "required": true,
+            "schema": {
+              "maxLength": 20,
+              "title": "Request Number",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestCardOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Request Card",
+        "tags": [
+          "accounting"
+        ]
+      }
+    },
+    "/api/v2/accounting/requests/{request_number}/issues": {
+      "get": {
+        "description": "Списания по заявке с себестоимостью — только учётным ролям.",
+        "operationId": "request_issues_api_v2_accounting_requests__request_number__issues_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_number",
+            "required": true,
+            "schema": {
+              "title": "Request Number",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Request Issues",
+        "tags": [
+          "accounting"
+        ]
+      }
+    },
+    "/api/v2/accounting/status": {
+      "get": {
+        "description": "Режим учёта и связь с сервисом — первый запрос учётной панели.",
+        "operationId": "accounting_status_api_v2_accounting_status_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountingStatusOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Accounting Status",
+        "tags": [
+          "accounting"
+        ]
+      }
+    },
+    "/api/v2/accounting/stock": {
+      "get": {
+        "operationId": "get_stock_api_v2_accounting_stock_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Stock",
+        "tags": [
+          "accounting"
+        ]
+      }
+    },
+    "/api/v2/accounting/suppliers": {
+      "get": {
+        "operationId": "list_suppliers_api_v2_accounting_suppliers_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Suppliers",
+        "tags": [
+          "accounting"
+        ]
+      },
+      "post": {
+        "operationId": "create_supplier_api_v2_accounting_suppliers_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SupplierIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create Supplier",
+        "tags": [
+          "accounting"
+        ]
+      }
+    },
+    "/api/v2/accounting/suppliers/{row_id}": {
+      "put": {
+        "operationId": "update_supplier_api_v2_accounting_suppliers__row_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "row_id",
+            "required": true,
+            "schema": {
+              "exclusiveMaximum": 2147483648,
+              "exclusiveMinimum": 0,
+              "title": "Row Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SupplierIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Update Supplier",
+        "tags": [
+          "accounting"
+        ]
+      }
+    },
+    "/api/v2/accounting/unresolved": {
+      "get": {
+        "operationId": "unresolved_queue_api_v2_accounting_unresolved_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/UnresolvedOut"
+                  },
+                  "title": "Response Unresolved Queue Api V2 Accounting Unresolved Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Unresolved Queue",
+        "tags": [
+          "accounting"
+        ]
+      }
+    },
+    "/api/v2/accounting/unresolved/{line_id}": {
+      "post": {
+        "description": "Сопоставить с материалом (списание датой выполнения), «из старых запасов» или отклонить.",
+        "operationId": "resolve_unresolved_api_v2_accounting_unresolved__line_id__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "line_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Line Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResolveIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MaterialLinePublic"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Resolve Unresolved",
+        "tags": [
+          "accounting"
+        ]
+      }
+    },
+    "/api/v2/accounting/waste": {
+      "get": {
+        "operationId": "waste_queue_api_v2_accounting_waste_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/WasteOut"
+                  },
+                  "title": "Response Waste Queue Api V2 Accounting Waste Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Waste Queue",
+        "tags": [
+          "accounting"
+        ]
+      }
+    },
+    "/api/v2/accounting/waste/{line_id}": {
+      "post": {
+        "description": "Подтвердить обрезок (операция `waste` в сервисе) или отклонить.",
+        "operationId": "decide_waste_api_v2_accounting_waste__line_id__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "line_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Line Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WasteDecisionIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MaterialLinePublic"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Decide Waste",
+        "tags": [
+          "accounting"
+        ]
+      }
+    },
+    "/api/v2/accounting/waste/{line_id}/photo": {
+      "get": {
+        "description": "Фото обрезка — по строке, не по заявке: у бухгалтера доступа к заявке нет.",
+        "operationId": "waste_photo_api_v2_accounting_waste__line_id__photo_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "line_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Line Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Waste Photo",
+        "tags": [
+          "accounting"
+        ]
       }
     },
     "/api/v2/addresses/account-owners/import": {
@@ -23277,764 +26479,6 @@
         ]
       }
     },
-    "/api/v2/materials": {
-      "get": {
-        "operationId": "list_materials_api_v2_materials_get",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "q",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Q"
-            }
-          },
-          {
-            "in": "query",
-            "name": "is_active",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "boolean"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Is Active"
-            }
-          },
-          {
-            "in": "query",
-            "name": "limit",
-            "required": false,
-            "schema": {
-              "default": 50,
-              "maximum": 200,
-              "title": "Limit",
-              "type": "integer"
-            }
-          },
-          {
-            "in": "query",
-            "name": "offset",
-            "required": false,
-            "schema": {
-              "default": 0,
-              "minimum": 0,
-              "title": "Offset",
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/MaterialCard"
-                  },
-                  "title": "Response List Materials Api V2 Materials Get",
-                  "type": "array"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "List Materials",
-        "tags": [
-          "materials"
-        ]
-      },
-      "post": {
-        "operationId": "create_material_api_v2_materials_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/MaterialCreate"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MaterialCard"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Create Material",
-        "tags": [
-          "materials"
-        ]
-      }
-    },
-    "/api/v2/materials/adjustments": {
-      "post": {
-        "operationId": "create_adjustment_api_v2_materials_adjustments_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AdjustmentCreate"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AdjustmentOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Create Adjustment",
-        "tags": [
-          "materials"
-        ]
-      }
-    },
-    "/api/v2/materials/by-request/{request_number}": {
-      "get": {
-        "operationId": "get_request_materials_api_v2_materials_by_request__request_number__get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "request_number",
-            "required": true,
-            "schema": {
-              "title": "Request Number",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RequestMaterialsOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Get Request Materials",
-        "tags": [
-          "materials"
-        ]
-      }
-    },
-    "/api/v2/materials/issues": {
-      "post": {
-        "operationId": "create_issue_api_v2_materials_issues_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/IssueCreate"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/IssueCard"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Create Issue",
-        "tags": [
-          "materials"
-        ]
-      }
-    },
-    "/api/v2/materials/operations": {
-      "get": {
-        "operationId": "list_operations_api_v2_materials_operations_get",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "op_type",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "pattern": "^(receipt|issue)$",
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Op Type"
-            }
-          },
-          {
-            "in": "query",
-            "name": "material_id",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Material Id"
-            }
-          },
-          {
-            "in": "query",
-            "name": "request_number",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Request Number"
-            }
-          },
-          {
-            "in": "query",
-            "name": "date_from",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Date From"
-            }
-          },
-          {
-            "in": "query",
-            "name": "date_to",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Date To"
-            }
-          },
-          {
-            "in": "query",
-            "name": "limit",
-            "required": false,
-            "schema": {
-              "default": 50,
-              "maximum": 200,
-              "title": "Limit",
-              "type": "integer"
-            }
-          },
-          {
-            "in": "query",
-            "name": "offset",
-            "required": false,
-            "schema": {
-              "default": 0,
-              "minimum": 0,
-              "title": "Offset",
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/OperationsPage"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "List Operations",
-        "tags": [
-          "materials"
-        ]
-      }
-    },
-    "/api/v2/materials/operations/export": {
-      "get": {
-        "operationId": "export_operations_api_v2_materials_operations_export_get",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "op_type",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "pattern": "^(receipt|issue)$",
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Op Type"
-            }
-          },
-          {
-            "in": "query",
-            "name": "material_id",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Material Id"
-            }
-          },
-          {
-            "in": "query",
-            "name": "request_number",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Request Number"
-            }
-          },
-          {
-            "in": "query",
-            "name": "date_from",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Date From"
-            }
-          },
-          {
-            "in": "query",
-            "name": "date_to",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Date To"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Export Operations",
-        "tags": [
-          "materials"
-        ]
-      }
-    },
-    "/api/v2/materials/procurement": {
-      "get": {
-        "operationId": "get_procurement_api_v2_materials_procurement_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProcurementOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Get Procurement",
-        "tags": [
-          "materials"
-        ]
-      }
-    },
-    "/api/v2/materials/procurement/export": {
-      "get": {
-        "operationId": "export_procurement_api_v2_materials_procurement_export_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Export Procurement",
-        "tags": [
-          "materials"
-        ]
-      }
-    },
-    "/api/v2/materials/receipts": {
-      "post": {
-        "operationId": "create_receipt_api_v2_materials_receipts_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ReceiptCreate"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ReceiptCard"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Create Receipt",
-        "tags": [
-          "materials"
-        ]
-      }
-    },
-    "/api/v2/materials/stock": {
-      "get": {
-        "operationId": "get_stock_api_v2_materials_stock_get",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "q",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Q"
-            }
-          },
-          {
-            "in": "query",
-            "name": "only_low",
-            "required": false,
-            "schema": {
-              "default": false,
-              "title": "Only Low",
-              "type": "boolean"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/StockRow"
-                  },
-                  "title": "Response Get Stock Api V2 Materials Stock Get",
-                  "type": "array"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Get Stock",
-        "tags": [
-          "materials"
-        ]
-      }
-    },
-    "/api/v2/materials/{material_id}": {
-      "patch": {
-        "operationId": "update_material_api_v2_materials__material_id__patch",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "material_id",
-            "required": true,
-            "schema": {
-              "title": "Material Id",
-              "type": "integer"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/MaterialUpdate"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MaterialCard"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Update Material",
-        "tags": [
-          "materials"
-        ]
-      }
-    },
     "/api/v2/media/request/{request_number}": {
       "get": {
         "description": "Proxy: get media files for a request.\n\nTWA-19: gate on check_request_access — an authenticated user may only\nlist media for a request they own / are assigned to / can accept /\nmanage. Without this any authenticated user could enumerate any\nrequest_number's attachments.",
@@ -28639,6 +31083,109 @@
         ]
       }
     },
+    "/api/v2/requests/{request_number}/cost-bearer": {
+      "get": {
+        "operationId": "get_cost_bearer_api_v2_requests__request_number__cost_bearer_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_number",
+            "required": true,
+            "schema": {
+              "title": "Request Number",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CostBearerOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Cost Bearer",
+        "tags": [
+          "requests"
+        ]
+      },
+      "put": {
+        "description": "Менеджер: за чей счёт материалы (Р46). Пока идёт проведение — 409:\nснимок для сервиса учёта уже собран.",
+        "operationId": "set_cost_bearer_api_v2_requests__request_number__cost_bearer_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_number",
+            "required": true,
+            "schema": {
+              "title": "Request Number",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CostBearerIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CostBearerOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Set Cost Bearer",
+        "tags": [
+          "requests"
+        ]
+      }
+    },
     "/api/v2/requests/{request_number}/handover-candidates": {
       "get": {
         "description": "Одобренные исполнители со специализациями и открытой нагрузкой, кроме\nтекущего исполнителя; `?specialization=` — только покрывающие её.",
@@ -28703,6 +31250,405 @@
           }
         ],
         "summary": "Handover Candidates",
+        "tags": [
+          "requests"
+        ]
+      }
+    },
+    "/api/v2/requests/{request_number}/materials": {
+      "get": {
+        "description": "Материалы заявки (черновик, проведённые, «нет в справочнике»).",
+        "operationId": "list_request_materials_api_v2_requests__request_number__materials_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_number",
+            "required": true,
+            "schema": {
+              "title": "Request Number",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/MaterialLinePublic"
+                  },
+                  "title": "Response List Request Materials Api V2 Requests  Request Number  Materials Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Request Materials",
+        "tags": [
+          "requests"
+        ]
+      },
+      "post": {
+        "description": "Мастер: строка черновика — материал из справочника (`material_id`) либо\nтекстом (`name`, «нет в справочнике»); `kind='need'` — потребность для «Закупа». 404 — не своя заявка; 409\n`invalid_status` / `posting_in_progress` / `accounting_not_live`; 422 `invalid_qty`.",
+        "operationId": "add_request_material_api_v2_requests__request_number__materials_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_number",
+            "required": true,
+            "schema": {
+              "title": "Request Number",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MaterialLineIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MaterialLinePublic"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Add Request Material",
+        "tags": [
+          "requests"
+        ]
+      }
+    },
+    "/api/v2/requests/{request_number}/materials-photo": {
+      "post": {
+        "description": "«Фото материалов» (N2): обязательно для «Выполнена», если внесены материалы.\nДо 4 на заявку; ответы — как у `before-photo`, лимит — `materials_photo_limit`.",
+        "operationId": "add_materials_photo_api_v2_requests__request_number__materials_photo_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_number",
+            "required": true,
+            "schema": {
+              "title": "Request Number",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_add_materials_photo_api_v2_requests__request_number__materials_photo_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BeforePhotoOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Add Materials Photo",
+        "tags": [
+          "requests"
+        ]
+      }
+    },
+    "/api/v2/requests/{request_number}/materials/waste": {
+      "post": {
+        "description": "Мастер: зафиксировать обрезок с фото (Р29) — ждёт решения учётной роли,\nостаток не меняется. Повтор с тем же `idempotency_key` — та же строка.",
+        "operationId": "add_request_waste_api_v2_requests__request_number__materials_waste_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_number",
+            "required": true,
+            "schema": {
+              "title": "Request Number",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_add_request_waste_api_v2_requests__request_number__materials_waste_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MaterialLinePublic"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Add Request Waste",
+        "tags": [
+          "requests"
+        ]
+      }
+    },
+    "/api/v2/requests/{request_number}/materials/{line_id}": {
+      "delete": {
+        "operationId": "remove_request_material_api_v2_requests__request_number__materials__line_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_number",
+            "required": true,
+            "schema": {
+              "title": "Request Number",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "line_id",
+            "required": true,
+            "schema": {
+              "title": "Line Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Remove Request Material",
+        "tags": [
+          "requests"
+        ]
+      }
+    },
+    "/api/v2/requests/{request_number}/photos/{media_id}": {
+      "delete": {
+        "description": "Удалить фото работ («до» / «после») с причиной: архив + запись в журнал.\n\nМенеджер — любое; мастер — своё и до выполнения. Ответы: 204; 403\n`not_allowed`; 404 `photo_not_found`; 409 `invalid_status` /\n`last_required_photo` (в выполненной заявке — только заменой) /\n`photo_published`; 503 `media_unavailable`.",
+        "operationId": "delete_work_photo_api_v2_requests__request_number__photos__media_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_number",
+            "required": true,
+            "schema": {
+              "title": "Request Number",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "media_id",
+            "required": true,
+            "schema": {
+              "title": "Media Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "reason",
+            "required": true,
+            "schema": {
+              "maxLength": 255,
+              "minLength": 3,
+              "title": "Reason",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Delete Work Photo",
+        "tags": [
+          "requests"
+        ]
+      },
+      "put": {
+        "description": "Заменить фото работ одной операцией: новое той же группы, старое — в архив.\n\nОтветы как у удаления, плюс 409 `same_photo` / `duplicate_photo`,\n413/415/422 — фото, 502 `media_rejected`.",
+        "operationId": "replace_photo_api_v2_requests__request_number__photos__media_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_number",
+            "required": true,
+            "schema": {
+              "title": "Request Number",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "media_id",
+            "required": true,
+            "schema": {
+              "title": "Media Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_replace_photo_api_v2_requests__request_number__photos__media_id__put"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhotoReplacedOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Replace Photo",
         "tags": [
           "requests"
         ]

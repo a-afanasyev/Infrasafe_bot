@@ -24,9 +24,9 @@ sync/async — тонкие обёртки над ОДНИМ чистым реш
 from __future__ import annotations
 
 import logging
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
-from typing import Optional, Union
+from typing import Mapping, Optional, Union
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -37,6 +37,7 @@ from uk_management_bot.database.models.rating import Rating
 from uk_management_bot.database.models.request import Request
 from uk_management_bot.database.models.request_assignment import RequestAssignment
 from uk_management_bot.database.models.request_comment import RequestComment
+from uk_management_bot.database.models.request_material import LINE_OPEN_STATES, RequestMaterialLine
 from uk_management_bot.database.models.user import User
 from uk_management_bot.services.webhook_payloads import (
     emit_request_status_changed,
@@ -53,6 +54,7 @@ from uk_management_bot.utils.shifts import (
     is_on_shift_now_sync,
 )
 from uk_management_bot.authz import has_action_roles, is_superadmin
+from uk_management_bot.services.photo_rules import needs_photo_facts, photo_facts_for
 from uk_management_bot.utils.categories import is_engineering_category
 from uk_management_bot.utils.specializations import parse_specializations
 from uk_management_bot.utils.request_workflow import (
@@ -63,6 +65,8 @@ from uk_management_bot.utils.request_workflow import (
     LegacyStatusIntent,
     Op,
     PayloadInvalid,
+    PhotoFacts,
+    PhotoFactsUnavailable,
     PrincipalRef,
     RequestState,
     TransitionResult,
@@ -199,6 +203,7 @@ def _new_state_from(req: Request) -> RequestState:
         return_count=req.return_count or 0,
         # Свободный текст адреса помечен явно (колл-центр до 2026-11-07).
         address_bound=req.address_type != "legacy",
+        assigned_at=req.assigned_at,
     )
 
 
@@ -417,11 +422,47 @@ def _apply_domain_op_sync(db: Session, req: Request, dop, actor: ActorContext) -
             created_by=created_by,
             status="active",
         ))
+    elif dop.kind == "close_material_draft":
+        from uk_management_bot.services.request_materials import close
+        if actor.kind == "user":
+            author_id = actor.user_id
+        else:
+            from uk_management_bot.utils.system_user import get_system_user_id_sync
+            author_id = get_system_user_id_sync(db)
+        close.apply_sync(db, req.request_number, dop.data.get("posting_id"), author_id,
+                         no_visit=bool(dop.data.get("no_visit")))
+
+
+def _open_materials_query(request_number: str):
+    """Израсходованные материалы в черновике — правило N2 требует их фото."""
+    return select(RequestMaterialLine.line_id).where(
+        RequestMaterialLine.request_number == request_number, RequestMaterialLine.kind == "used",
+        RequestMaterialLine.state.in_(LINE_OPEN_STATES)).limit(1)
+
+
+def _has_open_materials_sync(db: Session, request_number: str) -> bool:
+    return db.execute(_open_materials_query(request_number)).first() is not None
+
+
+async def _has_open_materials_async(db: AsyncSession, request_number: str) -> bool:
+    return (await db.execute(_open_materials_query(request_number))).first() is not None
+
+
+def _with_materials(photos: Optional[PhotoFacts], has_materials: bool) -> Optional[PhotoFacts]:
+    return None if photos is None else replace(photos, has_materials=has_materials)
 
 
 def run_command_sync(session_factory, request_number: str,
                      principal: PrincipalRef, command: Command,
-                     now: Optional[datetime] = None) -> CommandOutcome:
+                     now: Optional[datetime] = None, *,
+                     photos: Optional[PhotoFacts] = None) -> CommandOutcome:
+    """`photos` — факты правила N2: sync-путь в сеть не ходит, их собирает
+    вызывающий (`photo_rules.collect_photo_facts`). Не передал при включённом
+    правиле — отказ, а не пропуск."""
+    if not needs_photo_facts(command):
+        photos = None
+    elif photos is None:
+        raise PhotoFactsUnavailable("photo_facts_unavailable")
     now = now or datetime.now(timezone.utc)
     db: Session = session_factory()
     try:
@@ -431,7 +472,8 @@ def run_command_sync(session_factory, request_number: str,
         if req is None:
             raise RequestNotFound(request_number)
         actor = _load_actor_context_sync(db, principal)
-        snap = _build_snapshot_sync(db, req, actor)
+        snap = replace(_build_snapshot_sync(db, req, actor),
+                       photos=_with_materials(photos, _has_open_materials_sync(db, request_number)))
         cmd = command
         if isinstance(cmd, LegacyStatusIntent):
             cmd = resolve_command(snap, actor, cmd)
@@ -598,6 +640,15 @@ async def _apply_domain_op_async(db: AsyncSession, req: Request, dop,
             created_by=created_by,
             status="active",
         ))
+    elif dop.kind == "close_material_draft":
+        from uk_management_bot.services.request_materials import close
+        if actor.kind == "user":
+            author_id = actor.user_id
+        else:
+            from uk_management_bot.utils.system_user import get_system_user_id_async
+            author_id = await get_system_user_id_async(db)
+        await close.apply_async(db, req.request_number, dop.data.get("posting_id"), author_id,
+                                no_visit=bool(dop.data.get("no_visit")))
 
 
 async def executor_in_claim_pool_async(session_factory, request_number: str,
@@ -634,8 +685,10 @@ class Preflight:
 
 
 async def preflight_command_async(session_factory, request_number: str,
-                                  principal: PrincipalRef, command: ActionCommand,
-                                  now: Optional[datetime] = None) -> Preflight:
+                                  principal: PrincipalRef, command: Command,
+                                  now: Optional[datetime] = None, *,
+                                  pending_photos: Optional[Mapping[str, int]] = None,
+                                  ) -> Preflight:
     """Сухой прогон `run_command_async`: то же решение `_decide`, без лока и записи.
 
     Для команд с дорогим внешним шагом ДО перехода (загрузка фото «после» в
@@ -654,7 +707,16 @@ async def preflight_command_async(session_factory, request_number: str,
             raise RequestNotFound(request_number)
         actor = await _load_actor_context_async(db, principal)
         snap = await _build_snapshot_async(db, req, actor)
+        has_materials = await _has_open_materials_async(db, request_number)
     try:
+        # Факты о фото — после сессии (сеть) и внутри try: сбой media-service
+        # возвращается как ошибка канона вместе со снимком. `pending_photos` —
+        # фото из самого запроса: прогон идёт раньше их загрузки.
+        # PATCH канбана приходит интентом «в статус X» — как в run_command_async.
+        if isinstance(command, LegacyStatusIntent):
+            command = resolve_command(snap, actor, command)
+        snap = replace(snap, photos=_with_materials(await photo_facts_for(
+            command, request_number, pending_photos), has_materials))
         _decide(snap, command, actor, principal, now)
     except WorkflowError as exc:
         return Preflight(snap, actor, exc)
@@ -715,6 +777,8 @@ async def run_command_async(session_factory, request_number: str,
                             principal: PrincipalRef, command: Command,
                             now: Optional[datetime] = None) -> CommandOutcome:
     now = now or datetime.now(timezone.utc)
+    # Правило N2: факты о фото — ДО транзакции (сети под FOR UPDATE нет).
+    photos = await photo_facts_for(command, request_number)
     db: AsyncSession = session_factory()
     try:
         req = (await db.execute(
@@ -723,7 +787,8 @@ async def run_command_async(session_factory, request_number: str,
         if req is None:
             raise RequestNotFound(request_number)
         actor = await _load_actor_context_async(db, principal)
-        snap = await _build_snapshot_async(db, req, actor)
+        snap = replace(await _build_snapshot_async(db, req, actor),
+                       photos=_with_materials(photos, await _has_open_materials_async(db, request_number)))
         cmd = command
         if isinstance(cmd, LegacyStatusIntent):
             cmd = resolve_command(snap, actor, cmd)

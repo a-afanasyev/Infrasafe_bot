@@ -86,6 +86,28 @@ async def lifespan(app: FastAPI):
                 _logger.exception("Reconciliation (requests) error")
             await asyncio.sleep(3600)  # 1 hour
 
+    async def _materials_posting_loop():
+        # «Материалы v2», design 2.1: доведение проведений, оставшихся `prepared`
+        # без ответа сервиса учёта (сбой связи на шаге «Готово»).
+        from uk_management_bot.database.session import AsyncSessionLocal
+        from uk_management_bot.services.request_materials import awaiting
+        from uk_management_bot.services.request_materials.posting import reconcile_stale
+
+        while True:
+            await asyncio.sleep(300)
+            try:
+                checked = await reconcile_stale(AsyncSessionLocal)
+                if checked:
+                    _logger.info("materials posting reconcile: %s stale", checked)
+            except Exception:
+                _logger.exception("materials posting reconcile error")
+            try:  # И5: заявки «ждёт склад» после снятия блокировки
+                closed = await awaiting.settle(AsyncSessionLocal)
+                if closed:
+                    _logger.info("materials awaiting stock: %s closed", closed)
+            except Exception:
+                _logger.exception("materials awaiting stock error")
+
     async def _outbox_retention_loop():
         # OPS-105: purge old 'sent' outbox records daily. Sleep first so we
         # don't run a DELETE during startup churn.
@@ -146,12 +168,15 @@ async def lifespan(app: FastAPI):
         _logger.exception("Failed to register API notification bot")
 
     task = None
+    materials_task = None
     reconcile_task = None
     retention_task = None
     news_task = None
     # Рассылка записей раздела «Новости и уведомления» не зависит от news-watch.
     news_task = asyncio.create_task(_news_broadcast_loop())
     _logger.info("Broadcast loop started (30s interval; news-watch=%s)", settings.NEWS_WATCH_ENABLED)
+    if settings.ACCOUNTING_MODE == "live":
+        materials_task = asyncio.create_task(_materials_posting_loop())
     if settings.INFRASAFE_WEBHOOK_ENABLED:
         task = asyncio.create_task(_outbox_loop())
         _logger.info("Webhook outbox processor started (10s interval)")
@@ -161,7 +186,7 @@ async def lifespan(app: FastAPI):
         _logger.info("Outbox retention loop started (24h interval, 30-day window)")
     yield
     # shutdown
-    for bg_task in (task, reconcile_task, retention_task, news_task):
+    for bg_task in (task, reconcile_task, retention_task, news_task, materials_task):
         if bg_task:
             bg_task.cancel()
             try:

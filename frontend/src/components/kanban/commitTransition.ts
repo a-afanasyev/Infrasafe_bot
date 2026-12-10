@@ -2,6 +2,7 @@ import type { QueryClient } from '@tanstack/react-query'
 
 import { KANBAN_QUERY_PREFIX, type KanbanColumn, type RequestCard } from '../../hooks/useKanban'
 import { patchRequest } from '../../hooks/useRequestMutations'
+import { photosRequiredMessage } from '../../utils/photosRequired'
 import type { TransitionData } from './TransitionModal'
 
 /** Снимок доски в кэше — ровно то, что кладёт туда `useKanban`. */
@@ -97,7 +98,7 @@ export async function commitTransition({
   } catch (err) {
     const detail = (err as { response?: { data?: { detail?: unknown } } })
       ?.response?.data?.detail
-    onError(typeof detail === 'string' && detail.trim() ? detail : undefined)
+    onError(photosRequiredMessage(err) ?? (typeof detail === 'string' && detail.trim() ? detail : undefined))
   } finally {
     queryClient.invalidateQueries({ queryKey: KANBAN_QUERY_PREFIX })
   }

@@ -39,7 +39,9 @@ const WS_STATE_OPEN = 1
 
 export function useWebSocket(
   endpoint: 'kanban' | 'shifts' | 'buildings' | 'apartments',
-  onMessage: (event: { type: string; data: unknown }) => void
+  onMessage: (event: { type: string; data: unknown }) => void,
+  /** false — сокет не открывать (нет права на живой канал: сервер всё равно откажет). */
+  enabled = true,
 ) {
   const wsRef = useRef<WebSocket | null>(null)
   const reconnectTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
@@ -124,6 +126,7 @@ export function useWebSocket(
   }, [endpoint])
 
   useEffect(() => {
+    if (!enabled) return
     stoppedRef.current = false // новое поколение (mount / смена endpoint)
     connect()
     return () => {
@@ -131,14 +134,14 @@ export function useWebSocket(
       wsRef.current?.close()
       clearTimeout(reconnectTimer.current)
     }
-  }, [connect])
+  }, [connect, enabled])
 
   // AUD5-APIFE-7: исчерпав MAX_RECONNECT_ATTEMPTS, хук замолкал до перезагрузки
   // страницы — уснувший ноутбук или пропавший wifi оставляли доску мёртвой, хотя
   // браузер прямо сообщает и о возврате связи, и о возврате пользователя.
   useEffect(() => {
     const revive = () => {
-      if (document.visibilityState === 'hidden') return
+      if (!enabled || document.visibilityState === 'hidden') return
       if (stoppedRef.current) return // 4003/1008 — ретраи бессмысленны
       const ws = wsRef.current
       if (ws && (ws.readyState === WS_STATE_OPEN || ws.readyState === WS_STATE_CONNECTING)) {
@@ -155,5 +158,5 @@ export function useWebSocket(
       window.removeEventListener('online', revive)
       document.removeEventListener('visibilitychange', revive)
     }
-  }, [connect])
+  }, [connect, enabled])
 }

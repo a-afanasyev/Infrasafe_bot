@@ -1,7 +1,19 @@
 import { toast } from 'sonner'
 import { getI18n } from 'react-i18next'
 import axios from 'axios'
-import { apiErrorDetail, apiErrorStatus } from '../../utils/errorMessage'
+import { apiErrorCode, apiErrorDetail, apiErrorStatus } from '../../utils/errorMessage'
+import { photosRequiredMessage } from '../../utils/photosRequired'
+
+// Коды проведения уникальны для учёта — по ним текст везде (отказ приходит и на «Готово»).
+const MATERIAL_ERROR_CODES = new Set([
+  'insufficient_stock', 'posting_in_progress', 'accounting_unavailable', 'materials_not_posted',
+  'accounting_not_live', 'integer_qty_required', 'too_many_lines', 'material_not_found', 'warehouse_locked', 'period_closed',
+  'awaiting_stock',
+])
+// Общие коды (есть и у других экранов) — только для запросов черновика материалов.
+const MATERIAL_ONLY_ON_LINES = new Set(['invalid_qty', 'invalid_status'])
+const isMaterialsCall = (err: unknown) =>
+  /\/materials(\/|$)/.test((err as { config?: { url?: string } } | null)?.config?.url ?? '')
 
 // Текст по умолчанию — на текущем языке (инстанс, зарегистрированный initReactI18next).
 function genericErrorText(): string {
@@ -36,8 +48,15 @@ function statusErrorKey(err: unknown): string | null {
  * Дашборд этим не пользуется — у него свой safeErrorMessage с detail.
  */
 export function getErrorMessage(err: unknown, fallback = genericErrorText()): string {
-  const key = statusErrorKey(err)
+  // Отказ правила фото — единственный detail, который показываем: он говорит,
+  // каких фото не хватает, и уже переведён.
+  const photos = photosRequiredMessage(err)
+  if (photos) return photos
   const i18n = getI18n()
+  // «Материалы v2»: отказы проведения и черновика — понятный текст по коду.
+  const code = apiErrorCode(err) ?? apiErrorDetail(err)
+  if (code && i18n?.isInitialized && (MATERIAL_ERROR_CODES.has(code) || (MATERIAL_ONLY_ON_LINES.has(code) && isMaterialsCall(err)))) return i18n.t(`twa.exec.materials.errors.${code}`)
+  const key = statusErrorKey(err)
   if (key && i18n?.isInitialized) return i18n.t(key)
   return fallback
 }

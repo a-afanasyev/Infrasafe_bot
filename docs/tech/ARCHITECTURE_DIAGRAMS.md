@@ -163,7 +163,7 @@ group-intake-бота: только группа-роутер + свой polling
 | `/api/v2/registration` | registration | WebApp-регистрация жителя |
 | `/api/v2/feedback` | feedback | Обратная связь |
 | `/api/v2/monitored-groups` | monitored_groups | Реестр групп Group Intake |
-| `/api/v2/materials` | materials | Склад (FIFO) |
+| `/api/v2/accounting` | accounting | Прокси к `accounting_service/` (учёт материалов, `ACCOUNTING_MODE`) |
 | `/api/v2/work-reports` | work_reports | Модерация витрины (менеджер) |
 | `/api/v2/resource-accounting` | resource_accounting | s2s-ticket, TWA-ticket |
 | прочее | health, announcements, media(proxy) | Health, объявления, signed-media |
@@ -193,7 +193,7 @@ flowchart TB
     end
     subgraph MODULES[Модульные разделы со своими ролями]
         ACCX["/dashboard/access/* — live охраны,\nhistory, database, equipment\n(security_operator, system_admin, manager)"]
-        MAT[/dashboard/materials/]
+        MAT["/dashboard/accounting\n(build-флаг VITE_ACCOUNTING_ENABLED)"]
         RA["/dashboard/resource-accounting\n(build-флаг VITE_RESOURCES_ENABLED)"]
     end
     APIC[apiClient axios\ncookie uk_access · WS]

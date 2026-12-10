@@ -20,7 +20,7 @@ interface Props {
    * 'completion' = only the executor's completion_photo report. Omit to show
    * all. Lets a detail page render distinct sections (Фото / До работ / Фотоотчёт).
    */
-  kind?: 'request' | 'before' | 'completion'
+  kind?: 'request' | 'before' | 'completion' | 'materials'
   /** Optional section title; when set, the gallery renders its own card and
    *  hides entirely (title included) when it has no matching media. */
   title?: string
@@ -65,7 +65,8 @@ export default function MediaGallery({ requestNumber, kind, title, onLightboxCha
   const visible = items.filter((m) => {
     if (kind === 'completion') return m.category === 'completion_photo'
     if (kind === 'before') return m.category === 'before_photo'
-    if (kind === 'request') return m.category !== 'completion_photo' && m.category !== 'before_photo'
+    if (kind === 'materials') return m.category === 'materials_photo'
+    if (kind === 'request') return !['completion_photo', 'before_photo', 'materials_photo'].includes(m.category ?? '')
     return true
   })
 

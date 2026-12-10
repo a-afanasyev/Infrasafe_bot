@@ -104,9 +104,9 @@ const NAV_ENTRIES: NavEntry[] = [
   // VITE_PAYMENTS_ENABLED: пока overlay не поднят и префикс /api/v2/payment-control
   // не заявлен в edge-allowlist, раздел отвечал бы 404/503 на весь экран.
   ...(import.meta.env.VITE_PAYMENTS_ENABLED === 'true'
-    ? [{ to: '/dashboard/payment-control', labelKey: 'paymentControl.title', Icon: Table2, action: 'payments.manage' as const }]
+    ? [{ to: '/dashboard/payment-control', labelKey: 'paymentControl.title', Icon: Table2, action: 'payments.read' as const }]
     : []),
-  { to: '/dashboard/addresses', labelKey: 'nav.addresses', Icon: MapPin, action: 'addresses.manage' },
+  { to: '/dashboard/addresses', labelKey: 'nav.addresses', Icon: MapPin, action: 'addresses.apartments.read' },
   // Жители: список/карточка/модерация привязок. Пункт и API раздела гейтятся
   // одним действием residents.manage — пункт не ведёт на гарантированный 403.
   { to: '/dashboard/residents', labelKey: 'nav.residents', Icon: Users, action: 'residents.manage' },
@@ -152,8 +152,6 @@ const NAV_ENTRIES: NavEntry[] = [
       { to: '/dashboard/access/equipment', labelKey: 'nav.accessEquipment', Icon: Cpu, action: 'access.registry.manage' },
     ],
   },
-  // Складской учёт материалов (manager/system_admin)
-  { to: '/dashboard/materials', labelKey: 'nav.materials', Icon: Package, action: 'materials.manage' },
   // Лифты: реестр/карточка/календарь/конфиг. DARK за VITE_ELEVATORS_ENABLED;
   // читают manager и executor (API), правки — только manager (кнопки по роли).
   ...(import.meta.env.VITE_ELEVATORS_ENABLED === 'true'
@@ -162,6 +160,10 @@ const NAV_ENTRIES: NavEntry[] = [
   // Уборка: план домов, привязка уборщиц, нагрузка. DARK за VITE_CLEANING_ENABLED.
   ...(import.meta.env.VITE_CLEANING_ENABLED === 'true'
     ? [{ to: '/dashboard/cleaning', labelKey: 'nav.cleaning', Icon: Sparkles, action: 'cleaning.read' as const }]
+    : []),
+  // Учёт материалов («Материалы v2»). DARK за VITE_ACCOUNTING_ENABLED.
+  ...(import.meta.env.VITE_ACCOUNTING_ENABLED === 'true'
+    ? [{ to: '/dashboard/accounting', labelKey: 'nav.accounting', Icon: Package, action: 'accounting.panel' as const }]
     : []),
   // Паспорта домов (форма №3824). DARK за VITE_PASSPORT_ENABLED.
   ...(import.meta.env.VITE_PASSPORT_ENABLED === 'true'
@@ -434,7 +436,7 @@ function UserDropdown({ collapsed }: { collapsed: boolean }) {
                 {personName(user?.first_name, t('common.user'))}
               </div>
               <div className="text-[11px] text-text-muted">
-                {(['manager', 'executor', 'applicant'].find(r => user?.roles?.includes(r))) ?? 'manager'}
+                {(['manager', 'executor', 'applicant'].find(r => user?.roles?.includes(r))) ?? user?.roles?.[0] ?? 'manager'}
               </div>
             </div>
             <span className="shrink-0 text-text-muted">

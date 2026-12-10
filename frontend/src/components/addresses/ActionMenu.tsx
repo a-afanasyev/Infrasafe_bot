@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { cn } from '@/lib/utils'
+import { useCan } from '../../hooks/useCan'
 
 // Dropdown-меню действий с закрытием по клику вне (FE-09: вынесено из
 // AddressesPage, используется YardGrid/BuildingGrid/ApartmentGrid).
 
 export function ActionMenu({ children }: { children: (close: () => void) => React.ReactNode }) {
+  const canManage = useCan('addresses.manage')  // 4.5: без права правки меню действий нет
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
 
@@ -19,6 +21,7 @@ export function ActionMenu({ children }: { children: (close: () => void) => Reac
     return () => document.removeEventListener('mousedown', handler)
   }, [open])
 
+  if (!canManage) return null
   return (
     <div ref={ref} className="relative">
       <button

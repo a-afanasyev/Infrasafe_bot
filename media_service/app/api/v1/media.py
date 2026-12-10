@@ -5,7 +5,7 @@ API эндпоинты для работы с медиа-файлами
 import asyncio
 import logging
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import List, Optional
 from urllib.parse import quote
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form, Query, status
@@ -24,6 +24,7 @@ from app.core.config import settings, TelegramChannels, FileCategories
 from app.services.media_storage import (
     ArchiveFailedError,
     ChannelNotConfiguredError,
+    DuplicatePhotoError,
     MediaRemovalOutcome,
     PublicationReservationError,
 )
@@ -183,6 +184,8 @@ async def upload_media(
 
     except HTTPException:
         raise
+    except DuplicatePhotoError:
+        raise HTTPException(status_code=409, detail="duplicate_photo")
     except Exception as e:
         logger.error(f"Failed to upload media: {e}")
         raise HTTPException(status_code=500, detail="Ошибка загрузки файла")
@@ -248,6 +251,8 @@ async def upload_report_media(
         # E4/ревью PR IV (HIGH): валидационные 400/413/415 не маскировать в 500 —
         # как в соседних /upload и /upload-access.
         raise
+    except DuplicatePhotoError:
+        raise HTTPException(status_code=409, detail="duplicate_photo")
     except Exception as e:
         logger.error(f"Failed to upload report media: {e}")
         raise HTTPException(status_code=500, detail="Ошибка загрузки файла отчета")
@@ -482,6 +487,19 @@ async def get_popular_tags(
     except Exception as e:
         logger.error(f"Failed to get popular tags: {e}")
         raise HTTPException(status_code=500, detail="Ошибка получения популярных тегов")
+
+
+@router.get("/similar-photos")
+async def list_similar_photos(date_from: datetime, date_to: datetime):
+    """Пары похожих фото работ из разных заявок (5.2, сигнал менеджеру).
+
+    До bare-маршрута GET /{media_id}, как и publication-locks."""
+    from app.services.similar_photos import similar_pairs
+
+    if date_from >= date_to:
+        raise HTTPException(status_code=422, detail="date_from must be before date_to")
+    utc = [d.astimezone(timezone.utc) if d.tzinfo else d.replace(tzinfo=timezone.utc) for d in (date_from, date_to)]
+    return await run_sync(similar_pairs, *utc)
 
 
 @router.get("/publication-locks")

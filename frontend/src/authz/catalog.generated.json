@@ -111,6 +111,168 @@
       "superadmin_only": false,
       "title": "Охрана: зоны и шлагбаумы"
     },
+    "accounting.catalog.manage": {
+      "roles": [
+        "engineer",
+        "manager",
+        "material_accountant"
+      ],
+      "approved_only": true,
+      "superadmin_only": false,
+      "title": "Учёт материалов: справочник материалов и поставщиков"
+    },
+    "accounting.inventory.manage": {
+      "roles": [
+        "material_accountant",
+        "storekeeper"
+      ],
+      "approved_only": true,
+      "superadmin_only": false,
+      "title": "Учёт материалов: инвентаризация"
+    },
+    "accounting.inventory.post": {
+      "roles": [
+        "material_accountant"
+      ],
+      "approved_only": true,
+      "superadmin_only": false,
+      "title": "Учёт материалов: провести ведомость инвентаризации"
+    },
+    "accounting.inventory.unlock": {
+      "roles": [
+        "manager"
+      ],
+      "approved_only": true,
+      "superadmin_only": false,
+      "title": "Учёт материалов: снять блокировку склада"
+    },
+    "accounting.issues.backdate": {
+      "roles": [
+        "manager",
+        "material_accountant"
+      ],
+      "approved_only": true,
+      "superadmin_only": false,
+      "title": "Учёт материалов: списание задним числом и без фото"
+    },
+    "accounting.issues.object": {
+      "roles": [
+        "engineer",
+        "manager",
+        "material_accountant"
+      ],
+      "approved_only": true,
+      "superadmin_only": false,
+      "title": "Учёт материалов: списание без заявки"
+    },
+    "accounting.issues.resolve": {
+      "roles": [
+        "engineer",
+        "manager",
+        "material_accountant"
+      ],
+      "approved_only": true,
+      "superadmin_only": false,
+      "title": "Учёт материалов: разбор позиций «нет в справочнике»"
+    },
+    "accounting.issues.reverse": {
+      "roles": [
+        "manager",
+        "material_accountant"
+      ],
+      "approved_only": true,
+      "superadmin_only": false,
+      "title": "Учёт материалов: сторно"
+    },
+    "accounting.panel": {
+      "roles": [
+        "director",
+        "engineer",
+        "manager",
+        "material_accountant",
+        "storekeeper"
+      ],
+      "approved_only": true,
+      "superadmin_only": false,
+      "title": "Учёт материалов: вход в учётную панель"
+    },
+    "accounting.periods.close": {
+      "roles": [
+        "material_accountant"
+      ],
+      "approved_only": true,
+      "superadmin_only": false,
+      "title": "Учёт материалов: закрытие месяца, акты, выгрузка"
+    },
+    "accounting.purchases.approve": {
+      "roles": [
+        "manager"
+      ],
+      "approved_only": true,
+      "superadmin_only": false,
+      "title": "Учёт материалов: утверждение закупок"
+    },
+    "accounting.purchases.manage": {
+      "roles": [
+        "engineer"
+      ],
+      "approved_only": true,
+      "superadmin_only": false,
+      "title": "Учёт материалов: закупки"
+    },
+    "accounting.receipts.post": {
+      "roles": [
+        "engineer",
+        "manager",
+        "material_accountant",
+        "storekeeper"
+      ],
+      "approved_only": true,
+      "superadmin_only": false,
+      "title": "Учёт материалов: приход"
+    },
+    "accounting.reports.read": {
+      "roles": [
+        "director",
+        "engineer",
+        "manager",
+        "material_accountant"
+      ],
+      "approved_only": true,
+      "superadmin_only": false,
+      "title": "Учёт материалов: регистры и отчёты"
+    },
+    "accounting.stock.read": {
+      "roles": [
+        "director",
+        "engineer",
+        "manager",
+        "material_accountant",
+        "storekeeper"
+      ],
+      "approved_only": true,
+      "superadmin_only": false,
+      "title": "Учёт материалов: склад, движения, цены"
+    },
+    "accounting.waste.decide": {
+      "roles": [
+        "engineer",
+        "manager",
+        "material_accountant"
+      ],
+      "approved_only": true,
+      "superadmin_only": false,
+      "title": "Учёт материалов: решение по обрезкам и отходам"
+    },
+    "addresses.apartments.read": {
+      "roles": [
+        "manager",
+        "material_accountant"
+      ],
+      "approved_only": true,
+      "superadmin_only": false,
+      "title": "Чтение списков квартир"
+    },
     "addresses.manage": {
       "roles": [
         "manager"
@@ -123,7 +285,8 @@
       "roles": [
         "dispatcher",
         "inspector",
-        "manager"
+        "manager",
+        "material_accountant"
       ],
       "approved_only": true,
       "superadmin_only": false,
@@ -301,15 +464,6 @@
       "superadmin_only": false,
       "title": "Решения именно менеджера (без admin): назначение, приёмка, workflow"
     },
-    "materials.manage": {
-      "roles": [
-        "manager",
-        "system_admin"
-      ],
-      "approved_only": true,
-      "superadmin_only": false,
-      "title": "Склад материалов"
-    },
     "notices.manage": {
       "roles": [
         "manager"
@@ -362,6 +516,16 @@
       "superadmin_only": false,
       "title": "Контроль платежей"
     },
+    "payments.read": {
+      "roles": [
+        "admin",
+        "manager",
+        "material_accountant"
+      ],
+      "approved_only": true,
+      "superadmin_only": false,
+      "title": "Контроль платежей: только чтение"
+    },
     "rbac.manage": {
       "roles": [],
       "approved_only": false,
@@ -375,6 +539,22 @@
       "approved_only": false,
       "superadmin_only": false,
       "title": "Роли и права: просмотр"
+    },
+    "requests.complete_no_visit": {
+      "roles": [
+        "manager"
+      ],
+      "approved_only": false,
+      "superadmin_only": false,
+      "title": "Закрыть заявку «решено без выезда» (без фото)"
+    },
+    "requests.cost_bearer.set": {
+      "roles": [
+        "manager"
+      ],
+      "approved_only": false,
+      "superadmin_only": false,
+      "title": "Указать, за чей счёт материалы заявки"
     },
     "requests.create": {
       "roles": [
@@ -426,6 +606,14 @@
       "superadmin_only": false,
       "title": "Управлять заявками: смена категории, назначение дежурным, правка любой"
     },
+    "requests.materials.own": {
+      "roles": [
+        "executor"
+      ],
+      "approved_only": false,
+      "superadmin_only": false,
+      "title": "Материалы своей заявки: черновик расхода, фиксация обрезка"
+    },
     "requests.own": {
       "roles": [
         "applicant"
@@ -443,6 +631,14 @@
       "approved_only": false,
       "superadmin_only": false,
       "title": "Дашборд: кнопка прикрепить фото к заявке"
+    },
+    "requests.photos.manage": {
+      "roles": [
+        "manager"
+      ],
+      "approved_only": false,
+      "superadmin_only": false,
+      "title": "Удалить или заменить любое фото работ заявки"
     },
     "requests.problems": {
       "roles": [

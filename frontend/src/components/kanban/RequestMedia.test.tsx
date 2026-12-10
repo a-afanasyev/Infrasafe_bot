@@ -15,7 +15,7 @@ vi.mock('../../hooks/useRequestMedia', () => ({
     data: [
       { id: 1, file_type: 'photo', category: 'request_photo' },
       { id: 2, file_type: 'photo', category: 'before_photo' },
-      { id: 3, file_type: 'photo', category: 'before_photo' },
+      { id: 3, file_type: 'photo', category: 'before_photo', uploaded_by_manager: true },
       { id: 4, file_type: 'photo', category: 'completion_photo' },
     ],
     isError: false,
@@ -30,5 +30,10 @@ describe('RequestMedia — фото «до работ»', () => {
     expect(within(group).getAllByRole('button')).toHaveLength(2)
     // фото жителя (1) + «до» (2) + фотоотчёт (1) = 4 превью, «до» не задвоены
     expect(screen.getAllByRole('button')).toHaveLength(4)
+  })
+
+  it('фото, приложенное менеджером за мастера, помечено (Р26)', () => {
+    render(<RequestMedia requestNumber="260930-001" />)
+    expect(screen.getAllByText('Загружено менеджером')).toHaveLength(1)
   })
 })

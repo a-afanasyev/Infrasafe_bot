@@ -54,19 +54,46 @@ describe('CompletionReport', () => {
     expect(mockPost).not.toHaveBeenCalled()
   })
 
-  it('текст отчёта и фото: PATCH с отчётом, фото под completion_photo, сбой одного — warning', async () => {
+  it('фото → статус: фото под completion_photo уходят ДО PATCH', async () => {
+    const order: string[] = []
+    mockPost.mockImplementation(() => { order.push('post'); return Promise.resolve({ data: {} }) })
+    mockPatch.mockImplementation(() => { order.push('patch'); return Promise.resolve({ data: {} }) })
     const { container } = renderPage()
     fireEvent.change(await screen.findByPlaceholderText('Что было сделано...'), { target: { value: 'Заменил кран' } })
-    addPhotos(container, ['ok.jpg', 'bad.jpg'])
+    addPhotos(container, ['a.jpg', 'b.jpg'])
     fireEvent.click(screen.getByRole('button', { name: 'Отметить выполненной' }))
 
     await waitFor(() => expect(mockPatch).toHaveBeenCalledWith(`/api/v2/requests/${NUMBER}`, { status: 'Выполнена', completion_report: 'Заменил кран' }))
-    await waitFor(() => expect(mockPost).toHaveBeenCalledTimes(2))
+    expect(order).toEqual(['post', 'post', 'patch'])
     const form = mockPost.mock.calls[0][1] as FormData
     expect(form.get('request_number')).toBe(NUMBER)
     expect(form.get('category')).toBe('completion_photo')
-    await waitFor(() => expect(toastMock.warning).toHaveBeenCalledWith('Заявка завершена, но не загрузились фото №2'))
     expect(await screen.findByText('TASK LIST')).toBeInTheDocument()
+  })
+
+  it('сбой фото: заявка НЕ закрывается; повтор дошлёт только упавшее', async () => {
+    const { container } = renderPage()
+    await screen.findByPlaceholderText('Что было сделано...')
+    addPhotos(container, ['ok.jpg', 'bad.jpg'])
+    fireEvent.click(screen.getByRole('button', { name: 'Отметить выполненной' }))
+
+    await waitFor(() => expect(toastMock.error).toHaveBeenCalledWith(
+      'Не загрузились фото №2 — заявка не закрыта. Повторите отправку.'))
+    expect(mockPatch).not.toHaveBeenCalled()
+    expect(screen.queryByText('TASK LIST')).toBeNull()
+
+    mockPost.mockResolvedValue({ data: {} })
+    fireEvent.click(screen.getByRole('button', { name: 'Отметить выполненной' }))
+    await waitFor(() => expect(mockPatch).toHaveBeenCalled())
+    expect(mockPost).toHaveBeenCalledTimes(3) // ok, bad, повтор bad — ok.jpg не дублируется
+  })
+
+  it('отказ правила фото → понятный текст, а не общий', async () => {
+    mockPatch.mockRejectedValue({ response: { status: 422, data: { detail: 'photos_required:before' } } })
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: 'Отметить выполненной' }))
+    await waitFor(() => expect(toastMock.error).toHaveBeenCalledWith(
+      'Нельзя выполнить заявку без фото «до работ». Добавьте фото и повторите.'))
   })
 
   it('ошибка PATCH → toast.error, остаёмся на форме', async () => {

@@ -407,3 +407,12 @@ def test_returned_by_both_resident_and_manager():
     )
     cells = completed_row(row, {"low": 168}, None)
     assert "Житель и менеджер" in cells and "течёт / доделать" in cells
+
+
+def test_no_visit_mark_in_report_text():
+    """И4: заявка «решено без выезда» видна в реестре и отчёте проверяющим."""
+    from uk_management_bot.services.request_analytics.executors import report_with_no_visit_mark
+
+    assert report_with_no_visit_mark("Заменил кран", None) == "Заменил кран"
+    assert report_with_no_visit_mark(None, " По телефону ") == "Решено без выезда: По телефону"
+    assert report_with_no_visit_mark("Подсказали", "По телефону") == "Решено без выезда: По телефону. Подсказали"

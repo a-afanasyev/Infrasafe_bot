@@ -7,6 +7,7 @@ Block-move из utils/request_workflow.py (AUD5-ARCH-3 волна 10), тела
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from datetime import datetime
 from enum import Enum
 from typing import Literal, Mapping, Optional
 
@@ -94,6 +95,22 @@ class SameExecutor(WorkflowError):
 
 class EditForbidden(WorkflowError):
     pass
+
+
+class PhotosRequired(WorkflowError):
+    """Правило N2: заявку нельзя выполнить без обязательных групп фото.
+
+    `missing` — недостающие группы (`before` / `after`); текст ошибки
+    `photos_required:before,after` — машинный код для адаптеров."""
+
+    def __init__(self, missing: tuple[str, ...]):
+        super().__init__("photos_required:" + ",".join(missing))
+        self.missing = tuple(missing)
+
+
+class PhotoFactsUnavailable(WorkflowError):
+    """Правило фото включено, но факты о фото получить не удалось
+    (media-service недоступен либо адаптер их не передал) — отказ, а не пропуск."""
 
 
 class AddressNotBound(InvalidTransition):
@@ -262,6 +279,22 @@ class RequestState:
     # Дефолт True: все места сборки, кроме workflow_runner, и тест-фикстуры
     # описывают заявки с адресом.
     address_bound: bool = True
+    # Момент взятия в работу — для переходного периода правила фото (Р27).
+    assigned_at: Optional[datetime] = None
+
+
+@dataclass(frozen=True)
+class PhotoFacts:
+    """Факты о фото заявки для правила N2. Канон чистый — их собирает раннер
+    (`services/photo_rules`). Считаются только фото, видео — нет (Р44)."""
+    before: int = 0
+    after: int = 0
+    # Фото материалов нужны, только если мастер внёс израсходованные материалы.
+    materials: int = 0
+    has_materials: bool = False
+    # Момент включения правила на площадке: заявка, взятая в работу раньше,
+    # фото «до» не требует (Р27). None — «до» требуется всегда.
+    rules_from: Optional[datetime] = None
 
 
 @dataclass(frozen=True)
@@ -277,6 +310,8 @@ class WorkflowSnapshot:
     active_assignment_type: Optional[str] = None
     active_assignment_group: Optional[str] = None
     active_assignment_unclaimed: bool = False
+    # None — правило фото выключено (`PHOTO_RULES_ENABLED`): поведение прежнее.
+    photos: Optional[PhotoFacts] = None
 
 
 @dataclass(frozen=True)
@@ -305,7 +340,8 @@ class DomainOp:
     """Операция по связанной таблице — применяется адаптером в той же tx."""
     kind: Literal["create_rating", "cancel_active_assignments",
                   "create_assignment", "claim_group_assignment",
-                  "promote_group_assignment", "add_comment"]
+                  "promote_group_assignment", "add_comment",
+                  "close_material_draft"]
     data: Mapping[str, object] = field(default_factory=dict)
 
 

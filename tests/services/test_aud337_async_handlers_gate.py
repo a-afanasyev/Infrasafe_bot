@@ -346,7 +346,6 @@ _UNCONVERTED_BASELINE: dict[str, int] = {
     "uk_management_bot/handlers/health.py": 4,
     "uk_management_bot/handlers/requests/executor.py": 11,
     "uk_management_bot/handlers/requests/listing.py": 6,
-    "uk_management_bot/handlers/requests/materials.py": 5,
     "uk_management_bot/handlers/requests/myrequests.py": 8,
     "uk_management_bot/handlers/shift_management/analytics.py": 18,
     "uk_management_bot/handlers/shift_management/assignment_a.py": 12,

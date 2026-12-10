@@ -150,7 +150,7 @@ jobs:
       # держит гейт uk_management_bot/tests/test_ci_service_coverage.py.
       - name: Bandit — High confidence + High severity (blocking)
         run: |
-          bandit -r uk_management_bot access_control media_service resource-accounting payment_control news_watcher \
+          bandit -r uk_management_bot access_control media_service resource-accounting payment_control accounting_service news_watcher \
             -x '*/tests/*,*/test_*.py,*/venv/*,*/.venv/*' \
             -iii -lll
 
@@ -164,7 +164,7 @@ jobs:
         if: always()
         continue-on-error: true
         run: |
-          bandit -r uk_management_bot access_control media_service resource-accounting payment_control news_watcher \
+          bandit -r uk_management_bot access_control media_service resource-accounting payment_control accounting_service news_watcher \
             -x '*/tests/*,*/test_*.py,*/venv/*,*/.venv/*'
 
   npm-audit:
@@ -242,6 +242,8 @@ jobs:
       # находок нет.
       - name: Audit payment_control dependencies
         run: pip-audit -r payment_control/requirements.txt
+      - name: Audit accounting_service dependencies
+        run: pip-audit -r accounting_service/requirements.txt
 
       # AUD7-ENG-03: resource-api жил на pyproject без lock — аудировать было
       # нечего; теперь hash-locked requirements.txt (uv pip compile pyproject.toml).
@@ -495,6 +497,67 @@ jobs:
           alembic -c payment_control/alembic.ini upgrade head
           alembic -c payment_control/alembic.ini check
           alembic -c payment_control/alembic.ini downgrade base
+
+  # «Материалы v2»: сервис учёта материалов — по образцу payment-tests /
+  # payment-migration-drift. БД в проде — `uk_accounting` в общем postgres 15.
+  accounting-tests:
+    name: accounting-tests (pytest + coverage + mypy)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7
+        with:
+          python-version: '3.11'
+      - run: pip install --require-hashes -r accounting_service/requirements-dev.txt
+      - run: python -m pytest accounting_service/tests --cov=accounting_service --cov-report=term --cov-fail-under=80
+      - name: Mypy (blocking, 0 errors)
+        run: |
+          python -m mypy --ignore-missing-imports --explicit-package-bases --follow-imports=silent \
+               --exclude '(/tests/|/venv/|/migrations/)' accounting_service
+
+  accounting-migration-drift:
+    name: accounting-migration-drift (postgres 15)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:15-alpine
+        env:
+          POSTGRES_DB: uk_accounting
+          POSTGRES_USER: accounting_owner
+          POSTGRES_PASSWORD: ci-owner-password
+        options: >-
+          --health-cmd "pg_isready -U accounting_owner -d uk_accounting"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+        ports: ['5432:5432']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7
+        with:
+          python-version: '3.11'
+      - run: pip install --require-hashes -r accounting_service/requirements-dev.txt
+      # Рантайм-роль как на проде (provision.sql): без неё миграция падает, а
+      # права и триггер закрытого периода проверяются только при её наличии.
+      - name: Runtime role
+        env:
+          PGPASSWORD: ci-owner-password
+        run: |
+          psql -h localhost -U accounting_owner -d uk_accounting -v ON_ERROR_STOP=1 \
+            -c "CREATE ROLE accounting_app LOGIN PASSWORD 'ci-app-password'" \
+            -c "GRANT CONNECT ON DATABASE uk_accounting TO accounting_app" \
+            -c "GRANT USAGE ON SCHEMA public TO accounting_app" \
+            -c "REVOKE CREATE ON SCHEMA public FROM PUBLIC" \
+            -c "ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT ON TABLES TO accounting_app" \
+            -c "ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO accounting_app"
+      - name: Migration drift and privileges on PostgreSQL
+        env:
+          ACCOUNTING_DATABASE_URL: postgresql+psycopg2://accounting_owner:ci-owner-password@localhost:5432/uk_accounting
+          ACCOUNTING_PG_OWNER_URL: postgresql+psycopg2://accounting_owner:ci-owner-password@localhost:5432/uk_accounting
+          ACCOUNTING_PG_APP_URL: postgresql+psycopg2://accounting_app:ci-app-password@localhost:5432/uk_accounting
+        run: |
+          alembic -c accounting_service/alembic.ini upgrade head
+          alembic -c accounting_service/alembic.ini check
+          python -m pytest accounting_service/tests/test_pg_privileges.py accounting_service/tests/test_pg_concurrency.py -v -rs -o addopts="" -p no:cacheprovider
+          alembic -c accounting_service/alembic.ini downgrade base
 
   backend-tests:
     name: backend-tests (pytest)
@@ -1613,6 +1676,8 @@ jobs:
       - resource-tests
       - payment-tests
       - payment-migration-drift
+      - accounting-tests
+      - accounting-migration-drift
       - backend-tests
       - access-control-tests
       - b0-least-privilege

@@ -55,6 +55,7 @@ describe('classifyCompletionError', () => {
     [httpError(422, 'photo_empty'), 'bad_photo'],
     [httpError(502, 'media_rejected'), 'bad_photo'],
     [httpError(409, 'before_limit'), 'limit'],
+    [httpError(409, 'duplicate_photo'), 'bad_photo'],
   ])('%o — окончательно (%s)', (err, reason) => {
     expect(classifyCompletionError(err)).toEqual({ kind: 'final', reason })
   })

@@ -59,6 +59,13 @@ async function openLast() {
   })
 }
 
+describe('useWebSocket — enabled', () => {
+  it('enabled=false — сокет не открывается вовсе (4.5: нет права на живой канал)', () => {
+    renderHook(() => useWebSocket('buildings', () => {}, false))
+    expect(FakeWebSocket.instances).toHaveLength(0)
+  })
+})
+
 describe('useWebSocket — F-04 token expiry (4001)', () => {
   it('на 4001 обновляет сессию и переподключается', async () => {
     renderHook(() => useWebSocket('kanban', () => {}))

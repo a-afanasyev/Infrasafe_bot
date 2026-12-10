@@ -11,6 +11,8 @@ interface AddressTabBarProps {
   showInactive: boolean
   onShowInactiveChange: (value: boolean) => void
   moderationCount: number
+  /** Модерация и неактивные — только с addresses.manage (4.5). */
+  canManage?: boolean
 }
 
 // FE-09: панель вкладок «справочник/модерация» + переключатель вид/неактивные
@@ -23,6 +25,7 @@ export default function AddressTabBar({
   showInactive,
   onShowInactiveChange,
   moderationCount,
+  canManage = true,
 }: AddressTabBarProps) {
   const { t } = useTranslation()
 
@@ -39,7 +42,7 @@ export default function AddressTabBar({
       >
         {t('addresses.directory')}
       </button>
-      <button
+      {canManage && <button
         onClick={() => onViewChange('moderation')}
         className={cn(
           'rounded-full cursor-pointer text-[13px] px-4 py-1.5 font-[family-name:var(--font-display)] transition-all border',
@@ -49,12 +52,12 @@ export default function AddressTabBar({
         )}
       >
         {t('addresses.moderation')}{moderationCount > 0 ? ` (${moderationCount})` : ''}
-      </button>
+      </button>}
 
       <div className="flex-1" />
 
       {/* View toggle */}
-      {view === 'directory' && (
+      {view === 'directory' && canManage && (
         <div className="flex gap-1">
           <button
             onClick={() => onViewModeChange('tile')}
@@ -80,7 +83,7 @@ export default function AddressTabBar({
       )}
 
       {/* Show inactive toggle */}
-      {view === 'directory' && (
+      {view === 'directory' && canManage && (
         <label className="flex items-center gap-1.5 text-xs text-text-muted cursor-pointer font-[family-name:var(--font-display)]">
           <input
             type="checkbox"

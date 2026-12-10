@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { apiClient } from '../api/client'
 import { safeErrorMessage } from '@/utils/errorMessage'
+import { downscaleImage } from '@/utils/downscaleImage'
 import { requestMediaQueryKey } from './useRequestMedia'
 
 /**
@@ -15,7 +16,10 @@ import { requestMediaQueryKey } from './useRequestMedia'
  * Последовательно и best-effort (как TWA CompletionReport): падение одного
  * файла не отменяет остальные; частичный успех тоже инвалидирует список.
  */
-export type RequestMediaKind = 'request' | 'completion'
+export type RequestMediaKind = 'request' | 'completion' | 'before' | 'materials'
+
+/** «До работ» — только фото (видео в группу не входит, сервер ответит 415). */
+export const BEFORE_ACCEPT = 'image/jpeg,image/png'
 
 // Accept зеркалит magic-byte allowlist прокси (jpeg/png/gif/mp4/mov) — файл иного
 // типа всё равно упрётся в 415 на сервере, так что не даём его выбрать.
@@ -24,11 +28,17 @@ export const UPLOAD_ACCEPT = 'image/jpeg,image/png,image/gif,video/mp4,video/qui
 const CATEGORY: Record<RequestMediaKind, { photo: string; video: string }> = {
   request: { photo: 'request_photo', video: 'request_video' },
   completion: { photo: 'completion_photo', video: 'completion_video' },
+  // Менеджер прикладывает «до» за мастера (Р26); видео-категории у группы нет.
+  before: { photo: 'before_photo', video: 'before_photo' },
+  // Фото материалов за мастера (N2) — как «до»: только фото.
+  materials: { photo: 'materials_photo', video: 'materials_photo' },
 }
 
 const TOAST_KEYS: Record<RequestMediaKind, { ok: string; fail: string }> = {
   request: { ok: 'toast.requestPhotosUploaded', fail: 'toast.requestPhotosUploadFailed' },
   completion: { ok: 'toast.workPhotosUploaded', fail: 'toast.workPhotosUploadFailed' },
+  before: { ok: 'photoRules.beforePhotosUploaded', fail: 'photoRules.beforePhotosUploadFailed' },
+  materials: { ok: 'photoRules.materialsPhotosUploaded', fail: 'photoRules.materialsPhotosUploadFailed' },
 }
 
 export function uploadErrorHint(error: unknown, t: (k: string) => string): string {
@@ -43,6 +53,13 @@ export function categoryFor(kind: RequestMediaKind, file: File): string {
   return file.type.startsWith('video/') ? CATEGORY[kind].video : CATEGORY[kind].photo
 }
 
+/** Сжать фото перед загрузкой тем же модулем, что и TWA. GIF не трогаем:
+ *  сервер принимает его как есть, а перекодировка в JPEG убила бы анимацию;
+ *  видео `downscaleImage` пропускает сам. */
+export function prepareForUpload(file: File): Promise<File> {
+  return file.type === 'image/gif' ? Promise.resolve(file) : downscaleImage(file)
+}
+
 export function useRequestMediaUpload({ requestNumber, kind }: { requestNumber: string; kind: RequestMediaKind }) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
@@ -51,7 +68,7 @@ export function useRequestMediaUpload({ requestNumber, kind }: { requestNumber: 
       const failures: unknown[] = []
       for (const file of files) {
         const form = new FormData()
-        form.append('file', file)
+        form.append('file', await prepareForUpload(file))
         form.append('request_number', requestNumber)
         form.append('category', categoryFor(kind, file))
         try {

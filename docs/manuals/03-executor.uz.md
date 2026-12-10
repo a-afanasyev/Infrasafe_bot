@@ -98,7 +98,7 @@ Ijrochining asosiy menyusi: «🔄 Smena», «📋 Mening smenalarim», «📋 M
 
 - **Puldan olish.** «🆓 Bo'sh arizalar» → «🙋 Arizani olish». Guruhdagi boshqa navbatchilarga ariza allaqachon olingani haqida xabar boradi.
 - **Xarid.** «Jarayonda» holatidagi ariza kartochkasida xaridni tanlang va nima sotib olish kerakligini yozing.
-- **Materiallarni hisobdan chiqarish.** «📦 Materiallar» tugmasi: ombordan materialni tanlang, miqdorini kiriting va tasdiqlang. Faqat omborda bor narsani hisobdan chiqarish mumkin.
+- **Materiallar.** «📦 Materiallar» tugmasi arizani ilovada ochadi: sarflangan materiallarni, qoldiqlarni va materiallar suratini kiriting. Ular surat bilan «Tayyor» bosilganda hisobdan chiqariladi. Tugma UK materiallar hisobini yuritganda bo‘ladi.
 - **Yakunlash.** Yakunlashni tanlang, hisobot yozing, foto, video yoki hujjatlarni qo'shing yoki «✅ Mediasiz yakunlash»ni bosing. Tasdiqlang — ariza menejerga tekshiruvga ketadi.
 
 **Ishchi guruhda «tayyor».** Agar ishchi guruhga ariza tegi bilan birga «готово», «сделал» yoki «tayyor» deb yozsangiz, bot yangi ariza yaratmaydi. Buning o'rniga u shaxsiy chatga «✅ Qaysi arizani yopdingiz?» xabarini ishdagi arizalaringiz ro'yxati bilan yuboradi. Arizani bosing va rasm oling. Agar guruhdagi xabarga rasm qo'shgan bo'lsangiz, bot arizani shu rasm bilan yopishni taklif qiladi.
@@ -159,6 +159,6 @@ Xodimlar ishchi guruh orqali yaratgan arizalar yashovchiga qabulga yuborilmaydi:
 | «Ariza yakunlandi, lekin №… rasm(lar) yuklanmadi» | Ariza allaqachon yopilgan. Yetishmagan rasmlarni menejerga yuboring |
 | «Surat juda katta. Yana bir bor oling» | Yangi surat oling |
 | «Bo'sh arizalar» ko'rinmayapti | Bo'lim faqat faol smenada ko'rinadi |
-| Materialni hisobdan chiqarib bo'lmayapti | Ariza «Jarayonda» holatida va sizga tayinlangan, material esa omborda bo'lishi kerak |
+| «📦 Materiallar» tugmasi yo‘q | Tugma sizga tayinlangan «Jarayonda» holatidagi arizada va faqat UK materiallar hisobini yuritganda bo‘ladi |
 
-Tayinlash, smenalar va ombor bo'yicha menejerga murojaat qiling. Bot javob bermasa, `/start` yuboring.
+Tayinlash, smenalar va materiallar bo'yicha menejerga murojaat qiling. Bot javob bermasa, `/start` yuboring.

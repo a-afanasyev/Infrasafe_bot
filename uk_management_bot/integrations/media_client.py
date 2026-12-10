@@ -320,6 +320,18 @@ class MediaServiceClient:
         content_type = response.headers.get("content-type", "application/octet-stream")
         return response.content, content_type
 
+    async def archive_media(self, media_id: int, reason: str) -> int:
+        """Архивация файла (POST /media/{id}/archive) — HTTP-статус media-service.
+
+        200 — заархивирован; 404 — файла нет; 409 — не active или под
+        публикацией; 5xx — сбой. Сетевая ошибка пробрасывается.
+        """
+        response = await self.client.post(
+            f"/media/{media_id}/archive", json={"archive_reason": reason})
+        if response.status_code != httpx.codes.OK:
+            logger.warning("Media %s: archive refused with %s", media_id, response.status_code)
+        return response.status_code
+
     async def delete_media(self, media_id: int) -> bool:
         """
         Удаление медиа-файла
@@ -444,6 +456,12 @@ class MediaServiceClient:
         except Exception as e:
             logger.error(f"Failed to list publication locks: {e}")
             raise
+
+    async def similar_photos(self, date_from: str, date_to: str) -> Dict[str, Any]:
+        """Пары похожих фото работ из разных заявок (5.2). Бросает при сбое — вызывающий решает."""
+        response = await self.client.get("/media/similar-photos", params={"date_from": date_from, "date_to": date_to})
+        response.raise_for_status()
+        return response.json()
 
     async def resolve_stale_transitions(self, older_than_minutes: int = 15) -> Dict[str, Any]:
         """Восстановление строк, зависших в транзиентных статусах

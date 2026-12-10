@@ -1,4 +1,4 @@
-import { afterEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
@@ -6,8 +6,11 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { apiClient } from '@/api/client'
 import '@/i18n'
 import PaymentControlPage from './PaymentControlPage'
+import { useAuthStore } from '../stores/authStore'
 import { formatBusinessDate } from '../components/payment/format'
 
+const actAs = (actions: string[]) => useAuthStore.setState({ user: { actions } as never, isAuthenticated: true, hydrating: false })
+beforeEach(() => actAs(['addresses.manage', 'addresses.read', 'payments.manage', 'payments.read', 'residents.manage']))
 afterEach(() => { cleanup(); vi.restoreAllMocks() })
 
 it('uploads a preview then activates only after a separate confirmation', async () => {
@@ -150,4 +153,14 @@ it('подсвечивает строку искомого лицевого сч
   const marked = await screen.findByText('002')
   expect(marked.closest('tr')).toHaveClass('bg-accent/10')
   expect(screen.getByText('001').closest('tr')).not.toHaveClass('bg-accent/10')
+})
+
+it('бухгалтер (payments.read): история и детали видны, загрузки и (де)активации нет (4.5)', async () => {
+  actAs(['payments.read'])
+  const report = { id: 5, kind: 'balances', source: 'Accounting', filename: 'balances.csv', as_of: '2026-09-01', status: 'active', invalid: 0, row_count: 1, rows: [], audit: [] }
+  vi.spyOn(apiClient, 'get').mockImplementation(async url => ({ data: url.endsWith('/imports/5') ? report : [report] }))
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter initialEntries={['/?import=5']}><PaymentControlPage /></MemoryRouter></QueryClientProvider>)
+  await waitFor(() => expect(screen.getByText('История действий')).toBeInTheDocument())  // детали выгрузки открыты
+  expect(screen.queryByLabelText('CSV / XLSX')).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Деактивировать' })).toBeNull()
 })

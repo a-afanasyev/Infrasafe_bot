@@ -37,7 +37,8 @@ def wired(monkeypatch, upstream):
     def handler(request: httpx.Request) -> httpx.Response:
         path = request.url.path
         if path.endswith(f"/media/{MEDIA_ID}"):
-            return httpx.Response(upstream["meta_status"], json={"request_number": REQUEST_NUMBER})
+            return httpx.Response(upstream["meta_status"],
+                                  json={"request_number": REQUEST_NUMBER, "category": upstream.get("category")})
         if path.endswith(f"/media/{MEDIA_ID}/file"):
             upstream["file_attempts"] += 1
             if upstream["file_status"] != 200:
@@ -47,7 +48,7 @@ def wired(monkeypatch, upstream):
             upstream["list_requests"].append(request)
             if upstream["list_transport_error"]:
                 raise httpx.ConnectError("media-service недоступен")
-            return httpx.Response(upstream["list_status"], json=[{"id": 1}])
+            return httpx.Response(upstream["list_status"], json=upstream.get("list_items", [{"id": 1}]))
         return httpx.Response(404)
 
     transport = httpx.MockTransport(handler)

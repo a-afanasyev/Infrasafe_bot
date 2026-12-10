@@ -3,6 +3,8 @@ import { useTranslation } from 'react-i18next'
 import ExecutorPicker, { type ExecutorChoice } from './ExecutorPicker'
 import { tStatus } from '../../i18n/apiMaps'
 import { needsReturnReasonModal } from './transitions'
+import { WorkPhotoUpload } from './RequestMedia'
+import { useCan } from '../../hooks/useCan'
 import {
   Dialog,
   DialogContent,
@@ -24,6 +26,8 @@ export interface TransitionData {
   notes?: string
   requested_materials?: string
   completion_report?: string
+  /** «Решено без выезда» (И4): причина менеджера; фото при этом не требуются. */
+  no_visit_reason?: string
   /** Причина возврата. Имя поля транспортное — сервер переводит его в payload
    *  `reason` для MANAGER_RETURN_TO_WORK (api/requests/router.py). */
   return_reason?: string
@@ -41,16 +45,20 @@ interface Props {
   onCancel: () => void
 }
 
-export default function TransitionModal({ targetStatus, sourceStatus, category = null, onConfirm, onCancel }: Props) {
+export default function TransitionModal({ requestNumber, targetStatus, sourceStatus, category = null, onConfirm, onCancel }: Props) {
   const { t } = useTranslation()
   const [executorId, setExecutorId] = useState<ExecutorChoice>('')
   const [text, setText] = useState('')
+  // «Решено без выезда» (И4): по телефону, снимать нечего — причина вместо фото.
+  const [noVisit, setNoVisit] = useState(false)
+  const canNoVisit = useCan('requests.complete_no_visit')
   const isReturnToWork = needsReturnReasonModal(sourceStatus, targetStatus)
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- намеренный сброс полей формы при смене целевого статуса
     setExecutorId('')
     setText('')
+    setNoVisit(false)
   }, [targetStatus, sourceStatus])
 
   const isValid = (): boolean => {
@@ -81,7 +89,10 @@ export default function TransitionModal({ targetStatus, sourceStatus, category =
     }
     if (targetStatus === 'Закуп') data.requested_materials = text.trim()
     if (targetStatus === 'Уточнение') data.notes = text.trim()
-    if (targetStatus === 'Выполнена') data.completion_report = text.trim()
+    if (targetStatus === 'Выполнена') {
+      if (noVisit) data.no_visit_reason = text.trim()
+      else data.completion_report = text.trim()
+    }
     onConfirm(data)
   }
 
@@ -152,15 +163,35 @@ export default function TransitionModal({ targetStatus, sourceStatus, category =
 
         {targetStatus === 'Выполнена' && (
           <div className="space-y-1.5">
-            <Label className="text-text-secondary">{t('kanban.describeWork')}</Label>
+            {canNoVisit && (
+              <label className="flex items-center gap-2 text-sm text-text-secondary">
+                <input
+                  type="checkbox"
+                  checked={noVisit}
+                  onChange={e => setNoVisit(e.target.checked)}
+                  data-testid="no-visit-toggle"
+                />
+                {t('kanban.noVisit')}
+              </label>
+            )}
+            <Label className="text-text-secondary">
+              {t(noVisit ? 'kanban.noVisitReasonLabel' : 'kanban.describeWork')}
+            </Label>
             <Textarea
               className="min-h-[120px]"
-              placeholder={t('kanban.workPlaceholder')}
+              placeholder={t(noVisit ? 'kanban.noVisitReasonPlaceholder' : 'kanban.workPlaceholder')}
               value={text}
               onChange={e => setText(e.target.value)}
               maxLength={MAX_REQUEST_TEXT_LENGTH}
               autoFocus
             />
+            {/* Фото «до» и «после» за мастера — ДО смены статуса: при включённом
+                правиле фото сервер без них откажет. Грузятся сразу при выборе. */}
+            {!noVisit && (
+              <div className="flex flex-col gap-3 pt-2">
+                <WorkPhotoUpload requestNumber={requestNumber} />
+              </div>
+            )}
           </div>
         )}
 

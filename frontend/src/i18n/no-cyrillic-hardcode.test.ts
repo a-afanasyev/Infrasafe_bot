@@ -105,6 +105,7 @@ describe('i18n: нет кириллицы в литералах UI (A9-P2-31)', 
 // «переключить на русский» и пункты выбора языка сотрудника (простой режим).
 const UZ_CYRILLIC_ALLOWED = new Set([
   'language.switchToRu',
+  'accounting.ledger.exports.hint',  // имя продукта «PROFK Учёт» — как в его интерфейсе
   'employeeDetail.simpleMode.languages.ru',
   'employeeDetail.simpleMode.languages.uz_cyrl',
 ])

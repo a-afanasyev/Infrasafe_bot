@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useParams, useNavigate } from 'react-router'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -7,7 +7,7 @@ import { twaClient } from '../../twaClient'
 import { useTelegramSDK } from '../../hooks/useTelegramSDK'
 import { notifyError } from '../../utils/errors'
 import PhotoUploader from '../../components/PhotoUploader'
-import { downscaleImage } from '../../utils/downscaleImage'
+import { downscaleImage } from '@/utils/downscaleImage'
 import { MAX_REQUEST_TEXT_LENGTH } from '../../../constants'
 
 export default function CompletionReport() {
@@ -19,13 +19,17 @@ export default function CompletionReport() {
   const [report, setReport] = useState('')
   const [photos, setPhotos] = useState<File[]>([])
 
-  // Completion photos go through the same proxy as request photos but tagged
-  // category=completion_photo, so the detail pages can show them in a separate
-  // "Фотоотчёт" section. Best-effort: a per-photo failure is reported but
-  // doesn't undo the completed status.
+  // Уже загруженные фото этой попытки: повтор после сбоя не шлёт их второй раз.
+  const uploaded = useRef(new Set<File>())
+
+  // Фото — категория completion_photo через общий прокси. Порядок «фото →
+  // статус», как у «Готово»: раньше статус менялся первым, и при сбое загрузки
+  // заявка оставалась закрытой без фотоотчёта. Теперь сбой любого фото
+  // останавливает закрытие; загруженное остаётся в заявке и не дублируется.
   async function uploadPhotos(requestNumber: string): Promise<number[]> {
     const failed: number[] = []
     for (let i = 0; i < photos.length; i++) {
+      if (uploaded.current.has(photos[i])) continue
       const form = new FormData()
       // Как при создании заявки: крупное сжать, HEIC/WebP — в JPEG (иначе 413/415).
       form.append('file', await downscaleImage(photos[i]))
@@ -35,6 +39,7 @@ export default function CompletionReport() {
         await twaClient.post('/api/v2/media/upload', form, {
           headers: { 'Content-Type': 'multipart/form-data' },
         })
+        uploaded.current.add(photos[i])
       } catch {
         failed.push(i + 1)
       }
@@ -44,22 +49,24 @@ export default function CompletionReport() {
 
   const completeMutation = useMutation({
     mutationFn: async () => {
+      const failures = number && photos.length > 0 ? await uploadPhotos(number) : []
+      if (failures.length > 0) return { failures }
       await twaClient.patch(`/api/v2/requests/${number}`, {
         status: 'Выполнена',
         completion_report: report || undefined,
       })
-      let failures: number[] = []
-      if (number && photos.length > 0) failures = await uploadPhotos(number)
       return { failures }
     },
     onSuccess: ({ failures }) => {
       haptic('notification')
-      queryClient.invalidateQueries({ queryKey: ['twa', 'executor-tasks'] })
-      queryClient.invalidateQueries({ queryKey: ['twa', 'request', number] })
       queryClient.invalidateQueries({ queryKey: ['twa', 'media', number] })
       if (failures.length > 0) {
-        toast.warning(t('twa.exec.report.photoUploadFailed', { numbers: failures.join(', ') }))
+        // Заявка НЕ закрыта: остаёмся на экране, повтор дошлёт только упавшие.
+        toast.error(t('photoRules.photosNotUploaded', { numbers: failures.join(', ') }))
+        return
       }
+      queryClient.invalidateQueries({ queryKey: ['twa', 'executor-tasks'] })
+      queryClient.invalidateQueries({ queryKey: ['twa', 'request', number] })
       navigate('/twa/exec')
     },
     onError: (err: unknown) => {

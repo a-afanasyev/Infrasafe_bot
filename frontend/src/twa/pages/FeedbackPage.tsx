@@ -8,6 +8,7 @@ import { twaClient } from '../twaClient'
 import { useTelegramSDK } from '../hooks/useTelegramSDK'
 import { notifyError } from '../utils/errors'
 import PhotoUploader from '../components/PhotoUploader'
+import { downscaleImage } from '@/utils/downscaleImage'
 
 const MIN_TEXT_LEN = 10
 type FeedbackType = 'complaint' | 'wish'
@@ -29,7 +30,8 @@ export default function FeedbackPage() {
       const form = new FormData()
       form.append('type', type)
       form.append('text', text.trim())
-      if (photos[0]) form.append('file', photos[0])
+      // Кадр с камеры (8–15 МБ) edge отбил бы 413 — сжимаем, как фото заявок.
+      if (photos[0]) form.append('file', await downscaleImage(photos[0]))
       // Не задаём Content-Type вручную — axios сам выставит multipart + boundary для FormData.
       await twaClient.post('/api/v2/feedback', form)
     },

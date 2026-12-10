@@ -13,13 +13,15 @@ interface Props {
   onRowOffsetChange: (offset: number) => void
   onReasonChange: (reason: string) => void
   onChange: (action: 'activate' | 'deactivate') => void
+  /** Без payments.manage — только просмотр (4.5). */
+  canChange?: boolean
 }
 
 const PAGE = 200
 
 /** Предпросмотр строк импорта, активация/деактивация и журнал действий. */
 export default function ImportDetailSection({
-  report, account, rowOffset, reason, isChanging, onRowOffsetChange, onReasonChange, onChange,
+  report, account, rowOffset, reason, isChanging, onRowOffsetChange, onReasonChange, onChange, canChange = true,
 }: Props) {
   const { t } = useTranslation()
   return (
@@ -60,7 +62,7 @@ export default function ImportDetailSection({
           {t('paymentControl.next')}
         </Button>
       </div>
-      {report.status !== 'active'
+      {!canChange ? null : report.status !== 'active'
         ? <Button disabled={!!report.invalid || isChanging} onClick={() => onChange('activate')}>{t('paymentControl.activate')}</Button>
         : <div className="flex gap-2">
             <Input aria-label={t('paymentControl.reason')} placeholder={t('paymentControl.reason')} value={reason}

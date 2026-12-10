@@ -294,3 +294,25 @@ async def test_bad_photo_is_rejected(act_as, world, photo, code):
 async def test_bad_idempotency_key_is_422(act_as, world):
     client = await act_as(41)
     assert (await _post(client, key="nope")).status_code == 422
+
+
+# --- фото материалов (N2): та же логика, своя категория и пространство ключей ---
+
+def _post_materials(client, *, key=KEYS[0]):
+    return client.post(f"/api/v2/requests/{NUMBER}/materials-photo",
+                       files={"photo": ("m.jpg", JPEG, "image/jpeg")}, data={"idempotency_key": key})
+
+
+@pytest.mark.asyncio
+async def test_materials_photo_is_its_own_group(act_as, world):
+    client = await act_as(41)
+    assert (await _post(client)).status_code == 201  # «до» с тем же ключом
+    r = await _post_materials(client)
+    assert r.status_code == 201 and r.json()["count"] == 1, r.text  # не повтор «до»
+    kw = world["media"].upload_report_media.await_args.kwargs
+    assert kw["report_type"] == "materials_photo" and kw["filename"].endswith("_materials.jpg")
+    again = await _post_materials(client)
+    assert again.json() == r.json()
+    assert world["media"].upload_report_media.await_count == 2
+    other = await act_as(42)
+    assert (await _post_materials(other)).status_code == 403

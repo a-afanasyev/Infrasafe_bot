@@ -165,7 +165,7 @@ async def build_completed_csv(
     executor_id: Optional[int] = None,
 ) -> tuple[str, int]:
     """(CSV, число строк) принятых заявок периода — для API и автоотчёта бота."""
-    from uk_management_bot.services.material_service import get_requests_material_costs
+    from uk_management_bot.services.request_analytics.material_costs import get_requests_material_costs
 
     rows = await load_accepted(db, first, last, executor_id=executor_id, limit=EXPORT_LIMIT)
     costs = await get_requests_material_costs(db, [r.request_number for r in rows])
