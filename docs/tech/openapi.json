@@ -19614,6 +19614,78 @@
         ]
       }
     },
+    "/api/v2/accounting/reports/consumption": {
+      "get": {
+        "description": "G2 (4.6): расход за период (за вычетом сторно) по объекту, исполнителю, категории, виду.",
+        "operationId": "consumption_report_api_v2_accounting_reports_consumption_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "date_from",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Date From",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "date_to",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Date To",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "group",
+            "required": true,
+            "schema": {
+              "enum": [
+                "object",
+                "executor",
+                "category",
+                "doc_type"
+              ],
+              "title": "Group",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Consumption Report",
+        "tags": [
+          "accounting"
+        ]
+      }
+    },
     "/api/v2/accounting/reports/receipts": {
       "get": {
         "description": "Приходы за период для сверки с ЭСФ: поставщик, ИНН, номер, дата, сумма (сторно — с минусом).",
@@ -19680,6 +19752,63 @@
           }
         ],
         "summary": "Receipts Report",
+        "tags": [
+          "accounting"
+        ]
+      }
+    },
+    "/api/v2/accounting/reports/turnover": {
+      "get": {
+        "description": "G1 (4.6): оборотная ведомость по материалам — начало, приход, расход, конец.",
+        "operationId": "turnover_report_api_v2_accounting_reports_turnover_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "date_from",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Date From",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "date_to",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Date To",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Turnover Report",
         "tags": [
           "accounting"
         ]

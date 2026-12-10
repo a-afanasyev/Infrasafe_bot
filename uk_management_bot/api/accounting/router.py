@@ -610,6 +610,26 @@ async def receipts_report(request: Request, date_from: date, date_to: date,
                  f"uk-receipts-{date_from:%Y%m%d}-{date_to:%Y%m%d}.xlsx", XLSX)
 
 
+@router.get("/reports/turnover")
+@limiter.limit(WRITE_RATE_LIMIT)
+async def turnover_report(request: Request, date_from: date, date_to: date,
+                          user: User = Depends(require_action("accounting.reports.read"))):
+    """G1 (4.6): оборотная ведомость по материалам — начало, приход, расход, конец."""
+    _require_live()
+    return await service_request("GET", "/reports/turnover", user, params=_period(date_from, date_to))
+
+
+@router.get("/reports/consumption")
+@limiter.limit(WRITE_RATE_LIMIT)
+async def consumption_report(request: Request, date_from: date, date_to: date,
+                             group: Literal["object", "executor", "category", "doc_type"],
+                             user: User = Depends(require_action("accounting.reports.read"))):
+    """G2 (4.6): расход за период (за вычетом сторно) по объекту, исполнителю, категории, виду."""
+    _require_live()
+    return await service_request("GET", "/reports/consumption", user,
+                                 params={**_period(date_from, date_to), "group": group})
+
+
 # --- печатные формы (4.4): данные под печать из браузера ---------------------------
 
 @router.get("/forms/receipts")

@@ -444,3 +444,35 @@ export const useRequestCard = (requestNumber: string) =>
     enabled: /^\d{6}-\d{3}$/.test(requestNumber),
     retry: false,
   })
+
+/** Оборотная ведомость (G1, 4.6): по материалу — начало, приход, расход, конец. */
+export interface TurnoverRow {
+  material_id: number
+  material: string
+  unit: string
+  opening_qty: string
+  opening_amount: string
+  in_qty: string
+  in_amount: string
+  out_qty: string
+  out_amount: string
+  closing_qty: string
+  closing_amount: string
+}
+export type ConsumptionGroup = 'object' | 'executor' | 'category' | 'doc_type'
+export interface ConsumptionRow { key: string; amount: string; requests: number }
+const period = (date_from: string, date_to: string) => Boolean(date_from && date_to) && date_from <= date_to
+export const useTurnover = (date_from: string, date_to: string) =>
+  useQuery({
+    queryKey: ['accounting', 'turnover', date_from, date_to],
+    queryFn: get<TurnoverRow[]>(`/reports/turnover?${new URLSearchParams({ date_from, date_to })}`),
+    enabled: period(date_from, date_to),
+    retry: false,
+  })
+export const useConsumption = (date_from: string, date_to: string, group: ConsumptionGroup) =>
+  useQuery({
+    queryKey: ['accounting', 'consumption', date_from, date_to, group],
+    queryFn: get<ConsumptionRow[]>(`/reports/consumption?${new URLSearchParams({ date_from, date_to, group })}`),
+    enabled: period(date_from, date_to),
+    retry: false,
+  })

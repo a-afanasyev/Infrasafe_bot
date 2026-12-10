@@ -69,7 +69,7 @@ describe('Учётная панель', () => {
     render(<AccountingPage />)
     await screen.findByRole('tab', { name: 'Склад' })
     const tabs = screen.getAllByRole('tab').map((tab) => tab.textContent)
-    expect(tabs).toEqual(['Склад', 'Справочник', 'Печатные формы'])
+    expect(tabs).toEqual(['Склад', 'Справочник', 'Отчёты', 'Печатные формы'])
     fireEvent.click(screen.getByRole('tab', { name: 'Справочник' }))
     expect(await screen.findByText(/Кабель · м/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Добавить|Сохранить/ })).toBeNull()

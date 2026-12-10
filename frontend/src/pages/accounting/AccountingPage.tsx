@@ -19,8 +19,10 @@ import PurchasesTab from './PurchasesTab'
 import InventoryTab from './InventoryTab'
 import LedgerTab from './LedgerTab'
 import FormsTab from './FormsTab'
+import ReportsTab from './ReportsTab'
 
 type Tab = 'stock' | 'catalog' | 'receipt' | 'purchases' | 'inventory' | 'unresolved' | 'object' | 'waste' | 'ledger' | 'forms'
+  | 'reports'
 const fmt = fmtNumber
 const cell = 'px-3 py-2 text-sm text-text-primary'
 
@@ -62,6 +64,7 @@ export default function AccountingPage({ actions: given }: { actions?: string[] 
       ...(canStock && (canInventory || canUnlock || canPostInventory) ? ['inventory' as const] : []),
       ...(canObject ? ['object' as const] : []),
       ...(canResolve ? ['unresolved' as const] : []), ...(canWaste ? ['waste' as const] : []),
+      ...(canReports && !inTwa() ? ['reports' as const] : []),
       ...(canReports && status.data.ledger ? ['ledger' as const] : []),
       ...(canStock && !inTwa() ? ['forms' as const] : []),  // печать — из браузера дашборда
     ] : []),
@@ -95,6 +98,7 @@ export default function AccountingPage({ actions: given }: { actions?: string[] 
         <LedgerTab canEdit={hasAction(actions, 'accounting.periods.close')} />
       )}
       {tab === 'forms' && canStock && live && <FormsTab />}
+      {tab === 'reports' && canReports && live && <ReportsTab />}
     </div>
   )
 }

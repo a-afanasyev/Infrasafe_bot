@@ -13,7 +13,8 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
 from accounting_service.models import Material, MaterialCategory, Supplier
-from accounting_service.ops import catalog, exports, forms, inventory, issues, ledger, periods, purchases, receipts
+from accounting_service.ops import (catalog, exports, forms, inventory, issues, ledger, periods, purchases, receipts,
+                                    reports)
 from accounting_service.ops.common import Actor, OpError
 
 Name = Field(min_length=1, max_length=300)
@@ -696,3 +697,45 @@ class ReceiptFormOut(BaseModel):
 @router.get("/receipts/{doc_id}", response_model=ReceiptFormOut)
 def get_receipt(doc_id: PathId, db: Session = DB):
     return forms.receipt(db, doc_id)
+
+
+# --- отчёты (4.6) ------------------------------------------------------------------
+
+class TurnoverRow(BaseModel):
+    material_id: int
+    material: str
+    unit: str
+    opening_qty: Decimal
+    opening_amount: Decimal
+    in_qty: Decimal
+    in_amount: Decimal
+    out_qty: Decimal
+    out_amount: Decimal
+    closing_qty: Decimal
+    closing_amount: Decimal
+
+
+class ConsumptionRow(BaseModel):
+    key: str
+    amount: Decimal
+    requests: int
+
+
+class RequestCostsIn(BaseModel):
+    request_numbers: list[Annotated[str, Field(min_length=1, max_length=20)]] = Field(min_length=1, max_length=1000)
+
+
+@router.get("/reports/turnover", response_model=list[TurnoverRow])
+def turnover_report(date_from: date, date_to: date, db: Session = DB):
+    return reports.turnover(db, date_from, date_to)
+
+
+@router.get("/reports/consumption", response_model=list[ConsumptionRow])
+def consumption_report(date_from: date, date_to: date,
+                       group: Literal["object", "executor", "category", "doc_type"], db: Session = DB):
+    return reports.consumption(db, date_from, date_to, group)
+
+
+@router.post("/reports/request-costs", response_model=dict[str, Decimal])
+def request_costs_report(body: RequestCostsIn, db: Session = DB):
+    return reports.request_costs(db, body.request_numbers)

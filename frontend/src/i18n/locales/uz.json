@@ -4882,6 +4882,7 @@
     "tabs": {
     "inventory": "Inventarizatsiya",
     "forms": "Bosma shakllar",
+      "reports": "Hisobotlar",
       "ledger": "Buxgalteriya",
     "purchases": "Xaridlar",
     "waste": "Qoldiqlar",
@@ -4956,6 +4957,29 @@
         "deficit": "taqchillik",
         "stock_up": "zaxiraga"
       }
+    },
+    "reports": {
+      "turnover": "Aylanma qaydnoma",
+      "consumption": "Materiallar sarfi",
+      "group": "Kesim",
+      "groups": {
+        "object": "Obyekt",
+        "executor": "Ijrochi",
+        "category": "Toifa",
+        "doc_type": "Hisobdan chiqarish turi"
+      },
+      "docTypes": {
+        "request": "Arizalar bo'yicha",
+        "object": "Arizasiz",
+        "waste": "Chiqindilar",
+        "shortage": "Kamomad"
+      },
+      "opening": "Boshida",
+      "in": "Kirim",
+      "out": "Chiqim",
+      "closing": "Oxirida",
+      "requests": "Arizalar",
+      "empty": "Davr uchun harakat yo'q"
     },
     "forms": {
       "acts": "Hisobdan chiqarish dalolatnomalari",

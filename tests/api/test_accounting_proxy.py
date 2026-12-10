@@ -274,3 +274,34 @@ async def test_print_forms_data_and_signers(client, live, db_session, monkeypatc
     for bad in ('{"cfo": "X"}', '{"commission": "X"}', '[1]'):
         with pytest.raises(ValueError):
             _form_signers(bad)
+
+
+async def test_reports_turnover_consumption_and_request_costs(client, live, db_session, monkeypatch):
+    """4.6: G1/G2 — по accounting.reports.read (кладовщику нет); G3 — v2 складывается с историей v1,
+    сервис недоступен — аналитика не падает."""
+    from decimal import Decimal
+
+    from uk_management_bot.services.request_analytics.material_costs import get_requests_material_costs
+
+    monkeypatch.setattr(settings, "ACCOUNTING_MODE", "live")
+    down = []
+    seen = _service(monkeypatch, lambda request: httpx.Response(500) if down else httpx.Response(200, json=(
+        {"261201-001": "30.00"} if request.url.path.endswith("/request-costs")
+        else [{"path": request.url.path, "query": str(request.url.query)}])))
+    period = "date_from=2026-11-01&date_to=2026-11-30"
+    await _act_as(db_session, '["storekeeper"]')
+    assert (await client.get(f"/api/v2/accounting/reports/turnover?{period}")).status_code == 403
+    app.dependency_overrides.pop(get_current_user, None)
+    await _act_as(db_session, '["director"]', uid=702)
+    assert (await client.get(f"/api/v2/accounting/reports/turnover?{period}")).json()[0]["path"].endswith("/reports/turnover")
+    r = await client.get(f"/api/v2/accounting/reports/consumption?{period}&group=executor")
+    assert "group=executor" in r.json()[0]["query"]
+    assert (await client.get(f"/api/v2/accounting/reports/consumption?{period}&group=price")).status_code == 422
+    app.dependency_overrides.pop(get_current_user, None)
+
+    assert await get_requests_material_costs(db_session, ["261201-001", "261201-002"]) == {"261201-001": Decimal("30.00")}
+    assert seen[-1].headers["X-Actor-Id"] == "0"  # сервис принимает только цифры (сквозь — test_reports)
+    down.append(True)
+    assert await get_requests_material_costs(db_session, ["261201-001"]) == {}
+    monkeypatch.setattr(settings, "ACCOUNTING_MODE", "prepare")
+    assert await get_requests_material_costs(db_session, ["261201-001"]) == {}
