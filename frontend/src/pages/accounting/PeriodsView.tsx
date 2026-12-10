@@ -1,3 +1,4 @@
+import type { TFunction } from 'i18next'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
@@ -103,7 +104,7 @@ export default function PeriodsView({ canEdit }: { canEdit: boolean }) {
   )
 }
 
-function blockerText(t: (key: string, opts?: object) => string, b: PeriodBlocker): string {
+function blockerText(t: TFunction, b: PeriodBlocker): string {
   const opts = { count: b.count ?? 0, month: b.month?.slice(0, 7), ledger: fmtNumber(b.ledger ?? '0'), stock: fmtNumber(b.stock ?? '0') }
   return t(`accounting.ledger.periods.blocker.${b.code}`, { ...opts, defaultValue: b.code })
 }

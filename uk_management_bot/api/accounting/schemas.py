@@ -42,6 +42,20 @@ class MonthIn(BaseModel):
     month: date
 
 
+class RequestCardOut(BaseModel):
+    """Заявка для учётной панели — без ФИО и телефона жителя (Р49)."""
+
+    request_number: str
+    category: str
+    status: str
+    address: Optional[str]
+    description: str
+    executor_name: Optional[str]
+    created_at: Optional[datetime]
+    executed_at: Optional[datetime]
+    completed_at: Optional[datetime]
+
+
 class ExportIn(MonthIn):
     format: Literal["xlsx", "json"] = "xlsx"
 

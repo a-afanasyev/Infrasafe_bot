@@ -5,13 +5,15 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { apiClient } from '@/api/client'
 import '@/i18n'
 import AddressTable from './AddressTable'
+import { useAuthStore } from '../../stores/authStore'
 import type { ApartmentBrief, BuildingBrief } from '../../types/api'
 import { formatBusinessDate } from '../payment/format'
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllEnvs() })
 // Сортировка запоминается в localStorage — без очистки соседние тесты
 // наследовали бы чужой порядок строк.
-beforeEach(() => { localStorage.clear(); vi.stubEnv('VITE_PAYMENTS_ENABLED', 'true') })
+const actAs = (actions: string[]) => useAuthStore.setState({ user: { actions } as never, isAuthenticated: true, hydrating: false })
+beforeEach(() => { localStorage.clear(); vi.stubEnv('VITE_PAYMENTS_ENABLED', 'true'); actAs(['addresses.manage', 'addresses.read', 'payments.manage', 'payments.read', 'residents.manage']) })
 
 function apt(number: string, extra: Partial<ApartmentBrief> = {}): ApartmentBrief {
   return {

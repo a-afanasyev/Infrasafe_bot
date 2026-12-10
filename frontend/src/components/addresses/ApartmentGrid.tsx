@@ -4,6 +4,7 @@ import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import EmptyState from '../shared/EmptyState'
 import { ActionMenu, MenuItem } from './ActionMenu'
+import { useCan } from '../../hooks/useCan'
 
 interface ApartmentGridProps {
   apartments: ApartmentBrief[]
@@ -27,14 +28,15 @@ export default function ApartmentGrid({
   onBulkCreate,
 }: ApartmentGridProps) {
   const { t } = useTranslation()
+  const canManage = useCan('addresses.manage')
 
   return (
     <>
       {/* Bulk create button */}
       <div className="flex justify-end">
-        <Button variant="outline" onClick={onBulkCreate}>
+        {canManage && <Button variant="outline" onClick={onBulkCreate}>
           {t('addresses.bulkCreate')}
-        </Button>
+        </Button>}
       </div>
 
       {apartments.length === 0 ? (

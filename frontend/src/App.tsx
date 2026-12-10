@@ -123,7 +123,9 @@ export function ProtectedRoute({ children, action }: ProtectedRouteProps) {
     if (toPassports) return <Navigate to="/dashboard/passports" replace />
     // Кладовщик/бухгалтер: дашборда нет — их раздел учётная панель.
     const toAccounting = ACCOUNTING_ENABLED && action !== 'accounting.panel' && hasAction(user?.actions, 'accounting.panel')
-    return <Navigate to={toAccounting ? '/dashboard/accounting' : '/home'} replace />
+    if (toAccounting) return <Navigate to="/dashboard/accounting" replace />
+    // В дашборд вход есть, а раздела нет (инженер на «Адресах») — назад на доску.
+    return <Navigate to={hasAction(user?.actions, 'dashboard.use') ? '/dashboard' : '/home'} replace />
   }
   return <>{children}</>
 }
@@ -185,8 +187,6 @@ export default function App() {
                 <Route path="employees" element={<ActionRoute action="staff.manage"><PageErrorBoundary><EmployeesPage /></PageErrorBoundary></ActionRoute>} />
                 <Route path="employees/:id" element={<ActionRoute action="staff.manage"><PageErrorBoundary><EmployeeDetailPage /></PageErrorBoundary></ActionRoute>} />
                 <Route path="templates" element={<ActionRoute action="shifts.manage"><PageErrorBoundary><TemplatesPage /></PageErrorBoundary></ActionRoute>} />
-                <Route path="payment-control" element={<ActionRoute action="payments.manage"><PageErrorBoundary><PaymentControlPage /></PageErrorBoundary></ActionRoute>} />
-                <Route path="addresses" element={<ActionRoute action="addresses.manage"><PageErrorBoundary><AddressesPage /></PageErrorBoundary></ActionRoute>} />
                 <Route path="residents" element={<ActionRoute action="residents.manage"><PageErrorBoundary><ResidentsPage /></PageErrorBoundary></ActionRoute>} />
                 <Route path="residents/:id" element={<ActionRoute action="residents.manage"><PageErrorBoundary><ResidentDetailPage /></PageErrorBoundary></ActionRoute>} />
                 {/* Group Intake: реестр ТГ-групп (как residents — пункт меню
@@ -257,6 +257,14 @@ export default function App() {
                   <Route path="tasks/:id" element={<PageErrorBoundary><CleaningTaskPage /></PageErrorBoundary>} />
                 </Route>
               )}
+              {/* Платежи и адреса: отдельные group — бухгалтер читает их без dashboard.use (4.5);
+                  правка внутри страниц — по *.manage. */}
+              <Route path="/dashboard/payment-control" element={<ProtectedRoute action="payments.read"><DashboardLayout /></ProtectedRoute>}>
+                <Route index element={<PageErrorBoundary><PaymentControlPage /></PageErrorBoundary>} />
+              </Route>
+              <Route path="/dashboard/addresses" element={<ProtectedRoute action="addresses.apartments.read"><DashboardLayout /></ProtectedRoute>}>
+                <Route index element={<PageErrorBoundary><AddressesPage /></PageErrorBoundary>} />
+              </Route>
               {/* Учётная панель: отдельный group — кладовщик и бухгалтер без dashboard.use. */}
               {ACCOUNTING_ENABLED && (
                 <Route path="/dashboard/accounting" element={<ProtectedRoute action="accounting.panel"><DashboardLayout /></ProtectedRoute>}>

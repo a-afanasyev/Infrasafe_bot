@@ -12931,6 +12931,98 @@
         "title": "RequestCard",
         "type": "object"
       },
+      "RequestCardOut": {
+        "description": "Заявка для учётной панели — без ФИО и телефона жителя (Р49).",
+        "properties": {
+          "address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address"
+          },
+          "category": {
+            "title": "Category",
+            "type": "string"
+          },
+          "completed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed At"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "executed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Executed At"
+          },
+          "executor_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Executor Name"
+          },
+          "request_number": {
+            "title": "Request Number",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "request_number",
+          "category",
+          "status",
+          "address",
+          "description",
+          "executor_name",
+          "created_at",
+          "executed_at",
+          "completed_at"
+        ],
+        "title": "RequestCardOut",
+        "type": "object"
+      },
       "RequestCheckBody": {
         "additionalProperties": false,
         "description": "Заявка по звонку на проверку перед отправкой — те же поля, что у создания.",
@@ -19588,6 +19680,55 @@
           }
         ],
         "summary": "Receipts Report",
+        "tags": [
+          "accounting"
+        ]
+      }
+    },
+    "/api/v2/accounting/requests/{request_number}": {
+      "get": {
+        "description": "Заявка как основание списания — без жителя: ФИО и телефона нет, телефоны в описании скрыты (Р49).",
+        "operationId": "request_card_api_v2_accounting_requests__request_number__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_number",
+            "required": true,
+            "schema": {
+              "maxLength": 20,
+              "title": "Request Number",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestCardOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Request Card",
         "tags": [
           "accounting"
         ]

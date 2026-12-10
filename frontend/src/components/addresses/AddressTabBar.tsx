@@ -11,6 +11,8 @@ interface AddressTabBarProps {
   showInactive: boolean
   onShowInactiveChange: (value: boolean) => void
   moderationCount: number
+  /** Вкладка модерации — только с addresses.manage (4.5). */
+  showModeration?: boolean
 }
 
 // FE-09: панель вкладок «справочник/модерация» + переключатель вид/неактивные
@@ -23,6 +25,7 @@ export default function AddressTabBar({
   showInactive,
   onShowInactiveChange,
   moderationCount,
+  showModeration = true,
 }: AddressTabBarProps) {
   const { t } = useTranslation()
 
@@ -39,7 +42,7 @@ export default function AddressTabBar({
       >
         {t('addresses.directory')}
       </button>
-      <button
+      {showModeration && <button
         onClick={() => onViewChange('moderation')}
         className={cn(
           'rounded-full cursor-pointer text-[13px] px-4 py-1.5 font-[family-name:var(--font-display)] transition-all border',
@@ -49,7 +52,7 @@ export default function AddressTabBar({
         )}
       >
         {t('addresses.moderation')}{moderationCount > 0 ? ` (${moderationCount})` : ''}
-      </button>
+      </button>}
 
       <div className="flex-1" />
 

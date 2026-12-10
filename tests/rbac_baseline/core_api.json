@@ -596,6 +596,21 @@
     "_require_enabled"
    ]
   },
+  "GET /api/v2/accounting/requests/{request_number}": {
+   "auth": "roles",
+   "allow": [
+    "manager",
+    "executor+engineer",
+    "applicant+manager",
+    "executor+inspector+manager",
+    "applicant+executor+manager",
+    "applicant+executor+manager+system_admin",
+    "superuser7"
+   ],
+   "deps": [
+    "_require_enabled"
+   ]
+  },
   "GET /api/v2/accounting/requests/{request_number}/issues": {
    "auth": "roles",
    "allow": [
@@ -721,8 +736,7 @@
     "executor+inspector+manager",
     "applicant+executor+manager",
     "applicant+executor+manager+system_admin",
-    "superuser7",
-    "manager@pending"
+    "superuser7"
    ]
   },
   "GET /api/v2/addresses/apartments/{apartment_id}": {
@@ -740,13 +754,15 @@
   "GET /api/v2/addresses/buildings": {
    "auth": "roles",
    "allow": [
+    "inspector",
+    "dispatcher",
     "manager",
+    "executor+inspector",
     "applicant+manager",
     "executor+inspector+manager",
     "applicant+executor+manager",
     "applicant+executor+manager+system_admin",
-    "superuser7",
-    "manager@pending"
+    "superuser7"
    ]
   },
   "GET /api/v2/addresses/buildings/{building_id}/apartments": {
@@ -757,8 +773,7 @@
     "executor+inspector+manager",
     "applicant+executor+manager",
     "applicant+executor+manager+system_admin",
-    "superuser7",
-    "manager@pending"
+    "superuser7"
    ]
   },
   "GET /api/v2/addresses/moderation": {
@@ -776,13 +791,15 @@
   "GET /api/v2/addresses/stats": {
    "auth": "roles",
    "allow": [
+    "inspector",
+    "dispatcher",
     "manager",
+    "executor+inspector",
     "applicant+manager",
     "executor+inspector+manager",
     "applicant+executor+manager",
     "applicant+executor+manager+system_admin",
-    "superuser7",
-    "manager@pending"
+    "superuser7"
    ]
   },
   "GET /api/v2/addresses/yards": {

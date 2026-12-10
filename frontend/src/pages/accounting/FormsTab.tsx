@@ -1,7 +1,7 @@
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Input } from '@/components/ui/input'
-import { fmtNumber, useFormReceipts, useInventories } from '../../features/accounting/api'
+import { fmtNumber, useFormReceipts, useInventories, useRequestCard } from '../../features/accounting/api'
 import { todayInDisplayTz } from '../../utils/timezone'
 import type { FormKind } from './PrintPage'
 
@@ -47,6 +47,7 @@ export default function FormsTab() {
             maxLength={20} onChange={(e) => setRn(e.target.value)} />
           {request && <PrintLink form="request" params={{ rn: request }}>{t('accounting.forms.title.request')}</PrintLink>}
         </div>
+        <RequestCardView requestNumber={request} />
       </section>
       <section className="flex flex-col gap-2">
         <h2 className="font-semibold text-text-primary">{t('accounting.forms.title.receipt')}</h2>
@@ -75,5 +76,25 @@ export default function FormsTab() {
         </ul>
       </section>
     </div>
+  )
+}
+
+/** Заявка как основание списания: что, где, кто и когда — жителя в карточке нет (Р49). */
+function RequestCardView({ requestNumber }: { requestNumber: string }) {
+  const { t } = useTranslation()
+  const card = useRequestCard(requestNumber)
+  if (card.isError) return <p className="text-sm text-text-secondary">{t('accounting.forms.notFound')}</p>
+  if (!card.data) return null
+  const c = card.data
+  const rows: [string, string | null][] = [
+    [t('accounting.forms.category'), c.category], [t('accounting.forms.status'), c.status],
+    [t('accounting.forms.address'), c.address], [t('accounting.forms.executor'), c.executor_name],
+    [t('accounting.forms.executedAt'), c.executed_at?.slice(0, 10) ?? null],
+    [t('accounting.forms.description'), c.description],
+  ]
+  return (
+    <dl aria-label={t('accounting.forms.request')} className="grid max-w-2xl grid-cols-[auto_1fr] gap-x-3 gap-y-1 rounded-lg border border-border p-3 text-sm">
+      {rows.map(([k, v]) => <Fragment key={k}><dt className="text-text-secondary">{k}</dt><dd className="text-text-primary whitespace-pre-wrap">{v || '—'}</dd></Fragment>)}
+    </dl>
   )
 }

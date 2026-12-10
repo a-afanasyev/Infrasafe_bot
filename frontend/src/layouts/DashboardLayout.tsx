@@ -104,9 +104,9 @@ const NAV_ENTRIES: NavEntry[] = [
   // VITE_PAYMENTS_ENABLED: пока overlay не поднят и префикс /api/v2/payment-control
   // не заявлен в edge-allowlist, раздел отвечал бы 404/503 на весь экран.
   ...(import.meta.env.VITE_PAYMENTS_ENABLED === 'true'
-    ? [{ to: '/dashboard/payment-control', labelKey: 'paymentControl.title', Icon: Table2, action: 'payments.manage' as const }]
+    ? [{ to: '/dashboard/payment-control', labelKey: 'paymentControl.title', Icon: Table2, action: 'payments.read' as const }]
     : []),
-  { to: '/dashboard/addresses', labelKey: 'nav.addresses', Icon: MapPin, action: 'addresses.manage' },
+  { to: '/dashboard/addresses', labelKey: 'nav.addresses', Icon: MapPin, action: 'addresses.apartments.read' },
   // Жители: список/карточка/модерация привязок. Пункт и API раздела гейтятся
   // одним действием residents.manage — пункт не ведёт на гарантированный 403.
   { to: '/dashboard/residents', labelKey: 'nav.residents', Icon: Users, action: 'residents.manage' },

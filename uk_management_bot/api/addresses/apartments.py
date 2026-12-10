@@ -20,11 +20,18 @@ from uk_management_bot.api.addresses.schemas import (
     BulkCreateApartments, BulkCreateResult,
     ResidentOut, ApartmentDetailOut,
 )
-from uk_management_bot.api.addresses._helpers import apartment_dict
+from uk_management_bot.api.addresses._helpers import apartment_dict, is_manager
+from uk_management_bot.authz.policy import can
 from uk_management_bot.database.models.user import User
 from uk_management_bot.services.addresses import core, queries
 
 router = APIRouter()
+
+
+def _visible(data: dict, user: User) -> dict:
+    """4.5: списки квартир читает и бухгалтер; свободный текст квартиры
+    (может быть о жильцах, Р49) — только правке справочника."""
+    return data if can(user, "addresses.manage") else {**data, "description": None}
 
 
 @router.get("/buildings/{building_id}/apartments", response_model=list[ApartmentOut])
@@ -32,7 +39,7 @@ async def list_apartments(
     building_id: int,
     include_inactive: bool = Query(False),
     db: AsyncSession = Depends(get_db),
-    user: User = Depends(require_action("addresses.manage")),
+    user: User = Depends(require_action("addresses.apartments.read")),
 ):
     # Verify building exists and fetch related info
     bld = await queries.get_building_with_yard_name(db, building_id)
@@ -40,12 +47,14 @@ async def list_apartments(
         raise HTTPException(status_code=404, detail="Building not found")
     building, yard_name = bld
 
+    if not is_manager(user):  # неактивные — только правке справочника, как у дворов
+        include_inactive = False
     apartments, residents_map = await queries.list_apartments_for_building(
         db, building_id=building_id, include_inactive=include_inactive
     )
     return [
         ApartmentOut(
-            **apartment_dict(a),
+            **_visible(apartment_dict(a), user),
             building_address=building.address,
             yard_name=yard_name,
             residents_count=residents_map.get(a.id, 0),
@@ -155,14 +164,16 @@ async def list_all_apartments(
     building_id: Optional[int] = Query(None),
     include_inactive: bool = Query(False),
     db: AsyncSession = Depends(get_db),
-    user: User = Depends(require_action("addresses.manage")),
+    user: User = Depends(require_action("addresses.apartments.read")),
 ):
+    if not is_manager(user):
+        include_inactive = False
     rows, residents_map = await queries.list_all_apartments(
         db, yard_id=yard_id, building_id=building_id, include_inactive=include_inactive
     )
     return [
         ApartmentOut(
-            **apartment_dict(apt),
+            **_visible(apartment_dict(apt), user),
             building_address=bld_address,
             yard_name=yard_name,
             residents_count=residents_map.get(apt.id, 0),

@@ -111,9 +111,10 @@ export function useApartmentDetail(apartmentId: number | null) {
   })
 }
 
-export function usePendingModeration() {
+export function usePendingModeration(enabled = true) {
   return useQuery<ModerationItem[]>({
     queryKey: ['moderation'],
+    enabled,
     queryFn: () => apiClient.get('/api/v2/addresses/moderation').then(r => r.data),
     staleTime: 30_000,
     // Ту же очередь разбирают из раздела «Жители» и из бота, поэтому она

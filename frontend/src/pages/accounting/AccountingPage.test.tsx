@@ -63,6 +63,18 @@ describe('Учётная панель', () => {
     expect(receipts[0]).toMatchObject({ attachment_media_ids: [77], lines: [{ material_id: 5, qty: '10', amount: '1500' }] })
   })
 
+  it('директор только читает: склад, справочник без правки, формы — без прихода, закупок и разбора (4.5)', async () => {
+    as('director')
+    mock()
+    render(<AccountingPage />)
+    await screen.findByRole('tab', { name: 'Склад' })
+    const tabs = screen.getAllByRole('tab').map((tab) => tab.textContent)
+    expect(tabs).toEqual(['Склад', 'Справочник', 'Печатные формы'])
+    fireEvent.click(screen.getByRole('tab', { name: 'Справочник' }))
+    expect(await screen.findByText(/Кабель · м/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Добавить|Сохранить/ })).toBeNull()
+  })
+
   it('режим подготовки — вкладки «Приход» нет', async () => {
     mock('prepare')
     render(<AccountingPage />)

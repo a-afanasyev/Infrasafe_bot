@@ -264,6 +264,15 @@
       "superadmin_only": false,
       "title": "Учёт материалов: решение по обрезкам и отходам"
     },
+    "addresses.apartments.read": {
+      "roles": [
+        "manager",
+        "material_accountant"
+      ],
+      "approved_only": true,
+      "superadmin_only": false,
+      "title": "Чтение списков квартир"
+    },
     "addresses.manage": {
       "roles": [
         "manager"
@@ -509,6 +518,7 @@
     },
     "payments.read": {
       "roles": [
+        "admin",
         "manager",
         "material_accountant"
       ],

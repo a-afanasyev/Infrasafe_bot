@@ -420,7 +420,9 @@ async def shifts_ws(websocket: WebSocket):
 
 @router.websocket("/buildings")
 async def buildings_ws(websocket: WebSocket):
-    await _serve_ws(websocket, subscribe_to_buildings, "buildings", "addresses.manage")
+    # 4.5: события уровня дома (без ПДн) — читателям справочника тоже, иначе страница
+    # «Адреса» у бухгалтера/инспектора бесконечно переподключалась бы.
+    await _serve_ws(websocket, subscribe_to_buildings, "buildings", "addresses.read")
 
 
 @router.websocket("/apartments")

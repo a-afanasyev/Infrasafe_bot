@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { usePageTitle } from '../hooks/usePageTitle'
+import { useCan } from '../hooks/useCan'
 import { todayInDisplayTz } from '../utils/timezone'
 import { safeErrorMessage } from '@/utils/errorMessage'
 import AccountLookupSection from '../components/payment/AccountLookupSection'
@@ -25,6 +26,7 @@ const MENING_UYIM = 'Mening Uyim'
 export default function PaymentControlPage() {
   const { t } = useTranslation()
   usePageTitle(t('paymentControl.title'))
+  const canManage = useCan('payments.manage')  // 4.5: бухгалтер только читает
   const [params, setParams] = useSearchParams()
   // A10-SAT-10: номер счёта живёт в state навигации и в памяти страницы, не в URL.
   const location = useLocation()
@@ -74,7 +76,7 @@ export default function PaymentControlPage() {
         navigate({ search: location.search }, { replace: true, state: { account: value } })
       }}
     />
-    <ImportUploadSection
+    {canManage && <ImportUploadSection
       kind={kind} source={source} asOf={asOf} file={file} isPending={upload.isPending}
       onKindChange={setKind} onSourceChange={setSource} onAsOfChange={setAsOf} onFileChange={setFile}
       onUpload={() => upload.mutate({ kind, asOf, source, file })}
@@ -82,10 +84,10 @@ export default function PaymentControlPage() {
         setKind('balances'); setSource(MENING_UYIM); setFile(picked)
         upload.mutate({ kind: 'balances', asOf, source: MENING_UYIM, file: picked })
       }}
-    />
+    />}
     {error && <p role="alert" className="text-red">{safeErrorMessage(error, t('paymentControl.error'))}</p>}
     {detail.data && !detail.isError && <ImportDetailSection
-      report={detail.data} account={account} rowOffset={rowOffset} reason={reason} isChanging={change.isPending}
+      report={detail.data} account={account} rowOffset={rowOffset} reason={reason} isChanging={change.isPending} canChange={canManage}
       onRowOffsetChange={setRowOffset} onReasonChange={setReason} onChange={action => change.mutate({ importId: selectedId, action, reason })}
     />}
     <ImportHistorySection imports={imports} offset={offset} onOffsetChange={setOffset} onSelectImport={selectImport} />

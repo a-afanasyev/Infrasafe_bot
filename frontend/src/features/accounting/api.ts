@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
 import { apiClient } from '../../api/client'
 import { twaClient } from '../../twa/twaClient'
 import { safeErrorMessage } from '../../utils/errorMessage'
@@ -81,7 +82,7 @@ export interface Issue {
 
 /** Текст отказа: у сервиса учёта `detail = {code, message}` на русском; код ядра
  * (строка) — перевод `accounting.errors.codes.<код>`, если он есть. */
-export function accountingError(error: unknown, fallback: string, t?: (key: string, opts?: object) => string): string {
+export function accountingError(error: unknown, fallback: string, t?: TFunction): string {
   const detail = (error as { response?: { data?: { detail?: unknown } } } | null)?.response?.data?.detail
   if (detail && typeof detail === 'object' && 'message' in detail && typeof detail.message === 'string') {
     return detail.message
@@ -421,5 +422,25 @@ export const useFormReceipts = (date_from: string, date_to: string) =>
     queryKey: ['accounting', 'form-receipts', date_from, date_to],
     queryFn: get<ReceiptRegisterRow[]>(`/forms/receipts?${new URLSearchParams({ date_from, date_to })}`),
     enabled: Boolean(date_from && date_to) && date_from <= date_to,
+    retry: false,
+  })
+
+/** Заявка для учёта — без ФИО и телефона жителя (Р49, 4.5). */
+export interface RequestCard {
+  request_number: string
+  category: string
+  status: string
+  address: string | null
+  description: string
+  executor_name: string | null
+  created_at: string | null
+  executed_at: string | null
+  completed_at: string | null
+}
+export const useRequestCard = (requestNumber: string) =>
+  useQuery({
+    queryKey: ['accounting', 'request-card', requestNumber],
+    queryFn: get<RequestCard>(`/requests/${encodeURIComponent(requestNumber)}`),
+    enabled: /^\d{6}-\d{3}$/.test(requestNumber),
     retry: false,
   })

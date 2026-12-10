@@ -26,7 +26,7 @@ from fastapi.responses import Response
 
 from uk_management_bot.api.accounting.schemas import (
     Account, AccountingStatusOut, CategoryIn, FactsIn, InventoryPostIn, MaterialIn, MaterialPublic, ObjectIssueIn,
-    ExportIn, MonthIn, PostingRuleIn, PurchaseIn, ReasonIn, ReceiptIn, ReopenIn,
+    ExportIn, MonthIn, RequestCardOut, PostingRuleIn, PurchaseIn, ReasonIn, ReceiptIn, ReopenIn,
     RequestNeedOut, ResolveIn, SupplierIn, UnresolvedOut, WasteDecisionIn, WasteOut,
 )
 from uk_management_bot.api.requests.materials import MaterialLinePublic
@@ -39,7 +39,7 @@ from uk_management_bot.database.session import AsyncSessionLocal
 from uk_management_bot.integrations.accounting_client import service_request
 from uk_management_bot.services.request_materials import arrived as materials_arrived
 from uk_management_bot.services.request_materials import lines as materials
-from uk_management_bot.services.request_materials import export_xlsx, period_blockers
+from uk_management_bot.services.request_materials import card, export_xlsx, period_blockers
 from uk_management_bot.services.request_materials import resolve as unresolved
 from uk_management_bot.services.request_materials import waste
 from uk_management_bot.utils.business_time import business_today
@@ -149,6 +149,17 @@ async def update_supplier(body: SupplierIn, row_id: PathId,
 @router.get("/stock")
 async def get_stock(user: User = Depends(require_action("accounting.stock.read"))):
     return await service_request("GET", "/stock", user)
+
+
+@router.get("/requests/{request_number}", response_model=RequestCardOut)
+@limiter.limit(WRITE_RATE_LIMIT)
+async def request_card(request: Request, request_number: str = Path(max_length=20),
+                       user: User = Depends(require_action("accounting.stock.read"))):
+    """Заявка как основание списания — без жителя: ФИО и телефона нет, телефоны в описании скрыты (Р49)."""
+    found = await card.request_card(AsyncSessionLocal, request_number)
+    if found is None:
+        raise HTTPException(status_code=404, detail="request_not_found")
+    return found
 
 
 @router.get("/requests/{request_number}/issues")

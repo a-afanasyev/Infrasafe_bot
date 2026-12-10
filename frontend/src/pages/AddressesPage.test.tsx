@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest'
 import userEvent from '@testing-library/user-event'
 import { render, screen } from '../test/test-utils'
 import AddressesPage from './AddressesPage'
+import { useAuthStore } from '../stores/authStore'
 import type { YardBrief, BuildingBrief, ApartmentBrief } from '../types/api'
 
 // TEST-068 Phase 3: страница была 0/120 строк. Данные — через мок хук-модуля
@@ -84,7 +85,10 @@ function makeApartment(over: Partial<ApartmentBrief> = {}): ApartmentBrief {
   }
 }
 
+const actAs = (actions: string[]) => useAuthStore.setState({ user: { actions } as never, isAuthenticated: true, hydrating: false })
+
 beforeEach(() => {
+  actAs(['addresses.manage', 'addresses.read', 'payments.manage', 'payments.read', 'residents.manage'])
   queries.yards = [makeYard(), makeYard({ id: 2, name: 'Двор Второй' })]
   queries.buildings = [makeBuilding()]
   queries.apartments = [makeApartment()]
@@ -140,5 +144,16 @@ describe('AddressesPage — режим отображения', () => {
     localStorage.setItem('addresses_view_mode', 'garbage')
     render(<AddressesPage />)
     expect(screen.getByText('Двор Тестовый')).toBeInTheDocument()
+  })
+})
+
+describe('AddressesPage — только чтение (4.5)', () => {
+  it('бухгалтер видит справочник без модерации и без «Добавить»', async () => {
+    actAs(['addresses.read', 'addresses.apartments.read', 'payments.read'])
+    render(<AddressesPage />)
+    expect(screen.getByText('Двор Второй')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Модерация/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Добавить/ })).toBeNull()
+    expect(screen.queryByText('...')).toBeNull()  // меню действий у плиток
   })
 })

@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import { useApartmentBalances, paymentsEnabled } from '@/hooks/useApartmentBalances'
 import { formatBalanceCell, formatBusinessDate } from '../payment/format'
 import { cn } from '@/lib/utils'
+import { useCan } from '../../hooks/useCan'
 import { SortIndicator, type SortHeaderProps } from '../shared/SortIndicator'
 import { useTableSort, type UseTableSortResult } from '../../hooks/useTableSort'
 import {
@@ -199,6 +200,7 @@ function YardsTable({
   onPurgeYard,
 }: AddressTableProps) {
   const { t } = useTranslation()
+  const canManage = useCan('addresses.manage')  // 4.5: бухгалтер и инспектор только читают
   const [hoveredId, setHoveredId] = useState<number | null>(null)
   // Carry the display name into the dialog state — otherwise the confirm
   // template renders `…""?` because the i18n placeholder gets an empty string.
@@ -249,7 +251,7 @@ function YardsTable({
             </span>
             <span className="text-xs text-text-primary">{yard.buildings_count}</span>
             <StatusDot active={yard.is_active} />
-            <div onClick={e => e.stopPropagation()} className="flex items-center gap-2">
+            {!canManage ? <span /> : <div onClick={e => e.stopPropagation()} className="flex items-center gap-2">
               <button onClick={() => onEditYard?.(yard)} className="bg-transparent border-none cursor-pointer text-[11px] font-[family-name:var(--font-display)] text-accent">
                 {t('common.edit')}
               </button>
@@ -271,7 +273,7 @@ function YardsTable({
                   {t('common.deletePermanently')}
                 </button>
               )}
-            </div>
+            </div>}
           </div>
         )
       })}
@@ -313,6 +315,7 @@ function BuildingsTable({
   onPurgeBuilding,
 }: AddressTableProps) {
   const { t } = useTranslation()
+  const canManage = useCan('addresses.manage')  // 4.5: бухгалтер и инспектор только читают
   const [hoveredId, setHoveredId] = useState<number | null>(null)
   const [confirmDelete, setConfirmDelete] = useState<{ open: boolean; id: number | null; address: string }>({ open: false, id: null, address: '' })
   // Purge is a separate, more dangerous confirm — keep state isolated so the
@@ -356,7 +359,7 @@ function BuildingsTable({
             <span className="text-xs text-text-primary">{bld.floor_count}</span>
             <span className="text-xs text-text-primary">{bld.apartments_count}</span>
             <StatusDot active={bld.is_active} />
-            <div onClick={e => e.stopPropagation()} className="flex items-center gap-2">
+            {!canManage ? <span /> : <div onClick={e => e.stopPropagation()} className="flex items-center gap-2">
               <button onClick={() => onEditBuilding?.(bld)} className="bg-transparent border-none cursor-pointer text-[11px] font-[family-name:var(--font-display)] text-accent">
                 {t('common.edit')}
               </button>
@@ -378,7 +381,7 @@ function BuildingsTable({
                   {t('common.deletePermanently')}
                 </button>
               )}
-            </div>
+            </div>}
           </div>
         )
       })}
@@ -458,11 +461,13 @@ function ApartmentsTable({
   onPurgeApartment,
 }: AddressTableProps) {
   const { t } = useTranslation()
+  const canManage = useCan('addresses.manage')  // 4.5: бухгалтер и инспектор только читают
+  const canPayments = useCan('payments.read')
   const [hoveredId, setHoveredId] = useState<number | null>(null)
   const [confirmDelete, setConfirmDelete] = useState<{ open: boolean; id: number | null; number: string }>({ open: false, id: null, number: '' })
   const [confirmPurge, setConfirmPurge] = useState<{ open: boolean; id: number | null; number: string }>({ open: false, id: null, number: '' })
   const source = apartments ?? []
-  const showBalance = paymentsEnabled()
+  const showBalance = paymentsEnabled() && canPayments
   // Счета берём из НЕсортированного списка: иначе появилась бы петля
   // «строки → счета → балансы → строки», когда сортируем по балансу.
   // Ключ запроса всё равно строится из отсортированных счетов, так что
@@ -531,7 +536,7 @@ function ApartmentsTable({
             </span>
             {showBalance && <BalanceCell account={apt.account_number} balances={balances} />}
             <StatusDot active={apt.is_active} labelled={false} />
-            <div onClick={e => e.stopPropagation()} className="flex items-center gap-1">
+            {!canManage ? <span /> : <div onClick={e => e.stopPropagation()} className="flex items-center gap-1">
               <RowAction label={t('common.edit')} className="text-accent" onClick={() => onEditApartment?.(apt)}>
                 <Pencil className="h-3.5 w-3.5" />
               </RowAction>
@@ -551,7 +556,7 @@ function ApartmentsTable({
               >
                 <Trash2 className="h-3.5 w-3.5" />
               </RowAction>
-            </div>
+            </div>}
           </div>
         )
       })}
