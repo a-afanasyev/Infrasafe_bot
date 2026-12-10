@@ -391,7 +391,97 @@
     "_require_enabled"
    ]
   },
+  "GET /api/v2/accounting/ledger/balance": {
+   "auth": "roles",
+   "allow": [
+    "manager",
+    "executor+engineer",
+    "applicant+manager",
+    "executor+inspector+manager",
+    "applicant+executor+manager",
+    "applicant+executor+manager+system_admin",
+    "superuser7"
+   ],
+   "deps": [
+    "_require_enabled"
+   ]
+  },
+  "GET /api/v2/accounting/ledger/card": {
+   "auth": "roles",
+   "allow": [
+    "manager",
+    "executor+engineer",
+    "applicant+manager",
+    "executor+inspector+manager",
+    "applicant+executor+manager",
+    "applicant+executor+manager+system_admin",
+    "superuser7"
+   ],
+   "deps": [
+    "_require_enabled"
+   ]
+  },
+  "GET /api/v2/accounting/ledger/journal": {
+   "auth": "roles",
+   "allow": [
+    "manager",
+    "executor+engineer",
+    "applicant+manager",
+    "executor+inspector+manager",
+    "applicant+executor+manager",
+    "applicant+executor+manager+system_admin",
+    "superuser7"
+   ],
+   "deps": [
+    "_require_enabled"
+   ]
+  },
   "GET /api/v2/accounting/materials": {
+   "auth": "roles",
+   "allow": [
+    "manager",
+    "executor+engineer",
+    "applicant+manager",
+    "executor+inspector+manager",
+    "applicant+executor+manager",
+    "applicant+executor+manager+system_admin",
+    "superuser7"
+   ],
+   "deps": [
+    "_require_enabled"
+   ]
+  },
+  "GET /api/v2/accounting/periods": {
+   "auth": "roles",
+   "allow": [
+    "manager",
+    "executor+engineer",
+    "applicant+manager",
+    "executor+inspector+manager",
+    "applicant+executor+manager",
+    "applicant+executor+manager+system_admin",
+    "superuser7"
+   ],
+   "deps": [
+    "_require_enabled"
+   ]
+  },
+  "GET /api/v2/accounting/periods/blockers": {
+   "auth": "roles",
+   "allow": [
+    "manager",
+    "executor+engineer",
+    "applicant+manager",
+    "executor+inspector+manager",
+    "applicant+executor+manager",
+    "applicant+executor+manager+system_admin",
+    "superuser7"
+   ],
+   "deps": [
+    "_require_enabled"
+   ]
+  },
+  "GET /api/v2/accounting/posting-rules": {
    "auth": "roles",
    "allow": [
     "manager",
@@ -2481,6 +2571,13 @@
     "_require_enabled"
    ]
   },
+  "POST /api/v2/accounting/ledger/rebuild": {
+   "auth": "roles",
+   "allow": [],
+   "deps": [
+    "_require_enabled"
+   ]
+  },
   "POST /api/v2/accounting/materials": {
    "auth": "roles",
    "allow": [
@@ -2492,6 +2589,20 @@
     "applicant+executor+manager+system_admin",
     "superuser7"
    ],
+   "deps": [
+    "_require_enabled"
+   ]
+  },
+  "POST /api/v2/accounting/periods/close": {
+   "auth": "roles",
+   "allow": [],
+   "deps": [
+    "_require_enabled"
+   ]
+  },
+  "POST /api/v2/accounting/periods/reopen": {
+   "auth": "roles",
+   "allow": [],
    "deps": [
     "_require_enabled"
    ]
@@ -3962,6 +4073,13 @@
     "applicant+executor+manager+system_admin",
     "superuser7"
    ],
+   "deps": [
+    "_require_enabled"
+   ]
+  },
+  "PUT /api/v2/accounting/posting-rules/{rule_id}": {
+   "auth": "roles",
+   "allow": [],
    "deps": [
     "_require_enabled"
    ]

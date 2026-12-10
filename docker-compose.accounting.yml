@@ -19,6 +19,8 @@ services:
     environment:
       ACCOUNTING_SERVICE_URL: http://accounting-api.internal:8102/v1
       ACCOUNTING_SERVICE_TOKEN: ${ACCOUNTING_SERVICE_TOKEN:?Set ACCOUNTING_SERVICE_TOKEN in Doppler}
+      # Бухгалтерия (этап 4): регистры и правила проводок в панели; пусто = выключено.
+      ACCOUNTING_LEDGER_ENABLED: ${ACCOUNTING_LEDGER_ENABLED:-false}
     networks:
       uk-internal: {}
   accounting-migrate:

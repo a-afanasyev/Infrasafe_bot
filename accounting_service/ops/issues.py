@@ -209,7 +209,7 @@ def reverse_issue(db: Session, actor: Actor, issue_id: int, reason: str) -> Issu
         batches[allocation.batch_id].amount_remaining += allocation.amount
     original = db.execute(select(LedgerEntry).where(
         LedgerEntry.source_type == "issue", LedgerEntry.source_id == issue.id,
-        LedgerEntry.reversal_of.is_(None))).scalar_one_or_none()
+        LedgerEntry.reversal_of.is_(None)).with_for_update()).scalar_one_or_none()  # против пересборки
     if original is not None:
         add_entry(db, None, op_date=op_date, amount=original.amount, source_type="issue_reversal",
                   source_id=reversal.id, reversal_of=original, material_id=issue.material_id,

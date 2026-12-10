@@ -56,6 +56,11 @@
       },
       "AccountingStatusOut": {
         "properties": {
+          "ledger": {
+            "default": false,
+            "title": "Ledger",
+            "type": "boolean"
+          },
           "mode": {
             "enum": [
               "prepare",
@@ -8736,6 +8741,20 @@
         "title": "MonitoredGroupUpdate",
         "type": "object"
       },
+      "MonthIn": {
+        "properties": {
+          "month": {
+            "format": "date",
+            "title": "Month",
+            "type": "string"
+          }
+        },
+        "required": [
+          "month"
+        ],
+        "title": "MonthIn",
+        "type": "object"
+      },
       "NewsItemOut": {
         "properties": {
           "broadcast_attempts": {
@@ -10751,6 +10770,26 @@
         "title": "PoolResponse",
         "type": "object"
       },
+      "PostingRuleIn": {
+        "properties": {
+          "credit": {
+            "pattern": "^\\d{4,10}$",
+            "title": "Credit",
+            "type": "string"
+          },
+          "debit": {
+            "pattern": "^\\d{4,10}$",
+            "title": "Debit",
+            "type": "string"
+          }
+        },
+        "required": [
+          "debit",
+          "credit"
+        ],
+        "title": "PostingRuleIn",
+        "type": "object"
+      },
       "Prefill": {
         "properties": {
           "first_name": {
@@ -12186,6 +12225,27 @@
           "reason"
         ],
         "title": "RejectIn",
+        "type": "object"
+      },
+      "ReopenIn": {
+        "properties": {
+          "month": {
+            "format": "date",
+            "title": "Month",
+            "type": "string"
+          },
+          "reason": {
+            "maxLength": 500,
+            "minLength": 3,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "month",
+          "reason"
+        ],
+        "title": "ReopenIn",
         "type": "object"
       },
       "RepeatOut": {
@@ -18012,6 +18072,268 @@
         ]
       }
     },
+    "/api/v2/accounting/ledger/balance": {
+      "get": {
+        "operationId": "ledger_balance_api_v2_accounting_ledger_balance_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "date_from",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Date From",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "date_to",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Date To",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "account",
+            "required": false,
+            "schema": {
+              "default": "1010",
+              "pattern": "^\\d{4,10}$",
+              "title": "Account",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Ledger Balance",
+        "tags": [
+          "accounting"
+        ]
+      }
+    },
+    "/api/v2/accounting/ledger/card": {
+      "get": {
+        "operationId": "ledger_card_api_v2_accounting_ledger_card_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "account",
+            "required": true,
+            "schema": {
+              "pattern": "^\\d{4,10}$",
+              "title": "Account",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "date_from",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Date From",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "date_to",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Date To",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Ledger Card",
+        "tags": [
+          "accounting"
+        ]
+      }
+    },
+    "/api/v2/accounting/ledger/journal": {
+      "get": {
+        "operationId": "ledger_journal_api_v2_accounting_ledger_journal_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "date_from",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Date From",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "date_to",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Date To",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "account",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^\\d{4,10}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Account"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 1000000,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Ledger Journal",
+        "tags": [
+          "accounting"
+        ]
+      }
+    },
+    "/api/v2/accounting/ledger/rebuild": {
+      "post": {
+        "operationId": "rebuild_ledger_api_v2_accounting_ledger_rebuild_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MonthIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Rebuild Ledger",
+        "tags": [
+          "accounting"
+        ]
+      }
+    },
     "/api/v2/accounting/materials": {
       "get": {
         "operationId": "list_materials_api_v2_accounting_materials_get",
@@ -18130,6 +18452,247 @@
           }
         ],
         "summary": "Update Material",
+        "tags": [
+          "accounting"
+        ]
+      }
+    },
+    "/api/v2/accounting/periods": {
+      "get": {
+        "operationId": "list_periods_api_v2_accounting_periods_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Periods",
+        "tags": [
+          "accounting"
+        ]
+      }
+    },
+    "/api/v2/accounting/periods/blockers": {
+      "get": {
+        "description": "Экран «что мешает закрыть»: заявки «ждёт склад», незавершённые posting, неразобранные позиции,\nинвентаризация, сверка K5, порядок месяцев.",
+        "operationId": "period_blockers_view_api_v2_accounting_periods_blockers_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "month",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Month",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Period Blockers View",
+        "tags": [
+          "accounting"
+        ]
+      }
+    },
+    "/api/v2/accounting/periods/close": {
+      "post": {
+        "operationId": "close_period_api_v2_accounting_periods_close_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MonthIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Close Period",
+        "tags": [
+          "accounting"
+        ]
+      }
+    },
+    "/api/v2/accounting/periods/reopen": {
+      "post": {
+        "operationId": "reopen_period_api_v2_accounting_periods_reopen_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReopenIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Reopen Period",
+        "tags": [
+          "accounting"
+        ]
+      }
+    },
+    "/api/v2/accounting/posting-rules": {
+      "get": {
+        "operationId": "list_posting_rules_api_v2_accounting_posting_rules_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Posting Rules",
+        "tags": [
+          "accounting"
+        ]
+      }
+    },
+    "/api/v2/accounting/posting-rules/{rule_id}": {
+      "put": {
+        "description": "Счета правила меняет бухгалтер; записанные проводки — пересборкой месяца.",
+        "operationId": "set_posting_rule_api_v2_accounting_posting_rules__rule_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "rule_id",
+            "required": true,
+            "schema": {
+              "exclusiveMaximum": 2147483648,
+              "exclusiveMinimum": 0,
+              "title": "Rule Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PostingRuleIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Set Posting Rule",
         "tags": [
           "accounting"
         ]

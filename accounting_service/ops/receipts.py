@@ -112,7 +112,7 @@ def reverse_receipt(db: Session, actor: Actor, doc_id: int, reason: str) -> Rece
         batch.amount_remaining = Decimal(0)
         original = db.execute(select(LedgerEntry).where(
             LedgerEntry.source_type == "receipt", LedgerEntry.source_id == batch.id,
-            LedgerEntry.reversal_of.is_(None))).scalar_one_or_none()
+            LedgerEntry.reversal_of.is_(None)).with_for_update()).scalar_one_or_none()  # против пересборки
         if original is not None:
             add_entry(db, rule, op_date=op_date, amount=original.amount, source_type="receipt_reversal",
                       source_id=reversal.id, reversal_of=original, material_id=batch.material_id,

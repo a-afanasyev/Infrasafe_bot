@@ -85,11 +85,16 @@ def _insert(db: Session, model):
 
 
 def lock_period(db: Session, op_date: date) -> Period:
-    """Строка месяца `FOR SHARE`; закрытый месяц — отказ (K6)."""
+    """Строка месяца `FOR SHARE`; закрытый месяц — отказ (K6).
+
+    Месяц без строки перед закрытым (операций в нём не было) тоже закрыт:
+    открытые месяцы — всегда сплошной хвост, на этом стоят порядок закрытия
+    и пересборка. Порядок блокировок: месяц → склад → правила → партии."""
     month = op_date.replace(day=1)
     db.execute(_insert(db, Period).values(month=month, reopen_log=[]).on_conflict_do_nothing())
     period = db.execute(select(Period).where(Period.month == month).with_for_update(read=True)).scalar_one()
-    if period.closed_at is not None:
+    if period.closed_at is not None or db.scalar(
+            select(Period.id).where(Period.month > month, Period.closed_at.is_not(None)).limit(1)):
         raise OpError("period_closed", f"месяц {month:%m.%Y} закрыт", 409)
     return period
 
@@ -112,8 +117,8 @@ def lock_warehouse(db: Session, warehouse_id: int | None) -> Warehouse:
 
 
 def posting_rule(db: Session, op_type: str, purpose: str) -> PostingRule:
-    rule = db.execute(select(PostingRule).where(
-        PostingRule.op_type == op_type, PostingRule.purpose == purpose)).scalar_one_or_none()
+    rule = db.execute(select(PostingRule).where(  # FOR SHARE: смена правил и пересборка ждут (ledger.rules)
+        PostingRule.op_type == op_type, PostingRule.purpose == purpose).with_for_update(read=True)).scalar_one_or_none()
     if rule is None:
         raise OpError("posting_rule_missing", f"нет правила проводки для {op_type}/{purpose}", 409)
     return rule

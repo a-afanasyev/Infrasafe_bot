@@ -153,6 +153,8 @@ class Settings:
         if mode not in ACCOUNTING_MODES:
             raise ValueError(f"ACCOUNTING_MODE must be one of {ACCOUNTING_MODES} (got '{mode}')")
         self.ACCOUNTING_MODE = mode
+        # Бухгалтерия (этап 4): правила проводок, пересборка, регистры. Только API.
+        self.ACCOUNTING_LEDGER_ENABLED = os.getenv("ACCOUNTING_LEDGER_ENABLED", "False").lower() == "true"
         self.ACCOUNTING_SERVICE_URL = os.getenv(
             "ACCOUNTING_SERVICE_URL", "http://accounting-api.internal:8102/v1")
         self.ACCOUNTING_SERVICE_TOKEN = os.getenv("ACCOUNTING_SERVICE_TOKEN", "")

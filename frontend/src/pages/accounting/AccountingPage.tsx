@@ -17,8 +17,9 @@ import WasteTab from './WasteTab'
 import ObjectIssueTab from './ObjectIssueTab'
 import PurchasesTab from './PurchasesTab'
 import InventoryTab from './InventoryTab'
+import LedgerTab from './LedgerTab'
 
-type Tab = 'stock' | 'catalog' | 'receipt' | 'purchases' | 'inventory' | 'unresolved' | 'object' | 'waste'
+type Tab = 'stock' | 'catalog' | 'receipt' | 'purchases' | 'inventory' | 'unresolved' | 'object' | 'waste' | 'ledger'
 const fmt = fmtNumber
 const cell = 'px-3 py-2 text-sm text-text-primary'
 
@@ -44,6 +45,7 @@ export default function AccountingPage({ actions: given }: { actions?: string[] 
   const canInventory = hasAction(actions, 'accounting.inventory.manage')
   const canUnlock = hasAction(actions, 'accounting.inventory.unlock')
   const canPostInventory = hasAction(actions, 'accounting.inventory.post')
+  const canReports = hasAction(actions, 'accounting.reports.read')
   const [tab, setTab] = useState<Tab>(canStock ? 'stock' : 'catalog')
 
   if (status.isLoading) return <LoadingSpinner />
@@ -59,6 +61,7 @@ export default function AccountingPage({ actions: given }: { actions?: string[] 
       ...(canStock && (canInventory || canUnlock || canPostInventory) ? ['inventory' as const] : []),
       ...(canObject ? ['object' as const] : []),
       ...(canResolve ? ['unresolved' as const] : []), ...(canWaste ? ['waste' as const] : []),
+      ...(canReports && status.data.ledger ? ['ledger' as const] : []),
     ] : []),
   ]
 
@@ -86,6 +89,9 @@ export default function AccountingPage({ actions: given }: { actions?: string[] 
       )}
       {tab === 'unresolved' && canResolve && live && <UnresolvedTab />}
       {tab === 'waste' && canWaste && live && <WasteTab />}
+      {tab === 'ledger' && canReports && live && status.data.ledger && (
+        <LedgerTab canEdit={hasAction(actions, 'accounting.periods.close')} />
+      )}
     </div>
   )
 }

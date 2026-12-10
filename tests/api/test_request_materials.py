@@ -701,3 +701,42 @@ async def test_receipt_by_purchase_tells_executor_materials_arrived(client, worl
         "purchase_id": 9, "doc_date": "2026-12-10", "attachment_media_ids": [1],
         "lines": [{"material_id": 6, "qty": "1", "amount": "1"}]})
     assert r.status_code == 200 and sent == []
+
+
+async def test_period_close_checks_core_blockers_first(client, world, db_session, monkeypatch):
+    """4.2, И13: «ждёт склад», незавершённый posting и неразобранная позиция месяца не дают закрыть его;
+    позже месяца — не мешают; без них закрытие уходит в сервис."""
+    seen = []
+
+    async def service(method, path, user, **kwargs):
+        seen.append((method, path))
+        return {"blockers": []} if method == "GET" else {"month": "2026-11-01"}
+
+    monkeypatch.setattr(accounting_router, "service_request", service)
+    monkeypatch.setattr(settings, "ACCOUNTING_LEDGER_ENABLED", True)
+    nov = datetime(2026, 11, 30, 20, 0, tzinfo=timezone.utc)  # 1 декабря по Ташкенту — уже не ноябрь
+    request = await db_session.get(Request, NUMBER)
+    request.awaiting_stock_at, request.awaiting_stock_by = nov - timedelta(hours=2), EXECUTOR_ID  # 30.11 23:00
+    other = await db_session.get(Request, OTHER_NUMBER)
+    other.executed_at = nov
+    db_session.add(RequestMaterialLine(line_id=str(uuid.uuid4()), request_number=OTHER_NUMBER, material_name="Кран",
+                                       qty=1, state="unresolved", added_by=OTHER_ID))
+    db_session.add(MaterialPosting(posting_id=str(uuid.uuid4()), request_number=NUMBER, state="prepared",
+                                   op_date=nov.date(), lines=[], snapshot={}, lines_hash="x", actor_id=EXECUTOR_ID))
+    db_session.add(User(id=7203, telegram_id=97203, first_name="Бухгалтер", roles='["material_accountant"]',
+                        active_role="material_accountant", status="approved"))
+    await db_session.commit()
+    await _act_as(db_session, 7203)
+    view = (await client.get("/api/v2/accounting/periods/blockers", params={"month": "2026-11-01"})).json()
+    assert view == {"blockers": [{"code": "awaiting_stock", "count": 1}, {"code": "postings_unfinished", "count": 1}]}
+    r = await client.post("/api/v2/accounting/periods/close", json={"month": "2026-11-01"})
+    assert r.status_code == 409 and [b["code"] for b in r.json()["detail"]["blockers"]] == [
+        "awaiting_stock", "postings_unfinished"]
+    assert ("POST", "/periods/close") not in seen
+    request.awaiting_stock_at = None
+    (await db_session.scalars(select(MaterialPosting))).one().state = "applied"
+    await db_session.commit()
+    assert (await client.post("/api/v2/accounting/periods/close", json={"month": "2026-11-01"})).status_code == 200
+    assert seen[-1] == ("POST", "/periods/close")
+    dec = (await client.get("/api/v2/accounting/periods/blockers", params={"month": "2026-12-01"})).json()
+    assert dec == {"blockers": [{"code": "unresolved_lines", "count": 1}]}  # выполнена 1.12 по Ташкенту

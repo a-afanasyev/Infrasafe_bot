@@ -4880,6 +4880,7 @@
     "prepareMode": "Tayyorlash rejimi: ombor amallarisiz ma'lumotnomalar",
     "tabs": {
     "inventory": "Inventarizatsiya",
+    "ledger": "Buxgalteriya",
     "purchases": "Xaridlar",
     "waste": "Qoldiqlar",
       "stock": "Ombor",
@@ -4952,6 +4953,67 @@
         "request": "ariza",
         "deficit": "taqchillik",
         "stock_up": "zaxiraga"
+      }
+    },
+    "ledger": {
+      "from": "Dan",
+      "to": "Gacha",
+      "account": "Hisob",
+      "views": {
+        "journal": "Provodkalar jurnali",
+        "card": "Hisob kartochkasi",
+        "balance": "Aylanma-saldo qaydnomasi",
+        "rules": "Provodka qoidalari",
+        "periods": "Oyni yopish"
+      },
+      "date": "Sana",
+      "debit": "Dt",
+      "credit": "Kt",
+      "amount": "Summa",
+      "source": "Asos",
+      "reversal": "storno",
+      "opening": "Boshlang‘ich saldo",
+      "turnoverDebit": "Dt aylanmasi",
+      "turnoverCredit": "Kt aylanmasi",
+      "closing": "Yakuniy saldo",
+      "total": "Jami",
+      "empty": "Davr uchun provodkalar yo‘q",
+      "more": "Birinchi yozuvlar ko‘rsatilgan — davrni qisqartiring",
+      "periods": {
+        "month": "Oy",
+        "blockers": "Yopishga nima xalaqit beradi",
+        "ready": "To‘siq yo‘q — oyni yopish mumkin",
+        "close": "Oyni yopish",
+        "closed": "Oy yopildi",
+        "reopen": "Qayta ochish",
+        "reopened": "Oy qayta ochildi",
+        "reason": "Qayta ochish sababi",
+        "isClosed": "Oy yopilgan ({{by}}): uning sanasi bilan operatsiyalar taqiqlangan",
+        "reopenedBy": "{{at}}: {{by}} qayta ochdi — {{reason}}",
+        "blocker": {
+          "month_not_finished": "Oy hali tugamagan",
+          "previous_period_open": "Avval {{month}} oyini yoping",
+          "inventory_in_progress": "Inventarizatsiya o‘tkazilmoqda",
+          "k5_mismatch": "K5 solishtiruvi mos emas: provodkalar bo‘yicha {{ledger}}, partiyalar bo‘yicha {{stock}}",
+          "awaiting_stock": "«Omborni kutmoqda» arizalari: {{count}}",
+          "postings_unfinished": "Arizalar bo‘yicha tugallanmagan o‘tkazmalar: {{count}}",
+          "unresolved_lines": "«Ma’lumotnomada yo‘q» ajratilmagan pozitsiyalar: {{count}}"
+        }
+      },
+      "operation": "Operatsiya",
+      "save": "Saqlash",
+      "saved": "Qoida saqlandi",
+      "rebuild": "Provodkalarni oydan boshlab qayta yig‘ish",
+      "rebuildHint": "Hisoblar o‘zgargach, provodkalarni birinchi ochiq oydan bugungacha qayta yig‘ing — summalar o‘zgarmaydi, faqat hisoblar.",
+      "rebuilt": "Provodkalar qayta yig‘ildi",
+      "ops": {
+        "receipt.purchase": "Yetkazib beruvchidan kirim",
+        "receipt.surplus": "Inventarizatsiya ortiqchasi",
+        "issue.request": "Ariza bo‘yicha hisobdan chiqarish",
+        "issue.object": "Uy / hovliga hisobdan chiqarish",
+        "issue.general": "BK umumiy xarajatlari",
+        "issue.waste": "Chiqindilar",
+        "issue.shortage": "Inventarizatsiya kamomadi"
       }
     },
     "inventory": {

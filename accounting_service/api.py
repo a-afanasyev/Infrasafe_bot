@@ -13,7 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
 from accounting_service.models import Material, MaterialCategory, Supplier
-from accounting_service.ops import catalog, inventory, issues, purchases, receipts
+from accounting_service.ops import catalog, inventory, issues, ledger, periods, purchases, receipts
 from accounting_service.ops.common import Actor, OpError
 
 Name = Field(min_length=1, max_length=300)
@@ -453,3 +453,144 @@ def post_inventory(inventory_id: PathId, body: InventoryPostIn, who: Actor = Dep
 @router.post("/inventories/{inventory_id}/abort", response_model=InventoryOut)
 def abort_inventory(inventory_id: PathId, body: ReasonIn, who: Actor = Depends(actor), db: Session = DB):
     return inventory.view(db, inventory.abort(db, who, inventory_id, body.reason))
+
+
+# --- бухгалтерия (4.1): правила проводок, пересборка, регистры ------------------
+
+Account = Field(pattern=r"^\d{4,10}$")
+
+
+class PostingRuleOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    op_type: str
+    purpose: str
+    debit: str
+    credit: str
+
+
+class PostingRuleIn(BaseModel):
+    debit: str = Account
+    credit: str = Account
+
+
+class RebuildIn(BaseModel):
+    month: date
+
+
+class EntryOut(BaseModel):
+    id: int
+    op_date: date
+    debit: str
+    credit: str
+    amount: Decimal
+    source_type: str
+    source_id: int
+    material_id: int | None
+    material_name: str | None
+    warehouse_id: int | None
+    supplier_id: int | None
+    request_number: str | None
+    yard_name: str | None
+    building_name: str | None
+    reversal_of: int | None
+
+
+class JournalOut(BaseModel):
+    entries: list[EntryOut]
+    has_more: bool
+
+
+class TurnoverOut(BaseModel):
+    opening: Decimal
+    debit: Decimal
+    credit: Decimal
+    closing: Decimal
+
+
+class CardOut(TurnoverOut):
+    account: str
+    entries: list[EntryOut]
+    truncated: bool
+
+
+class BalanceRow(TurnoverOut):
+    material_id: int | None
+    material_name: str | None
+
+
+class BalanceOut(BaseModel):
+    account: str
+    rows: list[BalanceRow]
+    total: TurnoverOut
+
+
+@router.get("/posting-rules", response_model=list[PostingRuleOut])
+def list_posting_rules(db: Session = DB):
+    return ledger.rules(db)
+
+
+@router.put("/posting-rules/{rule_id}", response_model=PostingRuleOut)
+def set_posting_rule(rule_id: PathId, body: PostingRuleIn, who: Actor = Depends(actor), db: Session = DB):
+    return ledger.set_rule(db, who, rule_id, body.debit, body.credit)
+
+
+@router.post("/ledger/rebuild")
+def rebuild_ledger(body: RebuildIn, who: Actor = Depends(actor), db: Session = DB):
+    return {"changed": ledger.rebuild(db, who, body.month)}
+
+
+@router.get("/ledger/journal", response_model=JournalOut)
+def ledger_journal(date_from: date, date_to: date, account: str | None = Query(default=None, max_length=10),
+                   offset: int = Query(default=0, ge=0, le=1_000_000), db: Session = DB):
+    return ledger.journal(db, date_from, date_to, account, offset)
+
+
+@router.get("/ledger/card", response_model=CardOut)
+def ledger_card(account: str = Query(max_length=10), date_from: date = Query(), date_to: date = Query(),
+                db: Session = DB):
+    return ledger.account_card(db, account, date_from, date_to)
+
+
+@router.get("/ledger/balance", response_model=BalanceOut)
+def ledger_balance(date_from: date, date_to: date, account: str = Query(default="1010", max_length=10),
+                   db: Session = DB):
+    return ledger.balance_by_material(db, account, date_from, date_to)
+
+
+# --- закрытие месяца (4.2) ----------------------------------------------------
+
+class PeriodOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    month: date
+    closed_at: datetime | None
+    closed_by: str | None
+    reopen_log: list
+
+
+class MonthIn(BaseModel):
+    month: date
+
+
+class ReopenIn(MonthIn):
+    reason: str = Field(min_length=3, max_length=500)
+
+
+@router.get("/periods", response_model=list[PeriodOut])
+def list_periods(db: Session = DB):
+    return periods.list_periods(db)
+
+
+@router.get("/periods/blockers")
+def period_blockers(month: date, db: Session = DB):
+    return {"blockers": periods.blockers(db, month)}
+
+
+@router.post("/periods/close", response_model=PeriodOut)
+def close_period(body: MonthIn, who: Actor = Depends(actor), db: Session = DB):
+    return periods.close(db, who, body.month)
+
+
+@router.post("/periods/reopen", response_model=PeriodOut)
+def reopen_period(body: ReopenIn, who: Actor = Depends(actor), db: Session = DB):
+    return periods.reopen(db, who, body.month, body.reason)

@@ -123,3 +123,58 @@ def test_purchase_draft_edit_replaces_lines(client, material):
     edited = client.put(f"/v1/purchases/{draft['id']}", json={"lines": [{**line, "qty": "2"}]})
     assert edited.status_code == 200, edited.text
     assert [ln["qty"] for ln in edited.json()["lines"]] == ["2.000"]
+
+
+def test_ledger_rebuild_and_registers_under_runtime_role(client, material):
+    """4.1 на PG: пересборка правит проводки рантайм-ролью, регистры считаются тем же SQL."""
+    rules = client.get("/v1/posting-rules").json()
+    rule = next(r for r in rules if (r["op_type"], r["purpose"]) == ("receipt", "purchase"))
+    params = {"date_from": DAY.replace(day=1).isoformat(), "date_to": today().isoformat()}
+    try:
+        assert client.put(f"/v1/posting-rules/{rule['id']}", json={"debit": "1010", "credit": "6990"}).status_code == 200
+        rebuilt = client.post("/v1/ledger/rebuild", json={"month": DAY.isoformat()})
+        assert rebuilt.status_code == 200 and rebuilt.json()["changed"] >= 1, rebuilt.text
+        journal = client.get("/v1/ledger/journal", params={**params, "account": "6990"}).json()
+        assert journal["entries"] and all(e["credit"] == "6990" for e in journal["entries"])
+    finally:
+        client.put(f"/v1/posting-rules/{rule['id']}", json={"debit": rule["debit"], "credit": rule["credit"]})
+        client.post("/v1/ledger/rebuild", json={"month": DAY.isoformat()})
+    card = client.get("/v1/ledger/card", params={**params, "account": "1010"}).json()
+    balance = client.get("/v1/ledger/balance", params=params).json()
+    assert card["closing"] == balance["total"]["closing"] and card["opening"] == "0.00"
+
+
+def test_close_against_posting_into_that_month(client, material):
+    """4.2: закрытие (FOR UPDATE месяца) против проведения (FOR SHARE) — либо проведение успело до
+    закрытия, либо получило period_closed; проводки в закрытом месяце после закрытия не появляются."""
+    prev = today().replace(day=1) - timedelta(days=1)
+    month = prev.replace(day=1).isoformat()
+    receipt = client.post("/v1/receipts", json={"doc_date": prev.isoformat(), "attachment_media_ids": [1],
+                                                "lines": [{"material_id": material, "qty": "5", "amount": "50"}]})
+    assert receipt.status_code == 200, receipt.text
+    late = {**body(material), "op_date": prev.isoformat()}
+    try:
+        closed, posted = race(client, ("/v1/periods/close", {"json": {"month": month}}), late)
+        assert closed.status_code == 200, closed.text
+        assert posted.status_code == 200 or posted.json()["detail"]["code"] == "period_closed", posted.text
+        again = client.post("/v1/issues/post", json={**body(material), "op_date": prev.isoformat()})
+        assert again.json()["detail"]["code"] == "period_closed"
+    finally:
+        client.post("/v1/periods/reopen", json={"month": month, "reason": "чистка теста"})
+
+
+def test_close_against_rebuild_does_not_deadlock(client, material):
+    """Закрытие (месяц FOR UPDATE → чтение правила) против пересборки (правила FOR UPDATE → месяц FOR SHARE)."""
+    prev = today().replace(day=1) - timedelta(days=1)
+    month = prev.replace(day=1).isoformat()
+    client.post("/v1/receipts", json={"doc_date": prev.isoformat(), "attachment_media_ids": [1],
+                                      "lines": [{"material_id": material, "qty": "1", "amount": "5"}]})
+    try:
+        for _ in range(5):
+            closed, rebuilt = race(client, ("/v1/periods/close", {"json": {"month": month}}),
+                                   ("/v1/ledger/rebuild", {"json": {"month": month}}))
+            assert closed.status_code == 200, closed.text
+            assert rebuilt.status_code == 200 or rebuilt.json()["detail"]["code"] == "period_closed", rebuilt.text
+            client.post("/v1/periods/reopen", json={"month": month, "reason": "повтор гонки"})
+    finally:
+        client.post("/v1/periods/reopen", json={"month": month, "reason": "чистка теста"})

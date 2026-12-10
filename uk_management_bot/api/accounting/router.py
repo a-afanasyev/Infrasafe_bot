@@ -15,6 +15,7 @@ import csv
 import io
 import logging
 import uuid
+from datetime import date
 from decimal import Decimal
 from typing import Annotated, Literal, Optional
 
@@ -22,8 +23,8 @@ from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, Pa
 from fastapi.responses import Response
 
 from uk_management_bot.api.accounting.schemas import (
-    AccountingStatusOut, CategoryIn, FactsIn, InventoryPostIn, MaterialIn, MaterialPublic, ObjectIssueIn,
-    PurchaseIn, ReasonIn, ReceiptIn,
+    Account, AccountingStatusOut, CategoryIn, FactsIn, InventoryPostIn, MaterialIn, MaterialPublic, ObjectIssueIn,
+    MonthIn, PostingRuleIn, PurchaseIn, ReasonIn, ReceiptIn, ReopenIn,
     RequestNeedOut, ResolveIn, SupplierIn, UnresolvedOut, WasteDecisionIn, WasteOut,
 )
 from uk_management_bot.api.requests.materials import MaterialLinePublic
@@ -36,6 +37,7 @@ from uk_management_bot.database.session import AsyncSessionLocal
 from uk_management_bot.integrations.accounting_client import service_request
 from uk_management_bot.services.request_materials import arrived as materials_arrived
 from uk_management_bot.services.request_materials import lines as materials
+from uk_management_bot.services.request_materials import period_blockers
 from uk_management_bot.services.request_materials import resolve as unresolved
 from uk_management_bot.services.request_materials import waste
 from uk_management_bot.utils.business_time import business_today
@@ -69,8 +71,9 @@ async def accounting_status(user: User = Depends(require_action("accounting.pane
     except HTTPException as exc:
         if exc.status_code not in (502, 503):
             raise
-        return AccountingStatusOut(mode=settings.ACCOUNTING_MODE, service="unavailable")
-    return AccountingStatusOut(mode=settings.ACCOUNTING_MODE, service="ok")
+        return AccountingStatusOut(mode=settings.ACCOUNTING_MODE, service="unavailable",
+                                   ledger=settings.ACCOUNTING_LEDGER_ENABLED)
+    return AccountingStatusOut(mode=settings.ACCOUNTING_MODE, service="ok", ledger=settings.ACCOUNTING_LEDGER_ENABLED)
 
 
 # --- мастер: каталог без цен -------------------------------------------------
@@ -448,3 +451,101 @@ async def abort_inventory(request: Request, body: ReasonIn, inventory_id: PathId
     """Снять зависшую блокировку (Р54): ведомость отменяется."""
     _require_live()
     return await service_request("POST", f"/inventories/{inventory_id}/abort", user, json=body.model_dump())
+
+
+# --- бухгалтерия (этап 4.1): правила проводок, пересборка, регистры ------------
+
+def _require_ledger() -> None:
+    _require_live()
+    if not settings.ACCOUNTING_LEDGER_ENABLED:
+        raise HTTPException(status_code=404, detail="Not Found")
+
+
+def _period(date_from: date, date_to: date) -> dict:
+    return {"date_from": date_from.isoformat(), "date_to": date_to.isoformat()}
+
+
+@router.get("/posting-rules")
+async def list_posting_rules(user: User = Depends(require_action("accounting.reports.read"))):
+    _require_ledger()
+    return await service_request("GET", "/posting-rules", user)
+
+
+@router.put("/posting-rules/{rule_id}")
+@limiter.limit(WRITE_RATE_LIMIT)
+async def set_posting_rule(request: Request, body: PostingRuleIn, rule_id: PathId,
+                           user: User = Depends(require_action("accounting.periods.close"))):
+    """Счета правила меняет бухгалтер; записанные проводки — пересборкой месяца."""
+    _require_ledger()
+    return await service_request("PUT", f"/posting-rules/{rule_id}", user, json=body.model_dump())
+
+
+@router.post("/ledger/rebuild")
+@limiter.limit(WRITE_RATE_LIMIT)
+async def rebuild_ledger(request: Request, body: MonthIn,
+                         user: User = Depends(require_action("accounting.periods.close"))):
+    _require_ledger()
+    return await service_request("POST", "/ledger/rebuild", user, json=body.model_dump(mode="json"))
+
+
+@router.get("/ledger/journal")
+@limiter.limit(WRITE_RATE_LIMIT)
+async def ledger_journal(request: Request, date_from: date, date_to: date, account: Optional[Account] = None,
+                         offset: int = Query(default=0, ge=0, le=1_000_000),
+                         user: User = Depends(require_action("accounting.reports.read"))):
+    _require_ledger()
+    params = {**_period(date_from, date_to), "offset": offset, **({"account": account} if account else {})}
+    return await service_request("GET", "/ledger/journal", user, params=params)
+
+
+@router.get("/ledger/card")
+@limiter.limit(WRITE_RATE_LIMIT)
+async def ledger_card(request: Request, account: Account, date_from: date, date_to: date,
+                      user: User = Depends(require_action("accounting.reports.read"))):
+    _require_ledger()
+    return await service_request("GET", "/ledger/card", user, params={**_period(date_from, date_to), "account": account})
+
+
+@router.get("/ledger/balance")
+@limiter.limit(WRITE_RATE_LIMIT)
+async def ledger_balance(request: Request, date_from: date, date_to: date, account: Account = "1010",
+                         user: User = Depends(require_action("accounting.reports.read"))):
+    _require_ledger()
+    return await service_request("GET", "/ledger/balance", user,
+                                 params={**_period(date_from, date_to), "account": account})
+
+
+# --- закрытие месяца (4.2, И13): условия ядра здесь, свои — у сервиса ----------
+
+@router.get("/periods")
+async def list_periods(user: User = Depends(require_action("accounting.reports.read"))):
+    _require_ledger()
+    return await service_request("GET", "/periods", user)
+
+
+@router.get("/periods/blockers")
+async def period_blockers_view(month: date, user: User = Depends(require_action("accounting.reports.read"))):
+    """Экран «что мешает закрыть»: заявки «ждёт склад», незавершённые posting, неразобранные позиции,
+    инвентаризация, сверка K5, порядок месяцев."""
+    _require_ledger()
+    own = await period_blockers.core_blockers(AsyncSessionLocal, month)
+    service = await service_request("GET", "/periods/blockers", user, params={"month": month.isoformat()})
+    return {"blockers": own + service["blockers"]}
+
+
+@router.post("/periods/close")
+@limiter.limit(WRITE_RATE_LIMIT)
+async def close_period(request: Request, body: MonthIn, user: User = Depends(require_action("accounting.periods.close"))):
+    _require_ledger()
+    own = await period_blockers.core_blockers(AsyncSessionLocal, body.month)
+    if own:  # ponytail: проверка ядра до вызова — заявка, ставшая «ждёт склад» между ними, закрытия не остановит
+        raise HTTPException(409, {"code": "period_blocked", "message": "месяц закрыть нельзя", "blockers": own})
+    return await service_request("POST", "/periods/close", user, json=body.model_dump(mode="json"))
+
+
+@router.post("/periods/reopen")
+@limiter.limit(WRITE_RATE_LIMIT)
+async def reopen_period(request: Request, body: ReopenIn,
+                        user: User = Depends(require_action("accounting.periods.close"))):
+    _require_ledger()
+    return await service_request("POST", "/periods/reopen", user, json=body.model_dump(mode="json"))

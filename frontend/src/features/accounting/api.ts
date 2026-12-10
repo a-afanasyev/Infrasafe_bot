@@ -29,6 +29,7 @@ export const fmtNumber = (value: string | number) => {
 export interface AccountingStatus {
   mode: 'prepare' | 'live'
   service: 'ok' | 'unavailable'
+  ledger?: boolean
 }
 
 export interface Category {
@@ -279,3 +280,66 @@ export const useInventories = () =>
   useQuery({ queryKey: ['accounting', 'inventories'], queryFn: get<Inventory[]>('/inventories') })
 export const useInventory = (id: number) =>
   useQuery({ queryKey: ['accounting', 'inventory', id], queryFn: get<Inventory>(`/inventories/${id}`) })
+
+// --- бухгалтерия (4.1) -------------------------------------------------------
+
+export interface PostingRule { id: number; op_type: string; purpose: string; debit: string; credit: string }
+
+export interface LedgerEntry {
+  id: number
+  op_date: string
+  debit: string
+  credit: string
+  amount: string
+  source_type: string
+  material_name: string | null
+  request_number: string | null
+  building_name: string | null
+  yard_name: string | null
+  reversal_of: number | null
+}
+
+export interface Turnover { opening: string; debit: string; credit: string; closing: string }
+export interface LedgerCard extends Turnover { account: string; entries: LedgerEntry[]; truncated: boolean }
+export interface LedgerBalance {
+  account: string
+  rows: (Turnover & { material_id: number | null; material_name: string | null })[]
+  total: Turnover
+}
+export interface LedgerJournal { entries: LedgerEntry[]; has_more: boolean }
+export type LedgerView = 'journal' | 'card' | 'balance'
+type LedgerResult = { journal: LedgerJournal; card: LedgerCard; balance: LedgerBalance }
+
+export const usePostingRules = () =>
+  useQuery({ queryKey: ['accounting', 'posting-rules'], queryFn: get<PostingRule[]>('/posting-rules') })
+
+export function useLedger<V extends LedgerView>(view: V, params: { date_from: string; date_to: string; account: string }) {
+  // журнал без счёта — все проводки периода; карточке и ОСВ счёт нужен
+  const { account, ...period } = params
+  const query = new URLSearchParams(account || view !== 'journal' ? params : period).toString()
+  return useQuery({
+    queryKey: ['accounting', 'ledger', view, query],
+    queryFn: get<LedgerResult[V]>(`/ledger/${view}?${query}`),
+    enabled: (/^\d{4,10}$/.test(account) || (view === 'journal' && !account)) && params.date_from <= params.date_to,
+    retry: false,
+  })
+}
+
+// --- закрытие месяца (4.2) ---------------------------------------------------
+
+export interface Period {
+  month: string
+  closed_at: string | null
+  closed_by: string | null
+  reopen_log: { at: string; by: string; reason: string }[]
+}
+export interface PeriodBlocker { code: string; count?: number; month?: string; ledger?: string; stock?: string }
+
+export const usePeriods = () => useQuery({ queryKey: ['accounting', 'periods'], queryFn: get<Period[]>('/periods') })
+export const usePeriodBlockers = (month: string, enabled: boolean) =>
+  useQuery({
+    queryKey: ['accounting', 'period-blockers', month],
+    queryFn: get<{ blockers: PeriodBlocker[] }>(`/periods/blockers?month=${encodeURIComponent(month)}`),
+    enabled,
+    retry: false,
+  })

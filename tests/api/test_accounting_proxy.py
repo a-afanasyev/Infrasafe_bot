@@ -67,7 +67,7 @@ async def test_status_passes_token_and_actor_snapshot(client, live, manager_user
 
     response = await client.get(URL)
 
-    assert response.status_code == 200 and response.json() == {"mode": "prepare", "service": "ok"}
+    assert response.status_code == 200 and response.json() == {"mode": "prepare", "service": "ok", "ledger": False}
     (request,) = seen
     assert str(request.url) == "http://accounting-api.internal:8102/v1/status"
     assert request.headers["X-Service-Token"] == TOKEN
@@ -151,11 +151,13 @@ async def test_accounting_mode_is_validated(monkeypatch):
     ("post", "/purchases/7/approve", None, "/purchases/7/approve"),
     ("post", "/purchases/7/return", {"reason": "дорого"}, "/purchases/7/return"),
     ("post", "/purchases/7/close", None, "/purchases/7/close"),
+    ("put", "/posting-rules/7", {"debit": "2310", "credit": "1010"}, "/posting-rules/7"),
 ])
 async def test_routes_with_ids_reach_the_service(client, live, db_session, monkeypatch, method, path, body,
                                                  service_path):
     """Регрессия QA 2026-12-10: общий `Path()` на нескольких маршрутах ломал имена id (422)."""
     monkeypatch.setattr(settings, "ACCOUNTING_MODE", "live")
+    monkeypatch.setattr(settings, "ACCOUNTING_LEDGER_ENABLED", True)
     seen = _service(monkeypatch, lambda request: httpx.Response(200, json={"id": 7}))
     await _act_as(db_session, '["manager", "material_accountant", "engineer"]')
     response = await getattr(client, method)(f"/api/v2/accounting{path}", json=body)
@@ -182,3 +184,22 @@ async def test_object_issue_rules_and_retry_key(client, live, db_session, monkey
     r = await client.post("/api/v2/accounting/issues/object", json={**body, "op_date": past})
     assert r.status_code == 403 and r.json()["detail"] == "backdate_not_allowed"  # инженер без backdate
     assert len(seen) == 2
+
+
+LEDGER = "/api/v2/accounting/ledger/journal?date_from=2026-12-01&date_to=2026-12-31&account=1010"
+
+
+async def test_ledger_is_gated_by_flag_and_actions(client, live, db_session, monkeypatch):
+    """4.1: без ACCOUNTING_LEDGER_ENABLED — 404; регистры читает reports.read, правила и пересборку — бухгалтер."""
+    monkeypatch.setattr(settings, "ACCOUNTING_MODE", "live")
+    seen = _service(monkeypatch, lambda request: httpx.Response(200, json={"entries": [], "has_more": False}))
+    await _act_as(db_session, '["engineer"]')
+    assert (await client.get(LEDGER)).status_code == 404
+    monkeypatch.setattr(settings, "ACCOUNTING_LEDGER_ENABLED", True)
+    assert (await client.get(LEDGER)).status_code == 200
+    assert dict(seen[0].url.params) == {"date_from": "2026-12-01", "date_to": "2026-12-31", "offset": "0",
+                                        "account": "1010"}
+    assert (await client.get(LEDGER.replace("1010", "1010;x"))).status_code == 422
+    assert (await client.post("/api/v2/accounting/ledger/rebuild", json={"month": "2026-12-01"})).status_code == 403
+    assert (await client.put("/api/v2/accounting/posting-rules/1",
+                             json={"debit": "2310", "credit": "1010"})).status_code == 403

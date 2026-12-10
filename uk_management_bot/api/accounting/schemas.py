@@ -26,6 +26,23 @@ MediaIds = Annotated[list[Id], Field(default_factory=list, max_length=20)]
 class AccountingStatusOut(BaseModel):
     mode: Literal["prepare", "live"]
     service: Literal["ok", "unavailable"]
+    ledger: bool = False  # бухгалтерия (ACCOUNTING_LEDGER_ENABLED)
+
+
+Account = Annotated[str, Field(pattern=r"^\d{4,10}$")]
+
+
+class PostingRuleIn(BaseModel):
+    debit: Account
+    credit: Account
+
+
+class MonthIn(BaseModel):
+    month: date
+
+
+class ReopenIn(MonthIn):
+    reason: str = Field(min_length=3, max_length=500)
 
 
 class MaterialPublic(BaseModel):
