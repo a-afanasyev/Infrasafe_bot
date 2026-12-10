@@ -160,6 +160,7 @@ export async function uploadAttachment(file: File): Promise<number> {
 
 export interface RequestMaterialLine {
   line_id: string
+  kind?: string
   material_id: number | null
   material_name: string
   unit: string | null

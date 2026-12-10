@@ -11,7 +11,7 @@ import { notifyError } from '../../utils/errors'
 import StatusBadge from '../../components/StatusBadge'
 import MediaGallery from '../../components/MediaGallery'
 import BeforePhotoButton from '../../components/BeforePhotoButton'
-import MaterialsCard from '../../components/MaterialsCard'
+import MaterialsCard, { type MaterialLine } from '../../components/MaterialsCard'
 import CommentThread from '../../components/CommentThread'
 import { useTelegramSDK } from '../../hooks/useTelegramSDK'
 import { ArrowLeft, MapPin, Calendar } from 'lucide-react'
@@ -124,8 +124,20 @@ export default function TaskDetailPage() {
     },
   })
 
+  // 3.1: потребность строками (учёт включён). Текст «Закупа» собирается из них —
+  // его по-прежнему читают бот, уведомления и дашборд.
+  const { data: lines = [] } = useQuery<MaterialLine[]>({
+    queryKey: ['twa', 'materials', number],
+    queryFn: () => twaClient.get(`/api/v2/requests/${encodeURIComponent(number ?? '')}/materials`).then((r) => r.data),
+    enabled: !!number,
+    retry: false,
+  })
+  const needText = lines.filter((line) => line.kind === 'need')
+    .map((line) => `${line.material_name} — ${Number(line.qty)} ${line.unit ?? ''}`.trim()).join('\n')
+
   const submitSheet = () => {
-    const text = sheetText.trim()
+    // Строки — источник правды; текст — снимок, режем под лимит поля заявки.
+    const text = [needText, sheetText.trim()].filter(Boolean).join('\n').slice(0, MAX_REQUEST_TEXT_LENGTH)
     if (!text) return
     statusMutation.mutate({ status: 'Закуп', requested_materials: text })
   }
@@ -211,6 +223,12 @@ export default function TaskDetailPage() {
             status={request.status}
             canEdit={hasAction(profile?.actions, 'requests.materials.own')}
           />
+          <MaterialsCard
+            requestNumber={number}
+            status={request.status}
+            canEdit={hasAction(profile?.actions, 'requests.materials.own')}
+            kind="need"
+          />
           <MediaGallery
             requestNumber={number}
             kind="materials"
@@ -286,6 +304,14 @@ export default function TaskDetailPage() {
             <h3 className="font-semibold text-[15px] text-gray-900 dark:text-gray-100 mb-3">
               {t('twa.exec.detail.purchaseTitle')}
             </h3>
+            {number && (
+              <MaterialsCard
+                requestNumber={number}
+                status="Закуп"
+                canEdit={hasAction(profile?.actions, 'requests.materials.own')}
+                kind="need"
+              />
+            )}
             <textarea
               autoFocus
               value={sheetText}
@@ -303,7 +329,7 @@ export default function TaskDetailPage() {
               </button>
               <button
                 onClick={submitSheet}
-                disabled={!sheetText.trim() || statusMutation.isPending}
+                disabled={(!sheetText.trim() && !needText) || statusMutation.isPending}
                 className="flex-1 py-3 rounded-xl text-[13px] font-semibold bg-emerald-500 text-white disabled:opacity-50"
               >
                 {t('common.confirm')}

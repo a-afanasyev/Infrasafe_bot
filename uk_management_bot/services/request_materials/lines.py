@@ -29,6 +29,8 @@ MAX_QTY = Decimal("999999.999")
 MAX_LINES_PER_REQUEST = 50
 #: Итог для жителя: что списано и что ушло в разбор.
 FINAL_STATES = ("posted", "unresolved", "old_stock")
+#: Что мастер вносит сам: расход и потребность для «Закупа» (обрезок — своим путём).
+LINE_KINDS = ("used", "need")
 
 
 class LinesRefused(Exception):
@@ -91,9 +93,13 @@ async def _catalog_item(user, material_id: int) -> dict:
 
 
 async def add_line(session_factory, request_number: str, user, *, material_id: Optional[int],
-                   name: Optional[str], qty) -> RequestMaterialLine:
-    """Строка черновика: материал из справочника либо текстом («нет в справочнике»)."""
+                   name: Optional[str], qty, kind: str = "used") -> RequestMaterialLine:
+    """Строка черновика: материал из справочника либо текстом («нет в справочнике»).
+
+    `kind='need'` — потребность для «Закупа» (D1): не проводится и остаток не держит."""
     _require_live()
+    if kind not in LINE_KINDS:
+        raise LinesRefused("invalid_kind", 422)
     if material_id is not None:
         item = await _catalog_item(user, material_id)  # сеть — до транзакции ядра
         material_name, unit, is_integer = item["name"], item["unit"], item["is_integer"]
@@ -108,11 +114,11 @@ async def add_line(session_factory, request_number: str, user, *, material_id: O
             request = await _own_request(db, request_number, user.id)
             await ensure_editable(db, request)
             count = await db.scalar(select(func.count()).select_from(RequestMaterialLine).where(
-                RequestMaterialLine.request_number == request_number,
+                RequestMaterialLine.request_number == request_number, RequestMaterialLine.kind == kind,
                 RequestMaterialLine.state.in_(LINE_OPEN_STATES)))
-            if count >= MAX_LINES_PER_REQUEST:
+            if count >= MAX_LINES_PER_REQUEST:  # лимит на вид: потребность не съедает расход
                 raise LinesRefused("too_many_lines", 409)
-            line = RequestMaterialLine(line_id=str(uuid.uuid4()), request_number=request_number, kind="used",
+            line = RequestMaterialLine(line_id=str(uuid.uuid4()), request_number=request_number, kind=kind,
                                        material_id=material_id, material_name=material_name, unit=unit,
                                        qty=value, state="draft", added_by=user.id)
             db.add(line)
@@ -147,7 +153,8 @@ async def catalog_for_executor(session_factory, user, request_number: Optional[s
         # Черновик отменённой/закрытой заявки остаток не держит (иначе занижен навсегда).
         query = (select(RequestMaterialLine.material_id, func.sum(RequestMaterialLine.qty))
                  .join(Request, Request.request_number == RequestMaterialLine.request_number)
-                 .where(RequestMaterialLine.state.in_(LINE_OPEN_STATES),
+                 .where(RequestMaterialLine.kind == "used",  # потребность остаток не держит
+                        RequestMaterialLine.state.in_(LINE_OPEN_STATES),
                         RequestMaterialLine.material_id.is_not(None),
                         or_(RequestMaterialLine.state != "draft", status_in_clause(EDITABLE_STATUSES)))
                  .group_by(RequestMaterialLine.material_id))

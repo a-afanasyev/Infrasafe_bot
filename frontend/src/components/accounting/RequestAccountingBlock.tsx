@@ -43,7 +43,9 @@ export default function RequestAccountingBlock({ requestNumber }: { requestNumbe
           {items.map((line) => (
             <li key={line.line_id} className="text-[13px] text-text-primary">
               {line.material_name} — {fmt(line.qty)} {line.unit ?? ''}
-              <span className="text-text-muted"> · {t(`accounting.lineState.${line.state}`)}</span>
+              <span className="text-text-muted">
+                {' · '}{t(line.kind === 'need' ? 'accounting.lineKind.need' : `accounting.lineState.${line.state}`)}
+              </span>
             </li>
           ))}
         </ul>

@@ -8164,6 +8164,15 @@
       },
       "MaterialLineIn": {
         "properties": {
+          "kind": {
+            "default": "used",
+            "enum": [
+              "used",
+              "need"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
           "material_id": {
             "anyOf": [
               {
@@ -29099,7 +29108,7 @@
         ]
       },
       "post": {
-        "description": "Мастер: строка черновика — материал из справочника (`material_id`) либо\nтекстом (`name`, «нет в справочнике»). 404 — не своя заявка; 409\n`invalid_status` / `posting_in_progress` / `accounting_not_live`; 422 `invalid_qty`.",
+        "description": "Мастер: строка черновика — материал из справочника (`material_id`) либо\nтекстом (`name`, «нет в справочнике»); `kind='need'` — потребность для «Закупа». 404 — не своя заявка; 409\n`invalid_status` / `posting_in_progress` / `accounting_not_live`; 422 `invalid_qty`.",
         "operationId": "add_request_material_api_v2_requests__request_number__materials_post",
         "parameters": [
           {

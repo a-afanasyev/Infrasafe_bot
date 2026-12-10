@@ -53,6 +53,7 @@ class MaterialLineIn(BaseModel):
     material_id: Optional[int] = Field(default=None, gt=0, lt=2**31)
     name: Optional[str] = Field(default=None, max_length=300)
     qty: Decimal
+    kind: Literal["used", "need"] = "used"
 
 
 class CostBearerIn(BaseModel):
@@ -91,13 +92,13 @@ async def list_request_materials(request_number: str, db: AsyncSession = Depends
 async def add_request_material(request: Request, request_number: str, body: MaterialLineIn,
                                user: User = Depends(require_action("requests.materials.own"))):
     """Мастер: строка черновика — материал из справочника (`material_id`) либо
-    текстом (`name`, «нет в справочнике»). 404 — не своя заявка; 409
+    текстом (`name`, «нет в справочнике»); `kind='need'` — потребность для «Закупа». 404 — не своя заявка; 409
     `invalid_status` / `posting_in_progress` / `accounting_not_live`; 422 `invalid_qty`."""
     if (body.material_id is None) == (body.name is None):
         raise HTTPException(status_code=422, detail="material_or_name_required")
     try:
         return await materials.add_line(AsyncSessionLocal, request_number, user, material_id=body.material_id,
-                                        name=body.name, qty=body.qty)
+                                        name=body.name, qty=body.qty, kind=body.kind)
     except materials.LinesRefused as exc:
         raise _refused(exc) from None
 

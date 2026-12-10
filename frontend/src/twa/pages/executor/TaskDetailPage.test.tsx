@@ -193,6 +193,28 @@ describe('TaskDetailPage — карточка и действия', () => {
     expect(await screen.findByRole('button', { name: 'В работу' })).toBeInTheDocument()
   })
 
+  it('«Закуп» с учётом (3.1): текст закупа собирается из строк «Нужно купить» и комментария', async () => {
+    requestState = request({ status: 'В работе' })
+    const base = mockGet.getMockImplementation()!
+    mockGet.mockImplementation((url: string, ...rest: unknown[]) => {
+      if (url === `/api/v2/requests/${NUMBER}/materials`) {
+        return Promise.resolve({ data: [{ line_id: 'n1', kind: 'need', material_id: 5, material_name: 'Кабель',
+          unit: 'м', qty: '10.000', state: 'draft' }] })
+      }
+      if (url === '/api/v2/accounting/catalog') return Promise.resolve({ data: [] })
+      return base(url, ...rest)
+    })
+    const user = userEvent.setup()
+    renderPage()
+    await user.click(await screen.findByRole('button', { name: 'Закуп' }))
+    const confirm = screen.getByRole('button', { name: 'Подтвердить' })
+    await waitFor(() => expect(confirm).toBeEnabled())
+    await user.type(screen.getByPlaceholderText('Список материалов...'), 'срочно')
+    await user.click(confirm)
+    await waitFor(() => expect(mockPatch).toHaveBeenCalledWith(`/api/v2/requests/${NUMBER}`,
+      { status: 'Закуп', requested_materials: 'Кабель — 10 м\nсрочно' }))
+  })
+
   it('ошибка смены статуса → toast.error с нашим текстом (не сырой detail бэкенда), статус не меняется', async () => {
     requestState = request({ status: 'Закуп' })
     mockPatch.mockRejectedValue({ response: { status: 422, data: { detail: 'Переход запрещён' } } })

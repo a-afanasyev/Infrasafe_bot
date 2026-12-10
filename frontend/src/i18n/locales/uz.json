@@ -3604,6 +3604,8 @@
         "photoLimit": "Materiallarning 4 ta surati bor — boshqa qo‘shib bo‘lmaydi",
         "photoSent": "Materiallar surati qo‘shildi",
         "photoFailed": "Materiallar suratini yuborib bo‘lmadi",
+        "needTitle": "Sotib olish kerak",
+        "needHint": "Xarid uchun — ombordan chiqarilmaydi.",
         "wasteHint": "Qoldiq: material, miqdor va surat — menejer tekshirib hisobdan chiqaradi",
         "wasteQty": "Qoldiq miqdori",
         "wastePick": "Qoldiq — material",
@@ -4914,6 +4916,9 @@
       "uk": "BK",
       "resident": "aholi",
       "contractor_warranty": "pudratchi (kafolat)"
+    },
+    "lineKind": {
+      "need": "sotib olish kerak"
     },
     "lineState": {
     "waste_pending": "qoldiq, tekshiruvda",

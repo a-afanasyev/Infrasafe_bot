@@ -36,6 +36,8 @@ interface Props {
   canEdit: boolean
   /** Житель: только итог (списано и «нет в справочнике»), без черновика мастера. */
   finalOnly?: boolean
+  /** `need` — потребность для «Закупа» (D1): форма только в «Закупе», без фото и обрезков. */
+  kind?: 'used' | 'need'
 }
 
 const EDITABLE = new Set(['В работе', 'Закуп'])
@@ -51,7 +53,7 @@ const fmtQty = (qty: string) => String(Number(qty))
  * Справочник отвечает 404, когда учёт выключен, — тогда блок редактирования
  * не показываем, а уже записанные строки (если есть) остаются видны.
  */
-export default function MaterialsCard({ requestNumber, status, canEdit, finalOnly = false }: Props) {
+export default function MaterialsCard({ requestNumber, status, canEdit, finalOnly = false, kind = 'used' }: Props) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const base = `/api/v2/requests/${encodeURIComponent(requestNumber)}/materials`
@@ -63,7 +65,8 @@ export default function MaterialsCard({ requestNumber, status, canEdit, finalOnl
     queryKey: ['twa', 'materials', requestNumber],
     queryFn: () => twaClient.get(base).then((r) => r.data),
   })
-  const editable = canEdit && EDITABLE.has(status)
+  const need = kind === 'need'
+  const editable = canEdit && (need ? status === 'Закуп' : EDITABLE.has(status))
   const catalog = useQuery<CatalogItem[]>({
     queryKey: ['twa', 'materials-catalog', requestNumber],
     queryFn: () =>
@@ -78,9 +81,11 @@ export default function MaterialsCard({ requestNumber, status, canEdit, finalOnl
   }
   const add = useMutation({
     mutationFn: () =>
-      twaClient.post(base, materialId === OTHER
-        ? { name: name.trim(), qty: qty.trim().replace(',', '.') }
-        : { material_id: Number(materialId), qty: qty.trim().replace(',', '.') }),
+      twaClient.post(base, {
+        ...(materialId === OTHER ? { name: name.trim() } : { material_id: Number(materialId) }),
+        qty: qty.trim().replace(',', '.'),
+        kind,
+      }),
     onSuccess: () => {
       setQty('')
       setName('')
@@ -111,7 +116,8 @@ export default function MaterialsCard({ requestNumber, status, canEdit, finalOnl
     onError: (err) => notifyError(err, t('twa.exec.materials.removeFailed')),
   })
 
-  const items = (lines.data ?? []).filter((line) => !finalOnly || FINAL_STATES.has(line.state))
+  const items = (lines.data ?? []).filter((line) => (line.kind === 'need') === need
+    && (!finalOnly || FINAL_STATES.has(line.state)))
   const showForm = editable && catalog.isSuccess
   if (items.length === 0 && !showForm) return null
   const picked = catalog.data?.find((c) => String(c.id) === materialId)
@@ -120,7 +126,9 @@ export default function MaterialsCard({ requestNumber, status, canEdit, finalOnl
 
   return (
     <div className="bg-white dark:bg-gray-800 rounded-2xl p-4 border border-gray-100 dark:border-gray-700 mb-3">
-      <p className="font-semibold text-[12px] text-gray-900 dark:text-gray-100 mb-2">{t('twa.exec.materials.title')}</p>
+      <p className="font-semibold text-[12px] text-gray-900 dark:text-gray-100 mb-2">
+        {t(need ? 'twa.exec.materials.needTitle' : 'twa.exec.materials.title')}
+      </p>
       {items.length > 0 && (
         <ul className="space-y-1 mb-2" data-testid="materials-lines">
           {items.map((line) => (
@@ -196,10 +204,10 @@ export default function MaterialsCard({ requestNumber, status, canEdit, finalOnl
               {t('twa.exec.materials.add')}
             </button>
           </div>
-          <p className="text-[11px] text-gray-400">{t('twa.exec.materials.hint')}</p>
+          <p className="text-[11px] text-gray-400">{t(need ? 'twa.exec.materials.needHint' : 'twa.exec.materials.hint')}</p>
         </div>
       )}
-      {editable && items.some((line) => line.kind !== 'waste' && line.state === 'draft') && (
+      {!need && editable && items.some((line) => line.kind !== 'waste' && line.state === 'draft') && (
         <>
           <input
             ref={photoInput}
@@ -224,7 +232,7 @@ export default function MaterialsCard({ requestNumber, status, canEdit, finalOnl
           </button>
         </>
       )}
-      {showForm && catalog.data && catalog.data.length > 0 && (
+      {!need && showForm && catalog.data && catalog.data.length > 0 && (
         <WasteForm requestNumber={requestNumber} catalog={catalog.data} onDone={refresh} />
       )}
     </div>

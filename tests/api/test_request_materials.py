@@ -167,6 +167,22 @@ async def test_catalog_free_qty_subtracts_other_drafts(client, world, db_session
     assert {item["id"]: item["free_qty"] for item in catalog}[5] == "100.000"
 
 
+async def test_need_lines_do_not_hold_stock_or_block_completion(client, world, db_session, db_session_factory):
+    """3.1: потребность для «Закупа» — не расход: остаток не держит, не проводится."""
+    await _act_as(db_session, OTHER_ID)
+    need = await _add(client, {"material_id": 5, "qty": "30", "kind": "need"}, OTHER_NUMBER)
+    assert need.status_code == 201 and need.json()["kind"] == "need"
+    assert (await _add(client, {"material_id": 5, "qty": "1", "kind": "waste"}, OTHER_NUMBER)).status_code == 422
+    await _act_as(db_session, EXECUTOR_ID)
+    catalog = (await client.get("/api/v2/accounting/catalog", params={"request_number": NUMBER})).json()
+    assert {item["id"]: item["free_qty"] for item in catalog}[5] == "100.000"
+    await _add(client, {"material_id": 5, "qty": "3", "kind": "need"})
+    await _complete(db_session_factory)  # без posting: в черновике только потребность
+    async with db_session_factory() as db:
+        assert (await db.get(Request, NUMBER)).status == C.REQUEST_STATUS_EXECUTED
+    assert not [c for c in world.calls if c[1] == "/issues/post"]
+
+
 async def _complete(db_session_factory, posting_id=None):
     payload = {"posting_id": posting_id} if posting_id else {}
     command = ActionCommand(command_id=f"t:{uuid.uuid4()}", action=Action.EXECUTOR_COMPLETE, payload=payload)
