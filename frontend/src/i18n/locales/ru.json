@@ -1708,6 +1708,10 @@
     "updateTemplate": "Ошибка при сохранении шаблона"
   },
   "kanban": {
+    "specFilter": {
+      "all": "Все",
+      "label": "Фильтр по специализации"
+    },
     "authorKind": {
       "resident": "От жителя",
       "staff": "От сотрудника",

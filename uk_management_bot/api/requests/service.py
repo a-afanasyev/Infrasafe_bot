@@ -25,6 +25,8 @@ from uk_management_bot.utils.auth_helpers import get_user_roles
 from uk_management_bot.api.requests.elevator_fields import PersistedRequest
 from uk_management_bot.api.requests.schemas import RequestCard
 from uk_management_bot.config.settings import settings
+from uk_management_bot.constants.categories import get_specialization_for_category
+from uk_management_bot.constants.specializations import CANONICAL_SPECIALIZATIONS
 from uk_management_bot.database.models.audit import AuditLog
 from uk_management_bot.database.models.request import Request as RequestModel
 from uk_management_bot.database.models.request_assignment import RequestAssignment
@@ -90,17 +92,47 @@ async def latest_accepted_inbox(
 # нетерминального и не превращает терминальный в другой (её правила касаются
 # только «Выполнена»+manager_confirmed и «Исполнено»+is_returned), поэтому
 # дублировать нормализацию в SQL не требуется.
+async def categories_of_specializations(db: AsyncSession, specializations: frozenset[str]) -> list[str]:
+    """Значения `Request.category` в базе, чья специализация входит в набор.
+
+    Специализация выводится из категории в Python (`get_specialization_for_category`):
+    старые русские подписи, «Интернет» → электрик, неизвестное → разнорабочий.
+    Повторить это правило в SQL нельзя, поэтому берём различные категории базы
+    (их единицы) и фильтруем дальше по `category IN (...)`.
+    """
+    present = (await db.execute(select(RequestModel.category).distinct())).scalars().all()
+    return [c for c in present if get_specialization_for_category(c) in specializations]
+
+
+async def active_specialization_counts(
+    db: AsyncSession, *, executor_id: Optional[int], category: Optional[str],
+) -> dict[str, int]:
+    """Рабочие заявки по специализациям: «Принято» и «Отменена» не считаются."""
+    stmt = select(RequestModel.category, func.count()).where(active_status_clause())
+    if executor_id:
+        stmt = stmt.filter(RequestModel.executor_id == executor_id)
+    if category:
+        stmt = stmt.filter(RequestModel.category == category)
+    counts = dict.fromkeys(CANONICAL_SPECIALIZATIONS, 0)
+    for cat, n in (await db.execute(stmt.group_by(RequestModel.category))).all():
+        spec = get_specialization_for_category(cat)
+        counts[spec] = counts.get(spec, 0) + n
+    return counts
+
+
 async def kanban_rows(
     db: AsyncSession,
     *,
     executor_id: Optional[int],
     category: Optional[str],
     terminal_limit: int,
+    spec_categories: Optional[list[str]] = None,
 ) -> tuple[list, list, dict]:
     """→ (active_rows, terminal_rows, terminal_totals) для доски менеджера.
 
     Строки — пары (Request, executor User|None); totals — {статус: count}
     по терминальным статусам (настоящий агрегат, не длина обрезка).
+    ``spec_categories`` — категории выбранных специализаций; ``None`` — без фильтра.
     """
     ExecutorUser = aliased(User)
 
@@ -110,6 +142,8 @@ async def kanban_rows(
             stmt = stmt.filter(RequestModel.executor_id == executor_id)
         if category:
             stmt = stmt.filter(RequestModel.category == category)
+        if spec_categories is not None:
+            stmt = stmt.filter(RequestModel.category.in_(spec_categories))
         return stmt
 
     def _cards_query():

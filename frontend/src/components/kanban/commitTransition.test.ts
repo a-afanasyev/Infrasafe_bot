@@ -56,6 +56,21 @@ beforeEach(() => {
 })
 
 describe('applyOptimisticTransition', () => {
+  it('сохраняет счётчики специализаций: кнопки над доской не мигают нулями', () => {
+    const next = applyOptimisticTransition(
+      {
+        columns: [
+          { status: 'Новая', count: 1, requests: [CARD] },
+          { status: 'В работе', count: 0, requests: [] },
+        ],
+        specialization_counts: { plumber: 4 },
+      },
+      '260725-001',
+      'В работе',
+    )
+    expect(next?.specialization_counts).toEqual({ plumber: 4 })
+  })
+
   it('переносит карточку в целевую колонку и правит оба счётчика', () => {
     const next = applyOptimisticTransition(
       {

@@ -1,14 +1,12 @@
 import type { QueryClient } from '@tanstack/react-query'
 
-import { KANBAN_QUERY_PREFIX, type KanbanColumn, type RequestCard } from '../../hooks/useKanban'
+import { KANBAN_QUERY_PREFIX, type KanbanColumn, type KanbanData, type RequestCard } from '../../hooks/useKanban'
 import { patchRequest } from '../../hooks/useRequestMutations'
 import { photosRequiredMessage } from '../../utils/photosRequired'
 import type { TransitionData } from './TransitionModal'
 
 /** Снимок доски в кэше — ровно то, что кладёт туда `useKanban`. */
-export interface KanbanBoardData {
-  columns: KanbanColumn[]
-}
+export type KanbanBoardData = KanbanData
 
 /** Перенести карточку в целевую колонку локально, до ответа сервера.
  *
@@ -30,7 +28,10 @@ export function applyOptimisticTransition(
     .find((r: RequestCard) => r.request_number === requestNumber)
   if (!card) return old
 
+  // `...old`: в снимке не только колонки — без него терялись счётчики
+  // специализаций, и кнопки над доской до ответа сервера показывали нули.
   return {
+    ...old,
     columns: old.columns.map((col) => ({
       ...col,
       requests:

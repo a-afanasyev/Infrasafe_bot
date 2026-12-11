@@ -7958,6 +7958,14 @@
             },
             "title": "Columns",
             "type": "array"
+          },
+          "specialization_counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "default": {},
+            "title": "Specialization Counts",
+            "type": "object"
           }
         },
         "required": [
@@ -12909,6 +12917,17 @@
               }
             ],
             "title": "Source"
+          },
+          "specialization": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Specialization"
           },
           "status": {
             "title": "Status",
@@ -29626,7 +29645,7 @@
     },
     "/api/v2/requests/kanban": {
       "get": {
-        "description": "Доска заявок для менеджера, сгруппированная по статусам.\n\nАктивные колонки полны; у терминальных («Принято», «Отменена») отдаётся\nпоследние `TERMINAL_COLUMN_LIMIT` карточек, а `count` показывает настоящее\nчисло заявок в колонке — то есть `count` может быть больше `len(requests)`.",
+        "description": "Доска заявок для менеджера, сгруппированная по статусам.\n\nАктивные колонки полны; у терминальных («Принято», «Отменена») отдаётся\nпоследние `TERMINAL_COLUMN_LIMIT` карточек, а `count` показывает настоящее\nчисло заявок в колонке — то есть `count` может быть больше `len(requests)`.\n`specialization_counts` — рабочие заявки по специализациям без учёта фильтра\nпо специализации.",
         "operationId": "get_kanban_api_v2_requests_kanban_get",
         "parameters": [
           {
@@ -29659,6 +29678,25 @@
                 }
               ],
               "title": "Category"
+            }
+          },
+          {
+            "description": "Специализации через запятую (канон-ключи); заявка подходит, если её категория относится к одной из них.",
+            "in": "query",
+            "name": "specialization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Специализации через запятую (канон-ключи); заявка подходит, если её категория относится к одной из них.",
+              "title": "Specialization"
             }
           }
         ],

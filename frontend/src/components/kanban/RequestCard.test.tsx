@@ -137,3 +137,17 @@ describe('RequestCard — индикатор непрочитанного', () =
     expect(screen.getByText('Не работает лифт')).toBeInTheDocument()
   })
 })
+
+describe('RequestCard — метка специализации', () => {
+  it('показывает значок специализации с названием в подсказке', () => {
+    render(<RequestCard card={{ ...CARD, category: 'internet', specialization: 'electrician' }} onClick={() => {}} />)
+    const badge = screen.getByTestId('spec-badge')
+    expect(badge).toHaveTextContent('⚡')
+    expect(badge).toHaveAttribute('title', 'Электрика')
+  })
+
+  it('без специализации метки нет', () => {
+    render(<RequestCard card={{ ...CARD, specialization: null }} onClick={() => {}} />)
+    expect(screen.queryByTestId('spec-badge')).not.toBeInTheDocument()
+  })
+})

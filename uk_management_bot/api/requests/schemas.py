@@ -1,5 +1,5 @@
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
-from typing import Optional, List, Literal
+from typing import Dict, Optional, List, Literal
 from datetime import datetime
 
 from uk_management_bot.utils.constants import (
@@ -29,6 +29,8 @@ class RequestCard(BaseModel):
     request_number: str
     status: str
     category: str
+    # Специализация по категории (`get_specialization_for_category`) — метка на карточке.
+    specialization: Optional[str] = None
     urgency: Optional[str] = None
     source: Optional[str] = None
     # От кого заявка: resident / staff / system (api/requests/author_kind.py).
@@ -141,6 +143,9 @@ class KanbanColumn(BaseModel):
 
 class KanbanResponse(BaseModel):
     columns: List[KanbanColumn]
+    # Рабочие заявки по специализациям (без «Принято» и «Отменена») — по всей
+    # доске, без учёта фильтра по специализации: кнопки показывают, сколько где.
+    specialization_counts: Dict[str, int] = {}
 
 
 def _validate_canonical_category(v: str) -> str:
