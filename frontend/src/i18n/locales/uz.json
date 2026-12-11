@@ -1708,6 +1708,10 @@
     "updateTemplate": "Shablonni saqlashda xatolik"
   },
   "kanban": {
+    "specFilter": {
+      "all": "Hammasi",
+      "label": "Mutaxassislik bo'yicha filtr"
+    },
     "authorKind": {
       "resident": "Yashovchidan",
       "staff": "Xodimdan",

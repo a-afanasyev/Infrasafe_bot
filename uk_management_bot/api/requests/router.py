@@ -40,6 +40,8 @@ from uk_management_bot.api.requests.schemas import (
     CommentBody, CommentOut,
 )
 from uk_management_bot.services.category_change import change_category_async
+from uk_management_bot.constants.categories import get_specialization_for_category
+from uk_management_bot.constants.specializations import CANONICAL_SET
 from uk_management_bot.services.request_analytics.period import parse_range
 from uk_management_bot.utils.business_time import business_days_window
 from uk_management_bot.services.request_access import can_see_internal_comments_async
@@ -132,6 +134,7 @@ def _make_request_card(req, exec_user=None, inbox_row=None, *, elevator=None,
     card.status = normalize_status(req)
     card.executor_name = _format_executor_name(exec_user)
     card.author_kind = author_kind(req, owner_roles or {})
+    card.specialization = get_specialization_for_category(req.category)
     if inbox_row is not None:
         alert = (inbox_row.payload or {}).get("alert", {}) or {}
         seq = alert.get("reopen_sequence")
@@ -211,6 +214,10 @@ async def _card(db: AsyncSession, req, exec_user, user: User) -> RequestCard:
 async def get_kanban(
     executor_id: Optional[int] = Query(None),
     category: Optional[str] = Query(None),
+    specialization: Optional[str] = Query(
+        None, max_length=200,
+        description="Специализации через запятую (канон-ключи); заявка подходит, если её "
+                    "категория относится к одной из них."),
     db: AsyncSession = Depends(get_db),
     # Смотреть доску — read_all (менеджер и инженер); менять — свои действия.
     user: User = Depends(require_action("requests.read_all")),
@@ -220,13 +227,19 @@ async def get_kanban(
     Активные колонки полны; у терминальных («Принято», «Отменена») отдаётся
     последние `TERMINAL_COLUMN_LIMIT` карточек, а `count` показывает настоящее
     число заявок в колонке — то есть `count` может быть больше `len(requests)`.
+    `specialization_counts` — рабочие заявки по специализациям без учёта фильтра
+    по специализации.
     """
+    specs = _validated_specializations(specialization)
+    spec_categories = (await svc.categories_of_specializations(db, specs)) if specs else None
     active_rows, terminal_rows, terminal_totals = await svc.kanban_rows(
         db,
         executor_id=executor_id,
         category=category,
         terminal_limit=TERMINAL_COLUMN_LIMIT,
+        spec_categories=spec_categories,
     )
+    counts = await svc.active_specialization_counts(db, executor_id=executor_id, category=category)
 
     # Карты несут канон-статус (PR7: _make_request_card нормализует, не
     # проецирует), поэтому группируем по card.status: канон-«Возвращена»
@@ -238,7 +251,16 @@ async def get_kanban(
         # Для активных колонок выборка полная, поэтому len — и есть правда.
         count = terminal_totals.get(st, len(st_cards)) if st in _TERMINAL_STATUSES else len(st_cards)
         columns.append(KanbanColumn(status=st, count=count, requests=st_cards))
-    return KanbanResponse(columns=columns)
+    return KanbanResponse(columns=columns, specialization_counts=counts)
+
+
+def _validated_specializations(raw: Optional[str]) -> frozenset[str]:
+    """Специализации фильтра доски; неизвестная — 422, а не пустая доска."""
+    values = frozenset(v.strip() for v in (raw or "").split(",") if v.strip())
+    unknown = sorted(values - CANONICAL_SET)
+    if unknown:
+        raise HTTPException(status_code=422, detail=f"Unknown specialization: {', '.join(unknown)}")
+    return values
 
 
 def _validated_statuses(values: Optional[list[str]]) -> Optional[list[str]]:

@@ -4,7 +4,8 @@ import { usePersonName } from '../../hooks/usePersonName'
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import type { RequestCard as TCard } from '../../hooks/useKanban'
-import { tUrgency, tCategory } from '../../i18n/apiMaps'
+import { tUrgency, tCategory, tSpecialization } from '../../i18n/apiMaps'
+import { SPEC_COLORS, SPEC_EMOJI } from '../../utils/employeeUtils'
 import { cn } from '@/lib/utils'
 import { useCan } from '../../hooks/useCan'
 import { isElevatorsEnabled } from '../../utils/featureFlags'
@@ -117,9 +118,22 @@ function CardContent({ card, urgency, unread }: { card: TCard; urgency: UrgencyS
         </span>
       </div>
 
-      {/* Category */}
-      <div className="font-[family-name:var(--font-display)] font-bold text-[13px] text-text-primary mb-[3px]">
-        {tCategory(card.category, t)}
+      {/* Category + метка специализации: значок в кружке цвета специализации.
+          Название специализации почти всегда совпадает с категорией, поэтому текстом
+          не дублируем — оно в подсказке («Интернет/ТВ» → ⚡ Электрика). */}
+      <div className="flex items-center gap-1.5 font-[family-name:var(--font-display)] font-bold text-[13px] text-text-primary mb-[3px]">
+        {card.specialization && (
+          <span
+            data-testid="spec-badge"
+            title={tSpecialization(card.specialization, t)}
+            aria-label={tSpecialization(card.specialization, t)}
+            className="inline-flex items-center justify-center w-5 h-5 rounded-full text-[11px] shrink-0"
+            style={{ background: `color-mix(in srgb, ${SPEC_COLORS[card.specialization] ?? 'var(--text-muted)'} 18%, transparent)` }}
+          >
+            {SPEC_EMOJI[card.specialization] ?? '•'}
+          </span>
+        )}
+        <span className="min-w-0">{tCategory(card.category, t)}</span>
       </div>
 
       {/* Description */}

@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiClient } from '../api/client'
 import { useWebSocket } from './useWebSocket'
 import type { ElevatorStatus } from '../types/elevators'
@@ -7,6 +7,8 @@ export interface RequestCard {
   request_number: string
   status: string
   category: string
+  /** Специализация по категории (сервер: `get_specialization_for_category`). */
+  specialization?: string | null
   urgency: string | null
   source: string | null
   /** От кого заявка: житель, сотрудник или система (мониторинг). */
@@ -39,6 +41,12 @@ export interface KanbanColumn {
   requests: RequestCard[]
 }
 
+export interface KanbanData {
+  columns: KanbanColumn[]
+  /** Рабочие заявки по специализациям: без «Принято» и «Отменена», без учёта фильтра. */
+  specialization_counts?: Record<string, number>
+}
+
 /** Префикс кэша канбана. Инвалидация по нему накрывает все варианты фильтров. */
 export const KANBAN_QUERY_PREFIX = ['kanban'] as const
 
@@ -53,7 +61,7 @@ export function kanbanQueryKey(filters: Record<string, string | undefined> = {})
   return [...KANBAN_QUERY_PREFIX, filters] as const
 }
 
-function fetchKanban(filters: Record<string, string | undefined>): Promise<{ columns: KanbanColumn[] }> {
+function fetchKanban(filters: Record<string, string | undefined>): Promise<KanbanData> {
   return apiClient.get('/api/v2/requests/kanban', { params: filters }).then((r) => r.data)
 }
 
@@ -61,7 +69,7 @@ function fetchKanban(filters: Record<string, string | undefined>): Promise<{ col
  *  автообновления — для пикеров вне канбана («Сотрудники → Назначить заявку»).
  *  Общий ключ = общий кэш и общая инвалидация по `KANBAN_QUERY_PREFIX`. */
 export function useKanbanSnapshot(filters: Record<string, string | undefined> = {}) {
-  return useQuery<{ columns: KanbanColumn[] }>({
+  return useQuery<KanbanData>({
     queryKey: kanbanQueryKey(filters),
     queryFn: () => fetchKanban(filters),
     staleTime: 30_000,
@@ -72,10 +80,12 @@ export function useKanban(filters: Record<string, string | undefined> = {}) {
   const queryClient = useQueryClient()
   const queryKey = kanbanQueryKey(filters)
 
-  const { data, isLoading, isError } = useQuery<{ columns: KanbanColumn[] }>({
+  const { data, isLoading, isError } = useQuery<KanbanData>({
     queryKey,
     queryFn: () => fetchKanban(filters),
     staleTime: 30_000,
+    // Смена фильтра — новый ключ: держим прежнюю доску до ответа, а не мигаем «Загрузкой».
+    placeholderData: keepPreviousData,
     // Страховка к WS: доска обязана показать ответ жителя на уточнение даже
     // если сокет мёртв (AUD5-APIFE-7). Минута — компромисс между свежестью
     // индикаторов и нагрузкой.
@@ -88,5 +98,9 @@ export function useKanban(filters: Record<string, string | undefined> = {}) {
     }
   })
 
-  return { columns: data?.columns ?? [], isLoading, isError, queryKey }
+  return {
+    columns: data?.columns ?? [],
+    specializationCounts: data?.specialization_counts ?? {},
+    isLoading, isError, queryKey,
+  }
 }

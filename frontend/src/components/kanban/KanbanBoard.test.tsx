@@ -264,3 +264,42 @@ describe('KanbanBoard — перетаскивание', () => {
     expect(onCardClick).toHaveBeenCalledTimes(1) // сдвиг ≥ 5px — не клик
   })
 })
+
+describe('KanbanBoard — фильтр по специализации', () => {
+  let seenParams: Array<string | null>
+  const filter = () => within(screen.getByRole('group', { name: 'Фильтр по специализации' }))
+
+  beforeEach(() => {
+    seenParams = []
+    server.use(
+      http.get('*/api/v2/requests/kanban', ({ request }) => {
+        seenParams.push(new URL(request.url).searchParams.get('specialization'))
+        return HttpResponse.json({
+          columns: served,
+          specialization_counts: { plumber: 3, electrician: 2, repair: 1 },
+        })
+      }),
+    )
+  })
+
+  it('кнопки показывают число рабочих заявок; выбор уходит в запрос', async () => {
+    await renderBoard()
+    expect(filter().getByRole('button', { name: /Сантехника\s*3/ })).toBeInTheDocument()
+    expect(filter().getByRole('button', { name: /Все\s*6/ })).toHaveAttribute('aria-pressed', 'true')
+
+    fireEvent.click(filter().getByRole('button', { name: /Сантехника/ }))
+    await waitFor(() => expect(seenParams).toContain('plumber'))
+    fireEvent.click(filter().getByRole('button', { name: /Электрика/ }))
+    await waitFor(() => expect(seenParams).toContain('plumber,electrician'))
+
+    fireEvent.click(filter().getByRole('button', { name: /Все/ }))
+    await waitFor(() => expect(seenParams[seenParams.length - 1]).toBeNull())
+  })
+
+  it('выбор берётся из адреса, неизвестные значения отбрасываются', async () => {
+    render(<KanbanBoard onCardClick={() => {}} />, { routerEntries: ['/kanban?spec=elevator,astronaut'] })
+    await waitFor(() => expect(screen.getByText('N-1')).toBeInTheDocument())
+    expect(seenParams[0]).toBe('elevator')
+    expect(filter().getByRole('button', { name: /Лифт/ })).toHaveAttribute('aria-pressed', 'true')
+  })
+})

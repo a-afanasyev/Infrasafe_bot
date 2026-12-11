@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useSearchParams } from 'react-router'
 import {
   DndContext,
   DragOverlay,
@@ -16,6 +17,8 @@ import { useCan } from '../../hooks/useCan'
 import KanbanColumn from './KanbanColumn'
 import RequestCard from './RequestCard'
 import TransitionModal, { type TransitionData } from './TransitionModal'
+import SpecializationFilter from './SpecializationFilter'
+import { SPECIALIZATIONS } from '@/constants/specializations'
 import { commitTransition as doCommitTransition } from './commitTransition'
 import { useQueryClient } from '@tanstack/react-query'
 import { useSeenRequests } from '../../hooks/useSeenRequests'
@@ -47,7 +50,21 @@ interface Props {
 
 export default function KanbanBoard({ onCardClick }: Props) {
   const { t } = useTranslation()
-  const { columns, isLoading, isError, queryKey } = useKanban()
+  // Фильтр по специализации живёт в адресе (`?spec=plumber,electrician`): ссылку
+  // можно переслать, а F5 не сбрасывает выбор. Неизвестные значения отбрасываются.
+  const [searchParams, setSearchParams] = useSearchParams()
+  const selectedSpecs = useMemo(
+    () => (searchParams.get('spec') ?? '').split(',').filter((s) => (SPECIALIZATIONS as readonly string[]).includes(s)),
+    [searchParams],
+  )
+  const specParam = selectedSpecs.join(',') || undefined
+  const { columns, specializationCounts, isLoading, isError, queryKey } = useKanban({ specialization: specParam })
+  const setSelectedSpecs = (next: string[]) => {
+    const params = new URLSearchParams(searchParams)
+    if (next.length) params.set('spec', next.join(','))
+    else params.delete('spec')
+    setSearchParams(params, { replace: true })
+  }
   const queryClient = useQueryClient()
   const [activeDragStatus, setActiveDragStatus] = useState<string | null>(null)
   const [activeCard, setActiveCard] = useState<TCard | null>(null)
@@ -189,6 +206,7 @@ export default function KanbanBoard({ onCardClick }: Props) {
 
   return (
     <>
+      <SpecializationFilter selected={selectedSpecs} counts={specializationCounts} onChange={setSelectedSpecs} />
       {transitionError && (
         <div className="mb-2 px-3.5 py-2.5 bg-red/10 border border-red/25 text-red text-[13px] rounded-sm font-[family-name:var(--font-body)]">
           {transitionError}
