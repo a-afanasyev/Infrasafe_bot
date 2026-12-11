@@ -78,6 +78,29 @@ async def test_card_carries_specialization(client, board):
 
 
 @pytest.mark.asyncio
+async def test_filter_keeps_terminal_count_honest(client, db_session, manager_user, monkeypatch):
+    """Колонка «Принято» обрезается лимитом, но count — настоящий и с фильтром."""
+    from uk_management_bot.api.requests import router as requests_router
+    monkeypatch.setattr(requests_router, "TERMINAL_COLUMN_LIMIT", 2)
+    for i in range(5):
+        await _seed(db_session, f"261212-{i:03d}", manager_user.id, "Принято", "plumbing")
+    await _seed(db_session, "261212-100", manager_user.id, "Принято", "electricity")
+    await db_session.commit()
+
+    payload = (await client.get("/api/v2/requests/kanban", params={"specialization": "plumber"})).json()
+    accepted = _col(payload, "Принято")
+    assert len(accepted["requests"]) == 2
+    assert accepted["count"] == 5
+
+
+@pytest.mark.asyncio
+async def test_filter_without_matches_gives_empty_board(client, board):
+    payload = (await client.get("/api/v2/requests/kanban", params={"specialization": "elevator"})).json()
+    assert _numbers(payload) == set()
+    assert all(c["count"] == 0 for c in payload["columns"])
+
+
+@pytest.mark.asyncio
 async def test_unknown_specialization_is_rejected(client, board):
     resp = await client.get("/api/v2/requests/kanban", params={"specialization": "plumber,astronaut"})
     assert resp.status_code == 422

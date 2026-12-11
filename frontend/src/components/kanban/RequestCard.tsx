@@ -125,6 +125,7 @@ function CardContent({ card, urgency, unread }: { card: TCard; urgency: UrgencyS
         {card.specialization && (
           <span
             data-testid="spec-badge"
+            role="img"
             title={tSpecialization(card.specialization, t)}
             aria-label={tSpecialization(card.specialization, t)}
             className="inline-flex items-center justify-center w-5 h-5 rounded-full text-[11px] shrink-0"
