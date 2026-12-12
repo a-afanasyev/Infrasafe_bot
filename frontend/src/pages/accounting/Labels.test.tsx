@@ -71,6 +71,10 @@ describe('Наклейки', () => {
     expect(screen.getByText(/Листов: 2/)).toBeInTheDocument()
     expect(screen.getAllByText('ЭЛ-0001')).toHaveLength(25)
     expect(screen.getByText('Лампа')).toBeInTheDocument()
+    // неполный лист — с первой ячейки сверху, не по центру (ячейки листа вырублены на месте)
+    const last = screen.getAllByTestId('label-sheet')[1]
+    expect(last.style.alignContent).toBe('start')
+    expect(last.style.paddingTop).toBe('0.5mm')  // (297 − 8 × 37) / 2
     await user.selectOptions(screen.getByLabelText('Лист самоклеек'), 'a4-4x10')
     expect(screen.getAllByTestId('label-sheet')).toHaveLength(1)
     expect(loadPrinter()).toEqual({ kind: 'a4', layout: 'a4-4x10' })

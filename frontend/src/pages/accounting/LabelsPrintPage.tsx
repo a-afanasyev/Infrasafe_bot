@@ -129,8 +129,11 @@ export default function LabelsPrintPage() {
         {sheets.map((sheet, i) => (
           <div key={i} data-testid="label-sheet" className={format.grid ? 'bg-white shadow print:shadow-none' : ''} style={{
             breakAfter: i < sheets.length - 1 ? 'page' : 'auto',
+            // Неполный лист заполняется с первой ячейки сверху (ячейки листа самоклеек вырублены
+            // на месте); по вертикали центрируется вся сетка — остаток высоты поровну сверху и снизу.
             ...(format.grid ? {
-              width: '210mm', height: '297mm', display: 'grid', alignContent: 'center',
+              width: '210mm', height: '297mm', display: 'grid', alignContent: 'start',
+              paddingTop: `${Math.max(0, (297 - format.grid.rows * format.height) / 2)}mm`,
               gridTemplateColumns: `repeat(${format.grid.cols}, ${format.width}mm)`,
               gridAutoRows: `${format.height}mm`,
             } : { width: `${format.width}mm` }),
