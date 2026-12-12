@@ -42,8 +42,10 @@ def test_superadmin_bypass_is_explicit_and_narrow():
     # суперадмин (решение владельца 2026-11-23).
     # accounting.records.delete — удаление ошибочных записей учёта: по умолчанию
     # только суперадмин, ролям выдаётся в админке (решение владельца 2026-12-12).
+    # accounting.receipts.redate — перенос даты прихода: бухгалтер материалов и суперадмин (2026-12-12).
     assert {k for k, a in ACTIONS.items() if a.superadmin_bypass} == {
-        "rbac.view", "rbac.manage", "requests.restore_cancelled", "accounting.records.delete"}
+        "rbac.view", "rbac.manage", "requests.restore_cancelled", "accounting.records.delete",
+        "accounting.receipts.redate"}
     assert all(a.superadmin_bypass for a in ACTIONS.values() if a.superadmin_only)
 
 

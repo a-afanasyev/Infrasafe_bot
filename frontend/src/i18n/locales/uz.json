@@ -4532,6 +4532,7 @@
       "accounting.issues.resolve": "Materiallar hisobi: «ma'lumotnomada yo'q» pozitsiyalarini ko'rib chiqish",
       "accounting.issues.reverse": "Materiallar hisobi: storno",
       "accounting.records.delete": "Materiallar hisobi: xato hujjatlar va ma'lumotnoma yozuvlarini o'chirish",
+      "accounting.receipts.redate": "Materiallar hisobi: kirim sanasini o'zgartirish",
       "accounting.waste.decide": "Materiallar hisobi: qoldiq bo'laklar va chiqindilar bo'yicha qaror",
       "accounting.inventory.manage": "Materiallar hisobi: inventarizatsiya",
       "accounting.inventory.post": "Materiallar hisobi: inventarizatsiya qaydnomasini o‘tkazish",
@@ -5275,6 +5276,15 @@
     "skuAuto": "Artikul (avto)",
     "skuPrefix": "Prefiks",
     "skuPrefixHint": "Lotincha prefiks, masalan EL",
+    "redate": {
+      "button": "Sanani o'zgartirish",
+      "date": "Yangi sana",
+      "reason": "Ko'chirish sababi",
+      "confirm": "Sanani ko'chirishni tasdiqlash",
+      "save": "Ko'chirish",
+      "done": "Kirim sanasi o'zgartirildi",
+      "hint": "Kirim sanasini ochiq oylar doirasida ko'chirish mumkin. Kirimdan allaqachon berilgan bo'lsa — birinchi berilgan sanadan kechiktirmasdan."
+    },
     "edit": {
       "button": "O'zgartirish",
       "save": "Saqlash",

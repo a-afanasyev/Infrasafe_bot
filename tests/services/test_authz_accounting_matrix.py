@@ -46,7 +46,7 @@ def test_accountant_and_engineer_follow_the_matrix():
     assert engineer & ACCOUNTING == ACCOUNTING - {
         "accounting.purchases.approve", "accounting.issues.backdate", "accounting.issues.reverse",
         "accounting.inventory.manage", "accounting.inventory.post", "accounting.inventory.unlock",
-        "accounting.periods.close", "accounting.records.delete"}
+        "accounting.periods.close", "accounting.records.delete", "accounting.receipts.redate"}
 
 
 @pytest.mark.parametrize("role", WEB_ONLY_ROLES)

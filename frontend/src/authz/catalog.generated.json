@@ -231,6 +231,14 @@
       "superadmin_only": false,
       "title": "Учёт материалов: приход"
     },
+    "accounting.receipts.redate": {
+      "roles": [
+        "material_accountant"
+      ],
+      "approved_only": true,
+      "superadmin_only": false,
+      "title": "Учёт материалов: перенос даты прихода"
+    },
     "accounting.records.delete": {
       "roles": [],
       "approved_only": true,

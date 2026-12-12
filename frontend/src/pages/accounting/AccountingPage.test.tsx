@@ -82,7 +82,8 @@ describe('Учётная панель', () => {
     const names = (group: string) =>
       within(screen.getByRole('tablist', { name: group })).getAllByRole('tab').map((tab) => tab.textContent)
     // «Закупок» у бухгалтера материалов нет — нет прав на закупки (как и до группировки)
-    expect(names('Приход и расход')).toEqual(['Приход', 'Без заявки', 'Разбор', 'Обрезки', 'Инвентаризация'])
+    // «Документы» — у бухгалтера материалов есть перенос даты прихода (2026-12-12)
+    expect(names('Приход и расход')).toEqual(['Приход', 'Без заявки', 'Разбор', 'Обрезки', 'Инвентаризация', 'Документы'])
     expect(names('Справочники')).toEqual(['Справочник', 'Наклейки'])
     expect(names('Отчёты')).toEqual(['Отчёты', 'Печатные формы'])
     fireEvent.click(screen.getByRole('tab', { name: 'Справочник' }))
@@ -180,11 +181,16 @@ describe('Учётная панель', () => {
     expect(screen.queryByRole('button', { name: 'Изменить' })).toBeNull()
   })
 
-  it('удаление записей: вкладка «Документы» и кнопки справочника — только с правом', async () => {
+  it('удаление записей: кнопки справочника — только с правом; «Документы» — с правом удаления или переноса даты', async () => {
+    as('storekeeper')  // ни удаления, ни переноса даты
     mock()
-    render(<AccountingPage />)
+    const { unmount } = render(<AccountingPage />)
     await screen.findByRole('tab', { name: 'Склад' })
     expect(screen.queryByRole('tab', { name: 'Документы' })).toBeNull()
+    unmount()
+    as('material_accountant')  // перенос даты прихода есть, удаления нет
+    render(<AccountingPage />)
+    expect(await screen.findByRole('tab', { name: 'Документы' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('tab', { name: 'Справочник' }))
     await screen.findByRole('table', { name: 'Материалы' })
     expect(screen.queryByRole('button', { name: /Удалить/ })).toBeNull()

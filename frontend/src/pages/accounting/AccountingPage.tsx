@@ -65,6 +65,8 @@ export default function AccountingPage({ actions: given }: { actions?: string[] 
   const canReports = hasAction(actions, 'accounting.reports.read')
   // Удаление ошибочных записей: по умолчанию только суперадмин (решение владельца 2026-12-12).
   const canDelete = hasAction(actions, 'accounting.records.delete')
+  // Перенос даты прихода: бухгалтер материалов и суперадмин (решение владельца 2026-12-12).
+  const canRedate = hasAction(actions, 'accounting.receipts.redate')
   const [tab, setTab] = useState<Tab>(canStock ? 'stock' : 'catalog')
 
   if (status.isLoading) return <LoadingSpinner />
@@ -84,7 +86,7 @@ export default function AccountingPage({ actions: given }: { actions?: string[] 
       ...(canReports && !inTwa() ? ['reports' as const] : []),
       ...(canReports && status.data.ledger ? ['ledger' as const] : []),
       ...(canStock && !inTwa() ? ['forms' as const] : []),  // печать — из браузера дашборда
-      ...(canDelete && !inTwa() ? ['documents' as const] : []),
+      ...((canDelete || canRedate) && !inTwa() ? ['documents' as const] : []),
     ] : []),
   ]
 
@@ -129,7 +131,7 @@ export default function AccountingPage({ actions: given }: { actions?: string[] 
       )}
       {tab === 'forms' && canStock && live && <FormsTab />}
       {tab === 'reports' && canReports && live && <ReportsTab />}
-      {tab === 'documents' && canDelete && live && <DocumentsTab />}
+      {tab === 'documents' && (canDelete || canRedate) && live && <DocumentsTab canDelete={canDelete} canRedate={canRedate} />}
       {tab === 'labels' && canStock && <LabelsTab />}
     </div>
   )

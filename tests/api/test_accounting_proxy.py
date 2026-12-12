@@ -446,3 +446,24 @@ async def test_delete_is_superadmin_only_by_default(client, live, db_session, mo
     app.dependency_overrides.pop(get_current_user, None)
     assert allowed.status_code == 200, allowed.text
     assert seen[0].method == method.upper() and str(seen[0].url).endswith(service_path)
+
+
+async def test_receipt_redate_material_accountant_and_superadmin(client, live, db_session, monkeypatch):
+    """Решение владельца 2026-12-12: дату прихода переносят бухгалтер материалов и суперадмин."""
+    monkeypatch.setattr(settings, "ACCOUNTING_MODE", "live")
+    seen = _service(monkeypatch, lambda request: httpx.Response(200, json={"doc_id": 7, "doc_date": "2026-12-01"}))
+    body = {"doc_date": "2026-12-01", "reason": "дата накладной"}
+    await _act_as(db_session, '["manager", "engineer", "storekeeper"]', uid=702)
+    refused = await client.post("/api/v2/accounting/receipts/7/redate", json=body)
+    assert refused.status_code == 403 and seen == []
+    await _act_as(db_session, '["material_accountant"]', uid=703)
+    allowed = await client.post("/api/v2/accounting/receipts/7/redate", json=body)
+    assert allowed.status_code == 200, allowed.text
+    assert str(seen[0].url).endswith("/receipts/7/redate") and json.loads(seen[0].content) == body
+    assert (await client.post("/api/v2/accounting/receipts/7/redate",
+                              json={"doc_date": "2026-12-01", "reason": ""})).status_code == 422
+    monkeypatch.setattr(settings, "ADMIN_USER_IDS", [90000 + 704])
+    await _act_as(db_session, '["manager"]', uid=704)
+    superadmin = await client.post("/api/v2/accounting/receipts/7/redate", json=body)
+    app.dependency_overrides.pop(get_current_user, None)
+    assert superadmin.status_code == 200, superadmin.text
