@@ -266,6 +266,17 @@ def reverse_receipt(doc_id: PathId, body: ReasonIn, who: Actor = Depends(actor),
     return {**ReceiptOut.model_validate(reversal).model_dump(), "low_stock": low}
 
 
+class RedateIn(ReasonIn):
+    doc_date: date
+
+
+# Перенос даты прихода (решение владельца 2026-12-12). Право — в ядре (`accounting.receipts.redate`).
+@router.post("/receipts/{doc_id}/redate")
+def redate_receipt(doc_id: PathId, body: RedateIn, who: Actor = Depends(actor), db: Session = DB):
+    doc = receipts.redate_receipt(db, who, doc_id, body.doc_date, body.reason)
+    return {"doc_id": doc.id, "doc_date": doc.doc_date}
+
+
 @router.post("/issues/post")
 def post_issues(body: PostingIn, who: Actor = Depends(actor), db: Session = DB):
     return issues.post_issues(db, who, body.model_dump())

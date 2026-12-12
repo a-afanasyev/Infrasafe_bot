@@ -122,6 +122,11 @@ class ReasonIn(BaseModel):
     reason: str = Field(min_length=3, max_length=500)
 
 
+class RedateIn(ReasonIn):
+    """Перенос даты прихода: новая дата + причина (в журнал)."""
+    doc_date: date
+
+
 class ObjectIssueLineIn(BaseModel):
     material_id: Id
     qty: Decimal = Field(gt=0, le=Decimal("999999.999"))

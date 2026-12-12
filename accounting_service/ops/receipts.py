@@ -7,11 +7,11 @@
 from datetime import date, datetime, timezone
 from decimal import Decimal
 
-from sqlalchemy import select
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from accounting_service.core.fifo import ValidationError, parse_amount, parse_qty, to_stock_qty, unit_price
-from accounting_service.models import Batch, LedgerEntry, Material, ReceiptDoc, Supplier
+from accounting_service.models import Batch, Issue, IssueAllocation, LedgerEntry, Material, ReceiptDoc, Supplier
 from accounting_service.ops import purchases
 from accounting_service.ops.common import (
     Actor, OpError, add_entry, audit, check_op_date, is_period_open, lock_period, lock_warehouse, low_stock,
@@ -72,6 +72,48 @@ def post_receipt(db: Session, actor: Actor, data: dict) -> ReceiptDoc:
             add_entry(db, rule, op_date=op_date, amount=amount, source_type="receipt", source_id=batch.id,
                       material_id=material.id, warehouse_id=warehouse.id, supplier_id=doc.supplier_id)
     audit(db, actor, "receipt.posted", {"doc_id": doc.id, "lines": len(lines)})
+    return doc
+
+
+def redate_receipt(db: Session, actor: Actor, doc_id: int, new_date: date, reason: str) -> ReceiptDoc:
+    """Перенести приход на другую дату (решение владельца 2026-12-12): документ, его партии и
+    проводки — одной датой. Оба месяца открыты; не в будущем и не раньше запуска; если из
+    прихода уже выдавали — не позже первой такой выдачи (иначе выдали бы раньше, чем пришло)."""
+    reason = (reason or "").strip()
+    if not reason:
+        raise OpError("reason_required", "укажите причину переноса даты")
+    doc = db.get(ReceiptDoc, doc_id)
+    if doc is None:
+        raise OpError("not_found", "приход не найден", 404)
+    if doc.doc_type != "purchase":
+        raise OpError("inventory_document", "документ инвентаризации переносить нельзя — исправьте инвентаризацией", 409)
+    old_date = doc.doc_date
+    if new_date == old_date:
+        return doc
+    check_op_date(new_date)
+    for day in sorted({old_date, new_date}):  # порядок блокировок: месяцы по возрастанию
+        lock_period(db, day)
+    lock_warehouse(db, doc.warehouse_id)
+    reversed_ = db.execute(select(ReceiptDoc.id).where(ReceiptDoc.reversal_of_doc_id == doc_id)).first()
+    if doc.reversal_of_doc_id is not None or reversed_:
+        raise OpError("receipt_reversed", "сторнированный приход и само сторно не переносятся", 409)
+    batches = list(db.execute(select(Batch).where(Batch.receipt_doc_id == doc_id)
+                              .order_by(Batch.material_id, Batch.op_date, Batch.id).with_for_update()).scalars())
+    batch_ids = [b.id for b in batches]
+    first_issue = batch_ids and db.scalar(select(func.min(Issue.op_date)).join(
+        IssueAllocation, IssueAllocation.issue_id == Issue.id).where(IssueAllocation.batch_id.in_(batch_ids)))
+    if first_issue and new_date > first_issue:
+        raise OpError("receipt_used_earlier", f"из прихода выдавали {first_issue:%d.%m.%Y} — "
+                      "переносить можно не позже этой даты", 409, {"first_issue": first_issue.isoformat()})
+    doc.doc_date = new_date
+    for batch in batches:
+        batch.op_date = new_date
+    if batch_ids:
+        db.execute(update(LedgerEntry).where(LedgerEntry.source_type == "receipt", LedgerEntry.source_id.in_(batch_ids))
+                   .values(op_date=new_date))
+    audit(db, actor, "receipt.redated", {"doc_id": doc.id, "from": old_date.isoformat(), "to": new_date.isoformat(),
+                                         "reason": reason})
+    db.flush()
     return doc
 
 

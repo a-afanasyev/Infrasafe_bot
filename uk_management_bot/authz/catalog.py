@@ -187,6 +187,9 @@ _ACTIONS: tuple[Action, ...] = (
     _action("accounting.catalog.manage", {_EN, _M, _MA}, "Учёт материалов: справочник материалов и поставщиков",
             approved_only=True),
     _action("accounting.receipts.post", {_SK, _EN, _M, _MA}, "Учёт материалов: приход", approved_only=True),
+    # Решение владельца 2026-12-12: перенос даты прихода — бухгалтер материалов и суперадмин.
+    _action("accounting.receipts.redate", {_MA}, "Учёт материалов: перенос даты прихода",
+            approved_only=True, superadmin_bypass=True),
     _action("accounting.purchases.manage", {_EN}, "Учёт материалов: закупки", approved_only=True),
     _action("accounting.purchases.approve", {_M}, "Учёт материалов: утверждение закупок", approved_only=True),
     _action("accounting.issues.object", {_EN, _M, _MA}, "Учёт материалов: списание без заявки",

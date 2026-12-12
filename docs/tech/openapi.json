@@ -12205,6 +12205,28 @@
         "title": "RecentProblemsOut",
         "type": "object"
       },
+      "RedateIn": {
+        "description": "Перенос даты прихода: новая дата + причина (в журнал).",
+        "properties": {
+          "doc_date": {
+            "format": "date",
+            "title": "Doc Date",
+            "type": "string"
+          },
+          "reason": {
+            "maxLength": 500,
+            "minLength": 3,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason",
+          "doc_date"
+        ],
+        "title": "RedateIn",
+        "type": "object"
+      },
       "RefreshRequestOptional": {
         "description": "Refresh body is optional now — Web SPA uses cookie, TWA uses body (deprecated).",
         "properties": {
@@ -19813,6 +19835,63 @@
           }
         ],
         "summary": "Delete Receipt",
+        "tags": [
+          "accounting"
+        ]
+      }
+    },
+    "/api/v2/accounting/receipts/{doc_id}/redate": {
+      "post": {
+        "operationId": "redate_receipt_api_v2_accounting_receipts__doc_id__redate_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "doc_id",
+            "required": true,
+            "schema": {
+              "exclusiveMaximum": 2147483648,
+              "exclusiveMinimum": 0,
+              "title": "Doc Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RedateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Redate Receipt",
         "tags": [
           "accounting"
         ]

@@ -2848,6 +2848,13 @@
     "_require_enabled"
    ]
   },
+  "POST /api/v2/accounting/receipts/{doc_id}/redate": {
+   "auth": "roles",
+   "allow": [],
+   "deps": [
+    "_require_enabled"
+   ]
+  },
   "POST /api/v2/accounting/receipts/{doc_id}/reverse": {
    "auth": "roles",
    "allow": [

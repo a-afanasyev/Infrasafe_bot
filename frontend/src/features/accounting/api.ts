@@ -67,6 +67,21 @@ export interface Supplier {
   is_active: boolean
 }
 
+/** Перенос даты прихода (`accounting.receipts.redate`): документ, партии и проводки — одной датой. */
+export function useReceiptRedate() {
+  const { t } = useTranslation()
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, doc_date, reason }: { id: number; doc_date: string; reason: string }) =>
+      accountingHttp().post(`${ACCOUNTING_BASE}/receipts/${id}/redate`, { doc_date, reason }).then((r) => r.data),
+    onSuccess: () => {
+      toast.success(t('accounting.redate.done'))
+      void queryClient.invalidateQueries({ queryKey: ['accounting'] })
+    },
+    onError: (err) => toast.error(accountingError(err, t('accounting.errors.generic'), t)),
+  })
+}
+
 /** Правка записи справочника: PUT только заданных полей (`exclude_unset` в ядре и сервисе). */
 export function useCatalogUpdate() {
   const { t } = useTranslation()

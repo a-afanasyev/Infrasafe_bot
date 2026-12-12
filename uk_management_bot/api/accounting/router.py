@@ -29,7 +29,7 @@ from fastapi.responses import Response
 
 from uk_management_bot.api.accounting.schemas import (
     Account, AccountingStatusOut, CategoryIn, FactsIn, InventoryPostIn, MaterialIn, MaterialPublic, ObjectIssueIn,
-    ExportIn, MonthIn, RequestCardOut, PostingRuleIn, PurchaseIn, ReasonIn, ReceiptIn, ReopenIn,
+    ExportIn, MonthIn, RequestCardOut, PostingRuleIn, PurchaseIn, ReasonIn, ReceiptIn, RedateIn, ReopenIn,
     RequestNeedOut, ResolveIn, SupplierIn, UnresolvedOut, WasteDecisionIn, WasteOut,
 )
 from uk_management_bot.api.requests.materials import MaterialLinePublic
@@ -238,6 +238,15 @@ async def reverse_receipt(body: ReasonIn, doc_id: PathId,
                           user: User = Depends(require_action("accounting.issues.reverse"))):
     _require_live()
     return await service_request("POST", f"/receipts/{doc_id}/reverse", user, json=body.model_dump())
+
+
+# Перенос даты прихода (решение владельца 2026-12-12): бухгалтер материалов и суперадмин;
+# правила учёта (открытые месяцы, не позже первой выдачи) проверяет сервис.
+@router.post("/receipts/{doc_id}/redate")
+async def redate_receipt(body: RedateIn, doc_id: PathId,
+                         user: User = Depends(require_action("accounting.receipts.redate"))):
+    _require_live()
+    return await service_request("POST", f"/receipts/{doc_id}/redate", user, json=body.model_dump(mode="json"))
 
 
 @router.post("/issues/{issue_id}/reverse")

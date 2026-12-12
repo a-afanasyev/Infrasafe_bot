@@ -4,8 +4,9 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import LoadingSpinner from '../../components/shared/LoadingSpinner'
 import {
-  fmtNumber, useAccountingDelete, useFormIssues, useFormReceipts, type DeletableDocument,
+  fmtNumber, useAccountingDelete, useFormIssues, useFormReceipts, useReceiptRedate, type DeletableDocument,
 } from '../../features/accounting/api'
+import { todayInDisplayTz } from '../../utils/timezone'
 
 const cell = 'px-3 py-2 text-sm text-text-primary'
 /** Как `DELETABLE_ISSUES` сервиса: недостачу инвентаризации правят инвентаризацией. */
@@ -18,13 +19,52 @@ const monthRange = (month: string) => {
 }
 const ruDate = (iso: string) => iso.split('-').reverse().join('.')
 
-interface PendingDelete { kind: DeletableDocument; id: number }
+/** Открытый встроенный редактор — один на вкладку: удаление документа или перенос даты прихода. */
+interface PendingDelete { kind: DeletableDocument | 'redate'; id: number }
 
 interface DeleteCellProps {
   kind: DeletableDocument
   id: number
   pending: PendingDelete | null
   onPending: (value: PendingDelete | null) => void
+}
+
+interface RedateCellProps {
+  id: number
+  date: string
+  pending: PendingDelete | null
+  onPending: (value: PendingDelete | null) => void
+}
+
+/** «Изменить дату» → дата и причина в той же ячейке. Правила (открытые месяцы, не позже первой
+ *  выдачи из прихода) проверяет сервис — отказ приходит понятным текстом. */
+function RedateCell({ id, date, pending, onPending }: RedateCellProps) {
+  const { t } = useTranslation()
+  const redate = useReceiptRedate()
+  const [value, setValue] = useState(date)
+  const [reason, setReason] = useState('')
+  const today = todayInDisplayTz()
+  if (!(pending?.kind === 'redate' && pending.id === id)) {
+    return (
+      <Button size="sm" variant="outline" onClick={() => { setValue(date); setReason(''); onPending({ kind: 'redate', id }) }}>
+        {t('accounting.redate.button')}
+      </Button>
+    )
+  }
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <Input type="date" aria-label={t('accounting.redate.date')} className="w-40" max={today}
+        value={value} onChange={(e) => setValue(e.target.value)} />
+      <Input aria-label={t('accounting.redate.reason')} placeholder={t('accounting.redate.reason')} className="w-48"
+        value={reason} onChange={(e) => setReason(e.target.value)} />
+      <Button size="sm" aria-label={t('accounting.redate.confirm')}
+        disabled={!value || value > today || value === date || reason.trim().length < 3 || redate.isPending}
+        onClick={() => redate.mutate({ id, doc_date: value, reason: reason.trim() }, { onSuccess: () => onPending(null) })}>
+        {t('accounting.redate.save')}
+      </Button>
+      <Button size="sm" variant="ghost" onClick={() => onPending(null)}>{t('common.cancel')}</Button>
+    </div>
+  )
 }
 
 /** «Удалить» → в той же ячейке причина и подтверждение: без причины не удаляется. */
@@ -54,10 +94,10 @@ function DeleteCell({ kind, id, pending, onPending }: DeleteCellProps) {
   )
 }
 
-/** Документы месяца с удалением (суперадмин, решение владельца 2026-12-12). Сторно не
- *  удаляется — только исходный документ, и то, если сервис разрешит (открытый месяц,
- *  приход не тронут, выдача не сторнирована): отказ приходит понятным текстом. */
-export default function DocumentsTab() {
+/** Документы месяца (решения владельца 2026-12-12): удаление — суперадмин (`accounting.records.delete`),
+ *  перенос даты прихода — бухгалтер материалов и суперадмин (`accounting.receipts.redate`). Сторно не
+ *  удаляется и не переносится; остальные правила проверяет сервис — отказ приходит понятным текстом. */
+export default function DocumentsTab({ canDelete, canRedate }: { canDelete: boolean; canRedate: boolean }) {
   const { t } = useTranslation()
   const [month, setMonth] = useState(() => new Date().toLocaleDateString('sv-SE').slice(0, 7))
   const [pending, setPending] = useState<PendingDelete | null>(null)
@@ -67,7 +107,8 @@ export default function DocumentsTab() {
 
   return (
     <div className="flex flex-col gap-5">
-      <p className="text-sm text-text-secondary">{t('accounting.delete.hint')}</p>
+      {canDelete && <p className="text-sm text-text-secondary">{t('accounting.delete.hint')}</p>}
+      {canRedate && <p className="text-sm text-text-secondary">{t('accounting.redate.hint')}</p>}
       <label className="flex items-center gap-2 text-sm text-text-secondary">
         {t('accounting.delete.month')}
         <Input type="month" className="w-44" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} />
@@ -96,9 +137,12 @@ export default function DocumentsTab() {
                       <td className={cell}>{r.supplier || '—'}</td>
                       <td className={cell}>{fmtNumber(r.amount)}</td>
                       <td className={cell}>
-                        {r.reversal_of_doc_id === null
-                          ? <DeleteCell kind="receipts" id={r.doc_id} pending={pending} onPending={setPending} />
-                          : <span className="text-text-secondary">{t('accounting.delete.reversal')}</span>}
+                        {r.reversal_of_doc_id === null ? (
+                          <div className="flex flex-wrap gap-2">
+                            {canRedate && <RedateCell id={r.doc_id} date={r.doc_date} pending={pending} onPending={setPending} />}
+                            {canDelete && <DeleteCell kind="receipts" id={r.doc_id} pending={pending} onPending={setPending} />}
+                          </div>
+                        ) : <span className="text-text-secondary">{t('accounting.delete.reversal')}</span>}
                       </td>
                     </tr>
                   ))}
@@ -106,7 +150,7 @@ export default function DocumentsTab() {
               </table>
             </div>
           </section>
-          <section className="flex flex-col gap-2">
+          {canDelete && <section className="flex flex-col gap-2">
             <h2 id="docs-issues" className="font-semibold text-text-primary">{t('accounting.delete.issues')}</h2>
             <div className="overflow-x-auto">
               <table aria-labelledby="docs-issues" className="w-full border border-border rounded-lg">
@@ -138,7 +182,7 @@ export default function DocumentsTab() {
                 </tbody>
               </table>
             </div>
-          </section>
+          </section>}
         </>
       )}
     </div>

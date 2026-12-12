@@ -448,6 +448,8 @@ STAFF_WIDE_ACTIONS = frozenset({
     "accounting.periods.close",
     # Удаление ошибочных записей учёта (2026-12-12): те же книги площадки, по умолчанию — суперадмин.
     "accounting.records.delete",
+    # Перенос даты прихода (2026-12-12): документ склада площадки, владельца-жителя нет.
+    "accounting.receipts.redate",
 })
 
 
