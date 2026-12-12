@@ -10,8 +10,9 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
   accountingError, fmtNumber, inTwa, isDecimal, normalizeDecimal, uploadAttachment, useAccountingStatus, useAccountingWrite, useCategories, useMaterials,
-  usePurchases, useStock, useSuppliers, type Material,
+  useAccountingDelete, usePurchases, useStock, useSuppliers, type DeletableCatalog, type Material,
 } from '../../features/accounting/api'
+import ConfirmDialog from '../../components/shared/ConfirmDialog'
 import UnresolvedTab from './UnresolvedTab'
 import WasteTab from './WasteTab'
 import ObjectIssueTab from './ObjectIssueTab'
@@ -20,14 +21,15 @@ import InventoryTab from './InventoryTab'
 import LedgerTab from './LedgerTab'
 import FormsTab from './FormsTab'
 import ReportsTab from './ReportsTab'
+import DocumentsTab from './DocumentsTab'
 
 type Tab = 'stock' | 'catalog' | 'receipt' | 'purchases' | 'inventory' | 'unresolved' | 'object' | 'waste' | 'ledger' | 'forms'
-  | 'reports'
+  | 'reports' | 'documents'
 /** Группы вкладок: склад отдельно, движения, справочники, отчёты. Подпись группы —
  *  `accounting.tabGroups.<key>`; у «Склада» подписи нет (дублировала бы вкладку). */
 const TAB_GROUPS: { key: string; caption: boolean; tabs: Tab[] }[] = [
   { key: 'stock', caption: false, tabs: ['stock'] },
-  { key: 'movements', caption: true, tabs: ['receipt', 'purchases', 'object', 'unresolved', 'waste', 'inventory'] },
+  { key: 'movements', caption: true, tabs: ['receipt', 'purchases', 'object', 'unresolved', 'waste', 'inventory', 'documents'] },
   { key: 'catalogs', caption: true, tabs: ['catalog'] },
   { key: 'reports', caption: true, tabs: ['reports', 'ledger', 'forms'] },
 ]
@@ -57,6 +59,8 @@ export default function AccountingPage({ actions: given }: { actions?: string[] 
   const canUnlock = hasAction(actions, 'accounting.inventory.unlock')
   const canPostInventory = hasAction(actions, 'accounting.inventory.post')
   const canReports = hasAction(actions, 'accounting.reports.read')
+  // Удаление ошибочных записей: по умолчанию только суперадмин (решение владельца 2026-12-12).
+  const canDelete = hasAction(actions, 'accounting.records.delete')
   const [tab, setTab] = useState<Tab>(canStock ? 'stock' : 'catalog')
 
   if (status.isLoading) return <LoadingSpinner />
@@ -75,6 +79,7 @@ export default function AccountingPage({ actions: given }: { actions?: string[] 
       ...(canReports && !inTwa() ? ['reports' as const] : []),
       ...(canReports && status.data.ledger ? ['ledger' as const] : []),
       ...(canStock && !inTwa() ? ['forms' as const] : []),  // печать — из браузера дашборда
+      ...(canDelete && !inTwa() ? ['documents' as const] : []),
     ] : []),
   ]
 
@@ -105,7 +110,7 @@ export default function AccountingPage({ actions: given }: { actions?: string[] 
         })}
       </div>
       {tab === 'stock' && canStock && <StockTab />}
-      {tab === 'catalog' && <CatalogTab canEdit={canCatalog} />}
+      {tab === 'catalog' && <CatalogTab canEdit={canCatalog} canDelete={canDelete} />}
       {tab === 'receipt' && canReceipt && live && <ReceiptTab />}
       {tab === 'purchases' && canStock && live && <PurchasesTab canManage={canPurchase} canApprove={canApprove} />}
       {tab === 'inventory' && canStock && live && <InventoryTab canManage={canInventory} canPost={canPostInventory} canUnlock={canUnlock} />}
@@ -119,6 +124,7 @@ export default function AccountingPage({ actions: given }: { actions?: string[] 
       )}
       {tab === 'forms' && canStock && live && <FormsTab />}
       {tab === 'reports' && canReports && live && <ReportsTab />}
+      {tab === 'documents' && canDelete && live && <DocumentsTab />}
     </div>
   )
 }
@@ -164,25 +170,45 @@ interface CatalogTableProps {
   labelledBy: string
   headers: string[]
   rows: [number, string[]][]
+  /** id скрытых записей (были движения — удаление их скрыло). */
+  hidden?: Set<number>
+  /** Есть — последний столбец с «Удалить» (право `accounting.records.delete`). */
+  onDelete?: (id: number) => void
 }
 
 /** Таблица справочника: заголовки + строки; пусто — одна строка «Нет записей». */
-function CatalogTable({ labelledBy, headers, rows }: CatalogTableProps) {
+function CatalogTable({ labelledBy, headers, rows, hidden, onDelete }: CatalogTableProps) {
   const { t } = useTranslation()
+  const columns = headers.length + (onDelete ? 1 : 0)
   return (
     <div className="overflow-x-auto">
       <table aria-labelledby={labelledBy} className="w-full border border-border rounded-lg">
         <thead><tr className="bg-surface-secondary text-left">
           {headers.map((h) => <th key={h} className={cell}>{h}</th>)}
+          {onDelete && <th className={cell} />}
         </tr></thead>
         <tbody>
           {rows.length === 0 ? (
             <tr className="border-t border-border">
-              <td className={`${cell} text-text-secondary`} colSpan={headers.length}>{t('accounting.catalogTable.empty')}</td>
+              <td className={`${cell} text-text-secondary`} colSpan={columns}>{t('accounting.catalogTable.empty')}</td>
             </tr>
           ) : rows.map(([id, cells]) => (
-            <tr key={id} className="border-t border-border">
-              {cells.map((value, i) => <td key={i} className={cell}>{value}</td>)}
+            <tr key={id} className={`border-t border-border ${hidden?.has(id) ? 'opacity-60' : ''}`}>
+              {cells.map((value, i) => (
+                <td key={i} className={cell}>
+                  {value}
+                  {i === 0 && hidden?.has(id) && (
+                    <span className="ml-2 text-xs text-text-secondary">{t('accounting.delete.hiddenMark')}</span>
+                  )}
+                </td>
+              ))}
+              {onDelete && (
+                <td className={cell}>
+                  {!hidden?.has(id) && (
+                    <Button size="sm" variant="outline" onClick={() => onDelete(id)}>{t('accounting.delete.button')}</Button>
+                  )}
+                </td>
+              )}
             </tr>
           ))}
         </tbody>
@@ -191,7 +217,7 @@ function CatalogTable({ labelledBy, headers, rows }: CatalogTableProps) {
   )
 }
 
-function CatalogTab({ canEdit }: { canEdit: boolean }) {
+function CatalogTab({ canEdit, canDelete }: { canEdit: boolean; canDelete: boolean }) {
   const { t } = useTranslation()
   const categories = useCategories()
   const materials = useMaterials()
@@ -202,6 +228,11 @@ function CatalogTab({ canEdit }: { canEdit: boolean }) {
   const [category, setCategory] = useState('')
   const [material, setMaterial] = useState({ name: '', unit: 'шт', category_id: '', is_integer: true })
   const [supplier, setSupplier] = useState('')
+  const remove = useAccountingDelete()
+  const [toDelete, setToDelete] = useState<{ kind: DeletableCatalog; id: number; name: string } | null>(null)
+  const deleter = (kind: DeletableCatalog, rows: { id: number; name: string }[] | undefined) => canDelete
+    ? (id: number) => setToDelete({ kind, id, name: rows?.find((r) => r.id === id)?.name ?? '' })
+    : undefined
 
   if (categories.isLoading || materials.isLoading || suppliers.isLoading) return <LoadingSpinner />
   const categoryName = new Map((categories.data ?? []).map((c) => [c.id, c.name]))
@@ -211,7 +242,8 @@ function CatalogTab({ canEdit }: { canEdit: boolean }) {
     <div className="grid gap-6 lg:grid-cols-2">
       <section className="flex flex-col gap-3 lg:col-span-2">
         <h2 id="catalog-materials" className="font-semibold text-text-primary">{t('accounting.materials')}</h2>
-        <CatalogTable labelledBy="catalog-materials"
+        <CatalogTable labelledBy="catalog-materials" onDelete={deleter('materials', materials.data)}
+          hidden={new Set((materials.data ?? []).filter((m) => !m.is_active).map((m) => m.id))}
           headers={[t('accounting.material'), t('accounting.unit'), t('accounting.category'),
             t('accounting.isInteger'), t('accounting.catalogTable.minStock')]}
           rows={(materials.data ?? []).map((m) => [m.id, [m.name, m.unit, categoryName.get(m.category_id) ?? '—',
@@ -244,7 +276,7 @@ function CatalogTab({ canEdit }: { canEdit: boolean }) {
       </section>
       <section className="flex flex-col gap-3">
         <h2 id="catalog-categories" className="font-semibold text-text-primary">{t('accounting.categories')}</h2>
-        <CatalogTable labelledBy="catalog-categories"
+        <CatalogTable labelledBy="catalog-categories" onDelete={deleter('categories', categories.data)}
           headers={[t('accounting.category'), t('accounting.catalogTable.account'), t('accounting.catalogTable.materialsCount')]}
           rows={(categories.data ?? []).map((c) => [c.id, [c.name, c.account_code || '—', String(perCategory.get(c.id) ?? 0)]])} />
         {canEdit && (
@@ -260,7 +292,8 @@ function CatalogTab({ canEdit }: { canEdit: boolean }) {
       </section>
       <section className="flex flex-col gap-3">
         <h2 id="catalog-suppliers" className="font-semibold text-text-primary">{t('accounting.suppliers')}</h2>
-        <CatalogTable labelledBy="catalog-suppliers"
+        <CatalogTable labelledBy="catalog-suppliers" onDelete={deleter('suppliers', suppliers.data)}
+          hidden={new Set((suppliers.data ?? []).filter((s) => !s.is_active).map((s) => s.id))}
           headers={[t('accounting.supplier'), t('accounting.catalogTable.inn')]}
           rows={(suppliers.data ?? []).map((s) => [s.id, [s.name, s.inn || '—']])} />
         {canEdit && (
@@ -274,6 +307,11 @@ function CatalogTab({ canEdit }: { canEdit: boolean }) {
           </form>
         )}
       </section>
+      <ConfirmDialog open={toDelete !== null} onOpenChange={(open) => { if (!open) setToDelete(null) }}
+        title={t('accounting.delete.catalogTitle')}
+        description={t('accounting.delete.catalogText', { name: toDelete?.name ?? '' })}
+        confirmLabel={t('accounting.delete.catalogConfirm')} variant="danger" loading={remove.isPending}
+        onConfirm={() => { if (toDelete) remove.mutate({ kind: toDelete.kind, id: toDelete.id }) }} />
     </div>
   )
 }

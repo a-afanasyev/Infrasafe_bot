@@ -104,6 +104,42 @@ describe('Учётная панель', () => {
     expect(within(table('Поставщики')).getByRole('row', { name: 'ООО Свет —' })).toBeInTheDocument()
   })
 
+  it('удаление записей: вкладка «Документы» и кнопки справочника — только с правом', async () => {
+    mock()
+    render(<AccountingPage />)
+    await screen.findByRole('tab', { name: 'Склад' })
+    expect(screen.queryByRole('tab', { name: 'Документы' })).toBeNull()
+    fireEvent.click(screen.getByRole('tab', { name: 'Справочник' }))
+    await screen.findByRole('table', { name: 'Материалы' })
+    expect(screen.queryByRole('button', { name: /Удалить/ })).toBeNull()
+  })
+
+  it('суперадмин удаляет запись справочника после подтверждения; скрытые помечены', async () => {
+    useAuthStore.setState({
+      user: { id: 1, roles: ['material_accountant'], actions: [...actionsFor(['material_accountant']), 'accounting.records.delete'] },
+      isAuthenticated: true, hydrating: false,
+    })
+    mock()
+    const deleted: string[] = []
+    server.use(
+      http.get('*/api/v2/accounting/materials', () => HttpResponse.json([MATERIAL, { ...MATERIAL, id: 6, name: 'Старый кран', is_active: false }])),
+      http.delete('*/api/v2/accounting/:kind/:id', ({ params }) => {
+        deleted.push(`${params.kind}/${params.id}`)
+        return HttpResponse.json({ result: 'deleted' })
+      }),
+    )
+    const user = userEvent.setup()
+    render(<AccountingPage />)
+    const movements = await screen.findByRole('tablist', { name: 'Приход и расход' })
+    expect(within(movements).getByRole('tab', { name: 'Документы' })).toBeInTheDocument()
+    await user.click(screen.getByRole('tab', { name: 'Справочник' }))
+    const materials = await screen.findByRole('table', { name: 'Материалы' })
+    expect(within(materials).getByText(/скрыт/)).toBeInTheDocument()
+    await user.click(within(within(materials).getByRole('row', { name: /^Кабель/ })).getByRole('button', { name: 'Удалить' }))
+    await user.click(await screen.findByRole('button', { name: 'Удалить запись' }))
+    await waitFor(() => expect(deleted).toEqual(['materials/5']))
+  })
+
   it('режим подготовки — вкладки «Приход» нет', async () => {
     mock('prepare')
     render(<AccountingPage />)

@@ -414,3 +414,35 @@ async def test_request_issues_validates_number(client, live, db_session, monkeyp
     good = await client.get("/api/v2/accounting/requests/261028-004/issues")
     app.dependency_overrides.pop(get_current_user, None)
     assert (bad.status_code, good.status_code, len(seen)) == (422, 200, 1)
+
+
+DELETE_ROUTES = [
+    ("post", "/issues/7/delete", {"reason": "ошибка ввода"}, "/issues/7/delete"),
+    ("post", "/receipts/7/delete", {"reason": "ошибка ввода"}, "/receipts/7/delete"),
+    ("delete", "/materials/7", None, "/materials/7"),
+    ("delete", "/categories/7", None, "/categories/7"),
+    ("delete", "/suppliers/7", None, "/suppliers/7"),
+]
+
+
+async def _call(client, method, path, body):
+    if method == "delete":
+        return await client.delete(f"/api/v2/accounting{path}")
+    return await client.post(f"/api/v2/accounting{path}", json=body)
+
+
+@pytest.mark.parametrize("method,path,body,service_path", DELETE_ROUTES)
+async def test_delete_is_superadmin_only_by_default(client, live, db_session, monkeypatch, method, path, body,
+                                                    service_path):
+    """Решение владельца 2026-12-12: удалять записи учёта по умолчанию может только суперадмин."""
+    monkeypatch.setattr(settings, "ACCOUNTING_MODE", "live")
+    seen = _service(monkeypatch, lambda request: httpx.Response(200, json={"deleted": True}))
+    await _act_as(db_session, '["manager", "material_accountant", "engineer"]', uid=701)
+    refused = await _call(client, method, path, body)
+    assert refused.status_code == 403 and seen == []
+
+    monkeypatch.setattr(settings, "ADMIN_USER_IDS", [90000 + 701])
+    allowed = await _call(client, method, path, body)
+    app.dependency_overrides.pop(get_current_user, None)
+    assert allowed.status_code == 200, allowed.text
+    assert seen[0].method == method.upper() and str(seen[0].url).endswith(service_path)
