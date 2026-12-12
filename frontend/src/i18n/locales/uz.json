@@ -5275,10 +5275,22 @@
     "skuAuto": "Artikul (avto)",
     "skuPrefix": "Prefiks",
     "skuPrefixHint": "Lotincha prefiks, masalan EL",
-    "skuPrefixChange": "Toifa prefiksi",
-    "skuPrefixCategory": "Prefiks uchun toifa",
-    "skuPrefixNew": "Yangi prefiks",
-    "skuPrefixSave": "Prefiksni o'zgartirish",
+    "edit": {
+      "button": "O'zgartirish",
+      "save": "Saqlash",
+      "active": "Tanlovda ko'rsatish (belgi olinsa — yozuv yashiriladi)",
+      "contacts": "Kontaktlar",
+      "title": {
+        "materials": "Ma'lumotnoma pozitsiyasi",
+        "categories": "Toifa",
+        "suppliers": "Yetkazib beruvchi"
+      },
+      "hint": {
+        "materials": "Bo'sh artikul berilganini o'zgartirmaydi. Pozitsiya bo'yicha harakatlar bo'lgan bo'lsa, birlik va «Donali»ni o'zgartirib bo'lmaydi.",
+        "categories": "Prefiksni o'zgartirish toifaning berilgan artikullarini shu raqamlar bilan qayta nomlaydi (K1-0007 → EL-0007). Bo'sh — K<toifa raqami> prefiksi.",
+        "suppliers": "STIR — 9–14 raqam yoki bo'sh."
+      }
+    },
     "labels": {
       "title": "Yorliqlar",
       "printer": "Printer",

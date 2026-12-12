@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
   accountingError, fmtNumber, inTwa, isDecimal, normalizeDecimal, uploadAttachment, useAccountingStatus, useAccountingWrite, useCategories, useMaterials,
-  materialLabel, useAccountingDelete, usePurchases, useStock, useSuppliers, type DeletableCatalog, type Material,
+  manualSku, materialLabel, useAccountingDelete, usePurchases, useStock, useSuppliers, type DeletableCatalog, type Material,
 } from '../../features/accounting/api'
 import ConfirmDialog from '../../components/shared/ConfirmDialog'
 import UnresolvedTab from './UnresolvedTab'
@@ -23,6 +23,7 @@ import FormsTab from './FormsTab'
 import ReportsTab from './ReportsTab'
 import DocumentsTab from './DocumentsTab'
 import LabelsTab from './LabelsTab'
+import CatalogEditDialog, { type CatalogEditTarget } from './CatalogEditDialog'
 
 type Tab = 'stock' | 'catalog' | 'receipt' | 'purchases' | 'inventory' | 'unresolved' | 'object' | 'waste' | 'ledger' | 'forms'
   | 'reports' | 'documents' | 'labels'
@@ -179,20 +180,23 @@ interface CatalogTableProps {
   rows: [number, string[]][]
   /** id скрытых записей (были движения — удаление их скрыло). */
   hidden?: Set<number>
-  /** Есть — последний столбец с «Удалить» (право `accounting.records.delete`). */
+  /** Есть — «Удалить» в столбце действий (право `accounting.records.delete`). */
   onDelete?: (id: number) => void
+  /** Есть — «Изменить» в столбце действий (право `accounting.catalog.manage`); скрытую тоже — вернуть в выбор. */
+  onEdit?: (id: number) => void
 }
 
 /** Таблица справочника: заголовки + строки; пусто — одна строка «Нет записей». */
-function CatalogTable({ labelledBy, headers, rows, hidden, onDelete }: CatalogTableProps) {
+function CatalogTable({ labelledBy, headers, rows, hidden, onDelete, onEdit }: CatalogTableProps) {
   const { t } = useTranslation()
-  const columns = headers.length + (onDelete ? 1 : 0)
+  const actions = Boolean(onDelete || onEdit)
+  const columns = headers.length + (actions ? 1 : 0)
   return (
     <div className="overflow-x-auto">
       <table aria-labelledby={labelledBy} className="w-full border border-border rounded-lg">
         <thead><tr className="bg-surface-secondary text-left">
           {headers.map((h) => <th key={h} className={cell}>{h}</th>)}
-          {onDelete && <th className={cell} />}
+          {actions && <th className={cell} />}
         </tr></thead>
         <tbody>
           {rows.length === 0 ? (
@@ -209,11 +213,16 @@ function CatalogTable({ labelledBy, headers, rows, hidden, onDelete }: CatalogTa
                   )}
                 </td>
               ))}
-              {onDelete && (
+              {actions && (
                 <td className={cell}>
-                  {!hidden?.has(id) && (
-                    <Button size="sm" variant="outline" onClick={() => onDelete(id)}>{t('accounting.delete.button')}</Button>
-                  )}
+                  <div className="flex flex-wrap gap-2">
+                    {onEdit && (
+                      <Button size="sm" variant="outline" onClick={() => onEdit(id)}>{t('accounting.edit.button')}</Button>
+                    )}
+                    {onDelete && !hidden?.has(id) && (
+                      <Button size="sm" variant="outline" onClick={() => onDelete(id)}>{t('accounting.delete.button')}</Button>
+                    )}
+                  </div>
                 </td>
               )}
             </tr>
@@ -232,10 +241,14 @@ function CatalogTab({ canEdit, canDelete }: { canEdit: boolean; canDelete: boole
   const addCategory = useAccountingWrite<{ name: string; prefix?: string }>('post', () => '/categories', 'accounting.saved')
   const addMaterial = useAccountingWrite<Partial<Material>>('post', () => '/materials', 'accounting.saved')
   const addSupplier = useAccountingWrite<{ name: string; inn?: string }>('post', () => '/suppliers', 'accounting.saved')
-  const setPrefix = useAccountingWrite<{ id: number; name: string; prefix: string }>(
-    'put', (b) => `/categories/${b.id}`, 'accounting.saved')
   const [category, setCategory] = useState({ name: '', prefix: '' })
-  const [prefixEdit, setPrefixEdit] = useState({ id: '', prefix: '' })
+  const [editing, setEditing] = useState<CatalogEditTarget | null>(null)
+  /** «Изменить» — только с правом на справочник; строка ищется в загруженном списке. */
+  const editor = (kind: CatalogEditTarget['kind'], rows: { id: number }[] | undefined) =>
+    canEdit ? (id: number) => {
+      const row = rows?.find((r) => r.id === id)
+      if (row) setEditing({ kind, row } as CatalogEditTarget)
+    } : undefined
   const [material, setMaterial] = useState({ name: '', sku: '', unit: 'шт', category_id: '', is_integer: true })
   const [supplier, setSupplier] = useState('')
   const remove = useAccountingDelete()
@@ -253,6 +266,7 @@ function CatalogTab({ canEdit, canDelete }: { canEdit: boolean; canDelete: boole
       <section className="flex flex-col gap-3 lg:col-span-2">
         <h2 id="catalog-materials" className="font-semibold text-text-primary">{t('accounting.materials')}</h2>
         <CatalogTable labelledBy="catalog-materials" onDelete={deleter('materials', materials.data)}
+          onEdit={editor('materials', materials.data)}
           hidden={new Set((materials.data ?? []).filter((m) => !m.is_active).map((m) => m.id))}
           headers={[t('accounting.sku'), t('accounting.material'), t('accounting.unit'), t('accounting.category'),
             t('accounting.isInteger'), t('accounting.catalogTable.minStock')]}
@@ -265,7 +279,7 @@ function CatalogTab({ canEdit, canDelete }: { canEdit: boolean; canDelete: boole
               { onSuccess: () => setMaterial((m) => ({ ...m, name: '', sku: '' })) })
           }}>
             <Input aria-label={t('accounting.sku')} placeholder={t('accounting.skuAuto')} className="w-32"
-              value={material.sku} onChange={(e) => setMaterial({ ...material, sku: e.target.value })} />
+              value={material.sku} onChange={(e) => setMaterial({ ...material, sku: manualSku(e.target.value) })} />
             <Input aria-label={t('accounting.material')} placeholder={t('accounting.material')} className="flex-1 min-w-40"
               value={material.name} onChange={(e) => setMaterial({ ...material, name: e.target.value })} />
             <Input aria-label={t('accounting.unit')} className="w-20" value={material.unit}
@@ -289,6 +303,7 @@ function CatalogTab({ canEdit, canDelete }: { canEdit: boolean; canDelete: boole
       <section className="flex flex-col gap-3">
         <h2 id="catalog-categories" className="font-semibold text-text-primary">{t('accounting.categories')}</h2>
         <CatalogTable labelledBy="catalog-categories" onDelete={deleter('categories', categories.data)}
+          onEdit={editor('categories', categories.data)}
           headers={[t('accounting.category'), t('accounting.skuPrefix'), t('accounting.catalogTable.account'),
             t('accounting.catalogTable.materialsCount')]}
           rows={(categories.data ?? []).map((c) => [c.id, [c.name, c.prefix ?? `K${c.id}`, c.account_code || '—',
@@ -307,31 +322,11 @@ function CatalogTab({ canEdit, canDelete }: { canEdit: boolean; canDelete: boole
             <Button size="sm" type="submit" disabled={!category.name.trim() || addCategory.isPending}>{t('accounting.add')}</Button>
           </form>
         )}
-        {canEdit && (categories.data ?? []).length > 0 && (
-          // Смена префикса переименует выданные артикулы категории, номера сохранятся (K1-0007 → ЭЛ-0007).
-          <form aria-label={t('accounting.skuPrefixChange')} className="flex flex-wrap gap-2" onSubmit={(e) => {
-            e.preventDefault()
-            const target = (categories.data ?? []).find((c) => c.id === Number(prefixEdit.id))
-            if (target) setPrefix.mutate({ id: target.id, name: target.name, prefix: prefixEdit.prefix },
-              { onSuccess: () => setPrefixEdit({ id: '', prefix: '' }) })
-          }}>
-            <select aria-label={t('accounting.skuPrefixCategory')} className="rounded-md border border-border bg-transparent px-2 text-sm"
-              value={prefixEdit.id} onChange={(e) => setPrefixEdit({ ...prefixEdit, id: e.target.value })}>
-              <option value="">{t('accounting.skuPrefixCategory')}</option>
-              {(categories.data ?? []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-            </select>
-            <Input aria-label={t('accounting.skuPrefixNew')} placeholder={t('accounting.skuPrefixHint')} className="w-28"
-              maxLength={6} value={prefixEdit.prefix}
-              onChange={(e) => setPrefixEdit({ ...prefixEdit, prefix: skuPrefix(e.target.value) })} />
-            <Button size="sm" type="submit" variant="outline" disabled={!prefixEdit.id || setPrefix.isPending}>
-              {t('accounting.skuPrefixSave')}
-            </Button>
-          </form>
-        )}
       </section>
       <section className="flex flex-col gap-3">
         <h2 id="catalog-suppliers" className="font-semibold text-text-primary">{t('accounting.suppliers')}</h2>
         <CatalogTable labelledBy="catalog-suppliers" onDelete={deleter('suppliers', suppliers.data)}
+          onEdit={editor('suppliers', suppliers.data)}
           hidden={new Set((suppliers.data ?? []).filter((s) => !s.is_active).map((s) => s.id))}
           headers={[t('accounting.supplier'), t('accounting.catalogTable.inn')]}
           rows={(suppliers.data ?? []).map((s) => [s.id, [s.name, s.inn || '—']])} />
@@ -346,6 +341,7 @@ function CatalogTab({ canEdit, canDelete }: { canEdit: boolean; canDelete: boole
           </form>
         )}
       </section>
+      <CatalogEditDialog target={editing} categories={categories.data ?? []} onClose={() => setEditing(null)} />
       <ConfirmDialog open={toDelete !== null} onOpenChange={(open) => { if (!open) setToDelete(null) }}
         title={t('accounting.delete.catalogTitle')}
         description={t('accounting.delete.catalogText', { name: toDelete?.name ?? '' })}

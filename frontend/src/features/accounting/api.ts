@@ -63,7 +63,23 @@ export interface Supplier {
   id: number
   name: string
   inn: string | null
+  contacts?: string | null
   is_active: boolean
+}
+
+/** Правка записи справочника: PUT только заданных полей (`exclude_unset` в ядре и сервисе). */
+export function useCatalogUpdate() {
+  const { t } = useTranslation()
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ kind, id, body }: { kind: DeletableCatalog; id: number; body: Record<string, unknown> }) =>
+      accountingHttp().put(`${ACCOUNTING_BASE}/${kind}/${id}`, body).then((r) => r.data),
+    onSuccess: () => {
+      toast.success(t('accounting.saved'))
+      void queryClient.invalidateQueries({ queryKey: ['accounting'] })
+    },
+    onError: (err) => toast.error(accountingError(err, t('accounting.errors.generic'), t)),
+  })
 }
 
 export interface StockRow {
@@ -96,6 +112,10 @@ export function accountingError(error: unknown, fallback: string, t?: TFunction)
   const known = code && /^[a-z_]{1,64}$/.test(code) && t ? t(`accounting.errors.codes.${code}`, { defaultValue: '' }) : ''
   return known || safeErrorMessage(error, fallback)
 }
+
+/** Ручной артикул: только латиница, цифры и `- . / _`, заглавными — как хранит сервис
+ *  (кириллическая «Е» в «ЕL-1» выглядит как латинская и обошла бы уникальность). */
+export const manualSku = (value: string): string => value.toUpperCase().replace(/[^A-Z0-9._/-]/g, '')
 
 /** Подпись позиции в списках: «ЭЛ-0001 · Лампа» — в выпадающем списке ищется и по артикулу. */
 export const materialLabel = (m: { name: string; sku?: string | null }): string => (m.sku ? `${m.sku} · ${m.name}` : m.name)

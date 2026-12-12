@@ -21,6 +21,9 @@ Name = Field(min_length=1, max_length=300)
 #: Префикс артикула категории: до 6 латинских букв/цифр — по-узбекски латиницей (решение владельца
 #: 2026-12-12; USB-сканер в режиме клавиатуры кириллицу набирает неверно); пусто — без префикса.
 SKU_PREFIX = r"^[A-Za-z0-9]{0,6}$"
+#: Ручной артикул: латиница, цифры и `- . / _`, до 100 знаков; хранится заглавными. Иначе
+#: «el-0001» и «EL-0001» или кириллическая «Е» в «ЕL-0001» прошли бы мимо уникальности.
+SKU_MANUAL = r"^[A-Za-z0-9._/-]{0,100}$"
 ShortName = Field(min_length=1, max_length=200)
 # Границы int4: иначе огромный id даёт DataError и 500 вместо 404/422.
 Id = Annotated[int, Field(gt=0, lt=2**31)]
@@ -81,7 +84,7 @@ class CategoryOut(Out):
 class MaterialIn(BaseModel):
     name: str = Name
     name_uz: str | None = Field(default=None, max_length=300)
-    sku: str | None = Field(default=None, max_length=100)
+    sku: str | None = Field(default=None, pattern=SKU_MANUAL)
     category_id: Id
     unit: str = Field(min_length=1, max_length=30)
     purchase_unit: str | None = Field(default=None, max_length=30)

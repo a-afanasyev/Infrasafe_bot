@@ -8281,7 +8281,7 @@
           "sku": {
             "anyOf": [
               {
-                "maxLength": 100,
+                "pattern": "^[A-Za-z0-9._/-]{0,100}$",
                 "type": "string"
               },
               {
