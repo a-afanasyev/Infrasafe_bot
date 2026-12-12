@@ -24,6 +24,16 @@ def test_manual_sku_is_kept_unique_and_skipped_by_counter(client):
     assert code(_material(client, category["id"], "Rozetka", sku="EL-0002")) == "duplicate_name"
 
 
+def test_manual_sku_is_uppercased_latin_and_unique_regardless_of_case(client):
+    category = ok(client.post("/v1/categories", json={"name": "Elektr", "prefix": "EL"}))
+    assert ok(_material(client, category["id"], "Kabel", sku="el-0100"))["sku"] == "EL-0100"
+    assert code(_material(client, category["id"], "Lampa", sku="El-0100")) == "duplicate_name"
+    # кириллическая «Е» выглядит как латинская — такой артикул не принимается
+    assert _material(client, category["id"], "Rozetka", sku="ЕL-0100").status_code == 422
+    assert _material(client, category["id"], "Vilka", sku="EL 0100").status_code == 422
+    assert ok(_material(client, category["id"], "Truba", sku="sup/A-12.5_x"))["sku"] == "SUP/A-12.5_X"
+
+
 def test_sku_survives_edit_and_category_change(client):
     first = ok(client.post("/v1/categories", json={"name": "Elektr", "prefix": "EL"}))
     second = ok(client.post("/v1/categories", json={"name": "Boshqa", "prefix": "BSH"}))
