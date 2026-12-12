@@ -17825,6 +17825,51 @@
       }
     },
     "/api/v2/accounting/categories/{row_id}": {
+      "delete": {
+        "operationId": "delete_category_api_v2_accounting_categories__row_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "row_id",
+            "required": true,
+            "schema": {
+              "exclusiveMaximum": 2147483648,
+              "exclusiveMinimum": 0,
+              "title": "Row Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Delete Category",
+        "tags": [
+          "accounting"
+        ]
+      },
       "put": {
         "operationId": "update_category_api_v2_accounting_categories__row_id__put",
         "parameters": [
@@ -18446,6 +18491,63 @@
         ]
       }
     },
+    "/api/v2/accounting/issues/{issue_id}/delete": {
+      "post": {
+        "operationId": "delete_issue_api_v2_accounting_issues__issue_id__delete_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "issue_id",
+            "required": true,
+            "schema": {
+              "exclusiveMaximum": 2147483648,
+              "exclusiveMinimum": 0,
+              "title": "Issue Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReasonIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Delete Issue",
+        "tags": [
+          "accounting"
+        ]
+      }
+    },
     "/api/v2/accounting/issues/{issue_id}/reverse": {
       "post": {
         "operationId": "reverse_issue_api_v2_accounting_issues__issue_id__reverse_post",
@@ -18832,6 +18934,51 @@
       }
     },
     "/api/v2/accounting/materials/{row_id}": {
+      "delete": {
+        "operationId": "delete_material_api_v2_accounting_materials__row_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "row_id",
+            "required": true,
+            "schema": {
+              "exclusiveMaximum": 2147483648,
+              "exclusiveMinimum": 0,
+              "title": "Row Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Delete Material",
+        "tags": [
+          "accounting"
+        ]
+      },
       "put": {
         "operationId": "update_material_api_v2_accounting_materials__row_id__put",
         "parameters": [
@@ -19602,6 +19749,63 @@
         ]
       }
     },
+    "/api/v2/accounting/receipts/{doc_id}/delete": {
+      "post": {
+        "operationId": "delete_receipt_api_v2_accounting_receipts__doc_id__delete_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "doc_id",
+            "required": true,
+            "schema": {
+              "exclusiveMaximum": 2147483648,
+              "exclusiveMinimum": 0,
+              "title": "Doc Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReasonIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Delete Receipt",
+        "tags": [
+          "accounting"
+        ]
+      }
+    },
     "/api/v2/accounting/receipts/{doc_id}/reverse": {
       "post": {
         "operationId": "reverse_receipt_api_v2_accounting_receipts__doc_id__reverse_post",
@@ -20129,6 +20333,51 @@
       }
     },
     "/api/v2/accounting/suppliers/{row_id}": {
+      "delete": {
+        "operationId": "delete_supplier_api_v2_accounting_suppliers__row_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "row_id",
+            "required": true,
+            "schema": {
+              "exclusiveMaximum": 2147483648,
+              "exclusiveMinimum": 0,
+              "title": "Row Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Delete Supplier",
+        "tags": [
+          "accounting"
+        ]
+      },
       "put": {
         "operationId": "update_supplier_api_v2_accounting_suppliers__row_id__put",
         "parameters": [

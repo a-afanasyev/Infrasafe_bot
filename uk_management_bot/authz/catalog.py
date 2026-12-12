@@ -196,6 +196,11 @@ _ACTIONS: tuple[Action, ...] = (
     _action("accounting.issues.resolve", {_EN, _M, _MA}, "Учёт материалов: разбор позиций «нет в справочнике»",
             approved_only=True),
     _action("accounting.issues.reverse", {_M, _MA}, "Учёт материалов: сторно", approved_only=True),
+    # Решение владельца 2026-12-12: по умолчанию — только суперадмин; ролям можно
+    # выдать в «Роли и права» (поэтому bypass, а не superadmin_only).
+    _action("accounting.records.delete", set(),
+            "Учёт материалов: удаление ошибочных документов и записей справочников",
+            approved_only=True, superadmin_bypass=True),
     _action("accounting.waste.decide", {_EN, _M, _MA}, "Учёт материалов: решение по обрезкам и отходам",
             approved_only=True),
     _action("accounting.inventory.manage", {_SK, _MA}, "Учёт материалов: инвентаризация", approved_only=True),
@@ -280,7 +285,9 @@ def _validate() -> None:
             if action.default_roles:
                 raise RuntimeError(f"Действие {action.key} только для суперадмина — роли ему не выдаются")
             continue
-        if not action.default_roles or unknown:
+        # Пустой набор допустим только с обходом суперадмина: «по умолчанию — только
+        # суперадмин, ролям выдаётся в админке» (accounting.records.delete).
+        if (not action.default_roles and not action.superadmin_bypass) or unknown:
             raise RuntimeError(f"Действие {action.key}: пустой или неизвестный набор ролей {sorted(unknown)}")
 
 

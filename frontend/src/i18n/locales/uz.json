@@ -4529,6 +4529,7 @@
       "accounting.issues.backdate": "Materiallar hisobi: o'tgan sana bilan va suratsiz hisobdan chiqarish",
       "accounting.issues.resolve": "Materiallar hisobi: «ma'lumotnomada yo'q» pozitsiyalarini ko'rib chiqish",
       "accounting.issues.reverse": "Materiallar hisobi: storno",
+      "accounting.records.delete": "Materiallar hisobi: xato hujjatlar va ma'lumotnoma yozuvlarini o'chirish",
       "accounting.waste.decide": "Materiallar hisobi: qoldiq bo'laklar va chiqindilar bo'yicha qaror",
       "accounting.inventory.manage": "Materiallar hisobi: inventarizatsiya",
       "accounting.inventory.post": "Materiallar hisobi: inventarizatsiya qaydnomasini o‘tkazish",
@@ -4894,6 +4895,33 @@
       "yes": "ha",
       "empty": "Yozuvlar yo'q"
     },
+    "delete": {
+      "button": "O'chirish",
+      "confirm": "O'chirishni tasdiqlash",
+      "reason": "O'chirish sababi",
+      "done": "O'chirildi",
+      "hidden": "Yozuv harakatlarda ishlatilgan — tanlovdan yashirildi",
+      "month": "Oy",
+      "receipts": "Kirimlar",
+      "issues": "Chiqimlar",
+      "reversal": "storno",
+      "hint": "Faqat ochiq oydagi xato hujjatlar o'chiriladi: kirim — undan hali hech narsa berilmagan bo'lsa, chiqim — storno qilinmagan bo'lsa.",
+      "hiddenMark": "yashirin",
+      "catalogConfirm": "Yozuvni o'chirish",
+      "catalogTitle": "Ma'lumotnoma yozuvini o'chirasizmi?",
+      "catalogText": "«{{name}}» o'chiriladi. Agar u bo'yicha harakatlar bo'lgan bo'lsa, o'chirilmaydi, tanlovdan yashiriladi.",
+      "cols": {
+        "date": "Sana",
+        "number": "Raqam",
+        "supplier": "Yetkazib beruvchi",
+        "amount": "Summa",
+        "material": "Material",
+        "qty": "Miqdor",
+        "request": "Ariza / obyekt",
+        "cost": "Tannarx",
+        "action": ""
+      }
+    },
     "tabGroups": {
       "stock": "Ombor",
       "movements": "Kirim va chiqim",
@@ -4901,6 +4929,7 @@
       "reports": "Hisobotlar"
     },
     "tabs": {
+      "documents": "Hujjatlar",
     "inventory": "Inventarizatsiya",
     "forms": "Bosma shakllar",
       "reports": "Hisobotlar",

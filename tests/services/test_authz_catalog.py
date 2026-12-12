@@ -26,7 +26,9 @@ def test_catalog_is_consistent():
         if action.superadmin_only:
             assert not action.default_roles, f"{key}: только суперадмин — роли не выдаются"
         else:
-            assert action.default_roles and action.default_roles <= KNOWN_ROLES, key
+            # пустой набор — только с обходом суперадмина («по умолчанию никому, кроме него»)
+            assert action.default_roles or action.superadmin_bypass, key
+            assert action.default_roles <= KNOWN_ROLES, key
         assert action.title, f"у действия {key} нет описания"
 
 
@@ -38,8 +40,10 @@ def test_superadmin_bypass_is_explicit_and_narrow():
     """
     # requests.restore_cancelled — возврат отменённой заявки в работу, только
     # суперадмин (решение владельца 2026-11-23).
+    # accounting.records.delete — удаление ошибочных записей учёта: по умолчанию
+    # только суперадмин, ролям выдаётся в админке (решение владельца 2026-12-12).
     assert {k for k, a in ACTIONS.items() if a.superadmin_bypass} == {
-        "rbac.view", "rbac.manage", "requests.restore_cancelled"}
+        "rbac.view", "rbac.manage", "requests.restore_cancelled", "accounting.records.delete"}
     assert all(a.superadmin_bypass for a in ACTIONS.values() if a.superadmin_only)
 
 

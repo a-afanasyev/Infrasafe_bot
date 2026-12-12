@@ -15,7 +15,11 @@ OWNER_URL = os.getenv("ACCOUNTING_PG_OWNER_URL")
 APP_URL = os.getenv("ACCOUNTING_PG_APP_URL")
 pytestmark = pytest.mark.skipif(not (OWNER_URL and APP_URL), reason="нужен PostgreSQL CI-джобы")
 
-APPEND_ONLY = ("audit_log", "issues", "issue_allocations", "issue_postings")
+# issues/issue_allocations удаляются суперадмином с 2026-12-12 (accounting_0003); журнал и
+# записи идемпотентности — по-прежнему только дописываются.
+APPEND_ONLY = ("audit_log", "issue_postings")
+ADMIN_DELETABLE = ("issues", "issue_allocations", "receipt_docs", "batches", "materials", "material_categories",
+                   "suppliers")
 
 
 @pytest.fixture(scope="module")
@@ -39,6 +43,23 @@ def test_append_only_tables_are_append_only(app_engine, table, privilege):
         allowed = db.execute(text("SELECT has_table_privilege(current_user, :t, :p)"),
                              {"t": table, "p": privilege}).scalar()
     assert allowed is False
+
+
+@pytest.mark.parametrize("table", ("issues", "issue_allocations"))
+@pytest.mark.parametrize("privilege", ["UPDATE", "TRUNCATE"])
+def test_issues_still_not_updatable(app_engine, table, privilege):
+    """Удалить ошибочную выдачу суперадмин может, исправить на месте — нет (только сторно)."""
+    with app_engine.connect() as db:
+        allowed = db.execute(text("SELECT has_table_privilege(current_user, :t, :p)"),
+                             {"t": table, "p": privilege}).scalar()
+    assert allowed is False
+
+
+@pytest.mark.parametrize("table", ADMIN_DELETABLE)
+def test_admin_deletable_tables_allow_delete(app_engine, table):
+    with app_engine.connect() as db:
+        assert db.execute(text("SELECT has_table_privilege(current_user, :t, 'DELETE')"),
+                          {"t": table}).scalar() is True, table
 
 
 def test_runtime_role_has_no_ddl_and_no_alembic_version(app_engine):

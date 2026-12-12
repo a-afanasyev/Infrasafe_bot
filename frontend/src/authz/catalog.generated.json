@@ -231,6 +231,12 @@
       "superadmin_only": false,
       "title": "Учёт материалов: приход"
     },
+    "accounting.records.delete": {
+      "roles": [],
+      "approved_only": true,
+      "superadmin_only": false,
+      "title": "Учёт материалов: удаление ошибочных документов и записей справочников"
+    },
     "accounting.reports.read": {
       "roles": [
         "director",

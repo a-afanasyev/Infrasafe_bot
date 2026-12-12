@@ -247,6 +247,38 @@ async def reverse_issue(body: ReasonIn, issue_id: PathId,
     return await service_request("POST", f"/issues/{issue_id}/reverse", user, json=body.model_dump())
 
 
+# Удаление ошибочных записей (решение владельца 2026-12-12): по умолчанию только
+# суперадмин (`accounting.records.delete`), правила учёта проверяет сервис.
+_delete = require_action("accounting.records.delete")
+
+
+@router.post("/issues/{issue_id}/delete")
+async def delete_issue(body: ReasonIn, issue_id: PathId, user: User = Depends(_delete)):
+    _require_live()
+    return await service_request("POST", f"/issues/{issue_id}/delete", user, json=body.model_dump())
+
+
+@router.post("/receipts/{doc_id}/delete")
+async def delete_receipt(body: ReasonIn, doc_id: PathId, user: User = Depends(_delete)):
+    _require_live()
+    return await service_request("POST", f"/receipts/{doc_id}/delete", user, json=body.model_dump())
+
+
+@router.delete("/materials/{row_id}")
+async def delete_material(row_id: PathId, user: User = Depends(_delete)):
+    return await service_request("DELETE", f"/materials/{row_id}", user)
+
+
+@router.delete("/categories/{row_id}")
+async def delete_category(row_id: PathId, user: User = Depends(_delete)):
+    return await service_request("DELETE", f"/categories/{row_id}", user)
+
+
+@router.delete("/suppliers/{row_id}")
+async def delete_supplier(row_id: PathId, user: User = Depends(_delete)):
+    return await service_request("DELETE", f"/suppliers/{row_id}", user)
+
+
 @router.post("/issues/object")
 @limiter.limit(WRITE_RATE_LIMIT)
 async def post_object_issue(request: Request, body: ObjectIssueIn,

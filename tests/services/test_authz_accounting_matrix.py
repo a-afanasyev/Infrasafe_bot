@@ -37,14 +37,16 @@ def test_narrow_roles_get_exactly_their_actions(role, expected):
 
 def test_accountant_and_engineer_follow_the_matrix():
     accountant = actions_for_roles({"material_accountant"})
+    # accounting.records.delete — по умолчанию ни одной роли, только суперадмин (решение 2026-12-12)
     assert accountant == (ACCOUNTING - {"accounting.purchases.manage", "accounting.purchases.approve",
-                                        "accounting.inventory.unlock"}) | {"payments.read", "addresses.read", "addresses.apartments.read"}
+                                        "accounting.inventory.unlock", "accounting.records.delete"}) | {
+        "payments.read", "addresses.read", "addresses.apartments.read"}
     engineer = actions_for_roles({"engineer"})
     assert "dashboard.use" in engineer, "И1: инженер сохраняет дашборд"
     assert engineer & ACCOUNTING == ACCOUNTING - {
         "accounting.purchases.approve", "accounting.issues.backdate", "accounting.issues.reverse",
         "accounting.inventory.manage", "accounting.inventory.post", "accounting.inventory.unlock",
-        "accounting.periods.close"}
+        "accounting.periods.close", "accounting.records.delete"}
 
 
 @pytest.mark.parametrize("role", WEB_ONLY_ROLES)
