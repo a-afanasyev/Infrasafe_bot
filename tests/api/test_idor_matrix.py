@@ -446,6 +446,8 @@ STAFF_WIDE_ACTIONS = frozenset({
     "accounting.purchases.manage", "accounting.purchases.approve",
     "accounting.inventory.manage", "accounting.inventory.post", "accounting.inventory.unlock",
     "accounting.periods.close",
+    # Удаление ошибочных записей учёта (2026-12-12): те же книги площадки, по умолчанию — суперадмин.
+    "accounting.records.delete",
 })
 
 
