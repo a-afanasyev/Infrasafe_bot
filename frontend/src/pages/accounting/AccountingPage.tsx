@@ -23,6 +23,14 @@ import ReportsTab from './ReportsTab'
 
 type Tab = 'stock' | 'catalog' | 'receipt' | 'purchases' | 'inventory' | 'unresolved' | 'object' | 'waste' | 'ledger' | 'forms'
   | 'reports'
+/** Группы вкладок: склад отдельно, движения, справочники, отчёты. Подпись группы —
+ *  `accounting.tabGroups.<key>`; у «Склада» подписи нет (дублировала бы вкладку). */
+const TAB_GROUPS: { key: string; caption: boolean; tabs: Tab[] }[] = [
+  { key: 'stock', caption: false, tabs: ['stock'] },
+  { key: 'movements', caption: true, tabs: ['receipt', 'purchases', 'object', 'unresolved', 'waste', 'inventory'] },
+  { key: 'catalogs', caption: true, tabs: ['catalog'] },
+  { key: 'reports', caption: true, tabs: ['reports', 'ledger', 'forms'] },
+]
 const fmt = fmtNumber
 const cell = 'px-3 py-2 text-sm text-text-primary'
 
@@ -76,13 +84,25 @@ export default function AccountingPage({ actions: given }: { actions?: string[] 
         <h1 className="text-xl font-semibold text-text-primary">{t('accounting.title')}</h1>
         {!live && <span className="text-sm text-text-secondary">{t('accounting.prepareMode')}</span>}
       </div>
-      <div className="flex flex-wrap gap-2" role="tablist">
-        {tabs.map((key) => (
-          <Button key={key} role="tab" aria-selected={tab === key} size="sm" variant={tab === key ? 'default' : 'outline'}
-            onClick={() => setTab(key)}>
-            {t(`accounting.tabs.${key}`)}
-          </Button>
-        ))}
+      <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
+        {TAB_GROUPS.map((group) => {
+          const shown = group.tabs.filter((key) => tabs.includes(key))
+          if (!shown.length) return null
+          const caption = t(`accounting.tabGroups.${group.key}`)
+          return (
+            <div key={group.key} className="flex flex-col gap-1">
+              {group.caption && <span className="text-xs text-text-secondary">{caption}</span>}
+              <div className="flex flex-wrap gap-2" role="tablist" aria-label={caption}>
+                {shown.map((key) => (
+                  <Button key={key} role="tab" aria-selected={tab === key} size="sm"
+                    variant={tab === key ? 'default' : 'outline'} onClick={() => setTab(key)}>
+                    {t(`accounting.tabs.${key}`)}
+                  </Button>
+                ))}
+              </div>
+            </div>
+          )
+        })}
       </div>
       {tab === 'stock' && canStock && <StockTab />}
       {tab === 'catalog' && <CatalogTab canEdit={canCatalog} />}

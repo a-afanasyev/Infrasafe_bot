@@ -4886,6 +4886,12 @@
     "title": "Materiallar hisobi",
     "unavailable": "Materiallar hisobi mavjud emas",
     "prepareMode": "Tayyorlash rejimi: ombor amallarisiz ma'lumotnomalar",
+    "tabGroups": {
+      "stock": "Ombor",
+      "movements": "Kirim va chiqim",
+      "catalogs": "Ma'lumotnomalar",
+      "reports": "Hisobotlar"
+    },
     "tabs": {
     "inventory": "Inventarizatsiya",
     "forms": "Bosma shakllar",
