@@ -111,7 +111,7 @@ def next_sku(db: Session, category_id: int) -> str:
 def save_material(db: Session, actor: Actor, data: dict, row_id: int | None = None) -> Material:
     data = _clean_material(db, dict(data))
     # Артикул: введён — свой; пусто — у новой позиции выдаётся, у существующей не меняется.
-    sku = (data.pop("sku", None) or "").strip()
+    sku = (data.pop("sku", None) or "").strip().upper()  # заглавными: «el-1» и «EL-1» — один артикул
     row = _get(db, Material, row_id) if row_id else Material()
     if row_id and any(k in data and data[k] != getattr(row, k) for k in FROZEN_WITH_STOCK):
         if db.execute(select(Batch.id).where(Batch.material_id == row_id).limit(1)).first():

@@ -85,7 +85,8 @@ class CategoryIn(BaseModel):
 class MaterialIn(BaseModel):
     name: str = Field(min_length=1, max_length=300)
     name_uz: Optional[str] = Field(default=None, max_length=300)
-    sku: Optional[str] = Field(default=None, max_length=100)
+    # Ручной артикул: латиница, цифры и `- . / _` (сервис хранит заглавными — уникальность без учёта регистра).
+    sku: Optional[str] = Field(default=None, pattern=r"^[A-Za-z0-9._/-]{0,100}$")
     category_id: Id
     unit: str = Field(min_length=1, max_length=30)
     purchase_unit: Optional[str] = Field(default=None, max_length=30)
