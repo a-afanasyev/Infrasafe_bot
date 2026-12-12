@@ -236,7 +236,9 @@ function Lightbox({ id, onClose }: LightboxProps) {
   return (
     <div
       onClick={onClose}
-      className="fixed inset-0 z-50 bg-black/90 flex items-center justify-center p-4"
+      // z-[60]: выше нижней панели вкладок (z-50) — на «Приёмке» она иначе
+      // рисовалась поверх открытого фото и оставалась кликабельной.
+      className="fixed inset-0 z-[60] bg-black/90 flex items-center justify-center p-4"
     >
       <button
         type="button"
