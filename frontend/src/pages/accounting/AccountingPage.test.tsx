@@ -71,7 +71,7 @@ describe('Учётная панель', () => {
     const tabs = screen.getAllByRole('tab').map((tab) => tab.textContent)
     expect(tabs).toEqual(['Склад', 'Справочник', 'Отчёты', 'Печатные формы'])
     fireEvent.click(screen.getByRole('tab', { name: 'Справочник' }))
-    expect(await screen.findByText(/Кабель · м/)).toBeInTheDocument()
+    expect(await screen.findByRole('row', { name: /Кабель м Электрика/ })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Добавить|Сохранить/ })).toBeNull()
   })
 
@@ -86,7 +86,22 @@ describe('Учётная панель', () => {
     expect(names('Справочники')).toEqual(['Справочник'])
     expect(names('Отчёты')).toEqual(['Отчёты', 'Печатные формы'])
     fireEvent.click(screen.getByRole('tab', { name: 'Справочник' }))
-    expect(await screen.findByText(/Кабель · м/)).toBeInTheDocument()
+    expect(await screen.findByRole('row', { name: /Кабель м Электрика/ })).toBeInTheDocument()
+  })
+
+  it('справочники — таблицами: материалы, категории, поставщики', async () => {
+    mock()
+    render(<AccountingPage />)
+    fireEvent.click(await screen.findByRole('tab', { name: 'Справочник' }))
+    const table = (name: string) => screen.getByRole('table', { name })
+    const headers = (name: string) => within(table(name)).getAllByRole('columnheader').map((h) => h.textContent)
+    await screen.findByRole('table', { name: 'Материалы' })
+    expect(headers('Материалы')).toEqual(['Материал', 'Единица', 'Категория', 'Штучный', 'Мин. остаток'])
+    expect(within(table('Материалы')).getByRole('row', { name: 'Кабель м Электрика — 50' })).toBeInTheDocument()
+    expect(headers('Категории')).toEqual(['Категория', 'Счёт', 'Материалов'])
+    expect(within(table('Категории')).getByRole('row', { name: 'Электрика 1010 1' })).toBeInTheDocument()
+    expect(headers('Поставщики')).toEqual(['Поставщик', 'ИНН'])
+    expect(within(table('Поставщики')).getByRole('row', { name: 'ООО Свет —' })).toBeInTheDocument()
   })
 
   it('режим подготовки — вкладки «Приход» нет', async () => {

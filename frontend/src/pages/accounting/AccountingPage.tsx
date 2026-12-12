@@ -160,6 +160,37 @@ function StockTab() {
   )
 }
 
+interface CatalogTableProps {
+  labelledBy: string
+  headers: string[]
+  rows: [number, string[]][]
+}
+
+/** Таблица справочника: заголовки + строки; пусто — одна строка «Нет записей». */
+function CatalogTable({ labelledBy, headers, rows }: CatalogTableProps) {
+  const { t } = useTranslation()
+  return (
+    <div className="overflow-x-auto">
+      <table aria-labelledby={labelledBy} className="w-full border border-border rounded-lg">
+        <thead><tr className="bg-surface-secondary text-left">
+          {headers.map((h) => <th key={h} className={cell}>{h}</th>)}
+        </tr></thead>
+        <tbody>
+          {rows.length === 0 ? (
+            <tr className="border-t border-border">
+              <td className={`${cell} text-text-secondary`} colSpan={headers.length}>{t('accounting.catalogTable.empty')}</td>
+            </tr>
+          ) : rows.map(([id, cells]) => (
+            <tr key={id} className="border-t border-border">
+              {cells.map((value, i) => <td key={i} className={cell}>{value}</td>)}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
 function CatalogTab({ canEdit }: { canEdit: boolean }) {
   const { t } = useTranslation()
   const categories = useCategories()
@@ -174,17 +205,17 @@ function CatalogTab({ canEdit }: { canEdit: boolean }) {
 
   if (categories.isLoading || materials.isLoading || suppliers.isLoading) return <LoadingSpinner />
   const categoryName = new Map((categories.data ?? []).map((c) => [c.id, c.name]))
+  const perCategory = new Map<number, number>()
+  for (const m of materials.data ?? []) perCategory.set(m.category_id, (perCategory.get(m.category_id) ?? 0) + 1)
   return (
     <div className="grid gap-6 lg:grid-cols-2">
-      <section className="flex flex-col gap-3">
-        <h2 className="font-semibold text-text-primary">{t('accounting.materials')}</h2>
-        <ul className="flex flex-col gap-1">
-          {(materials.data ?? []).map((m) => (
-            <li key={m.id} className="text-sm text-text-primary">
-              {m.name} · {m.unit} · <span className="text-text-secondary">{categoryName.get(m.category_id)}</span>
-            </li>
-          ))}
-        </ul>
+      <section className="flex flex-col gap-3 lg:col-span-2">
+        <h2 id="catalog-materials" className="font-semibold text-text-primary">{t('accounting.materials')}</h2>
+        <CatalogTable labelledBy="catalog-materials"
+          headers={[t('accounting.material'), t('accounting.unit'), t('accounting.category'),
+            t('accounting.isInteger'), t('accounting.catalogTable.minStock')]}
+          rows={(materials.data ?? []).map((m) => [m.id, [m.name, m.unit, categoryName.get(m.category_id) ?? '—',
+            m.is_integer ? t('accounting.catalogTable.yes') : '—', m.min_stock ? fmt(m.min_stock) : '—']])} />
         {canEdit && (
           <form className="flex flex-wrap gap-2" onSubmit={(e) => {
             e.preventDefault()
@@ -212,8 +243,10 @@ function CatalogTab({ canEdit }: { canEdit: boolean }) {
         )}
       </section>
       <section className="flex flex-col gap-3">
-        <h2 className="font-semibold text-text-primary">{t('accounting.categories')}</h2>
-        <p className="text-sm text-text-primary">{(categories.data ?? []).map((c) => c.name).join(', ') || '—'}</p>
+        <h2 id="catalog-categories" className="font-semibold text-text-primary">{t('accounting.categories')}</h2>
+        <CatalogTable labelledBy="catalog-categories"
+          headers={[t('accounting.category'), t('accounting.catalogTable.account'), t('accounting.catalogTable.materialsCount')]}
+          rows={(categories.data ?? []).map((c) => [c.id, [c.name, c.account_code || '—', String(perCategory.get(c.id) ?? 0)]])} />
         {canEdit && (
           <form className="flex gap-2" onSubmit={(e) => {
             e.preventDefault()
@@ -224,8 +257,12 @@ function CatalogTab({ canEdit }: { canEdit: boolean }) {
             <Button size="sm" type="submit" disabled={!category.trim() || addCategory.isPending}>{t('accounting.add')}</Button>
           </form>
         )}
-        <h2 className="font-semibold text-text-primary mt-4">{t('accounting.suppliers')}</h2>
-        <p className="text-sm text-text-primary">{(suppliers.data ?? []).map((s) => s.name).join(', ') || '—'}</p>
+      </section>
+      <section className="flex flex-col gap-3">
+        <h2 id="catalog-suppliers" className="font-semibold text-text-primary">{t('accounting.suppliers')}</h2>
+        <CatalogTable labelledBy="catalog-suppliers"
+          headers={[t('accounting.supplier'), t('accounting.catalogTable.inn')]}
+          rows={(suppliers.data ?? []).map((s) => [s.id, [s.name, s.inn || '—']])} />
         {canEdit && (
           <form className="flex gap-2" onSubmit={(e) => {
             e.preventDefault()

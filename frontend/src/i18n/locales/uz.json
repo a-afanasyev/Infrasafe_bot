@@ -4886,6 +4886,14 @@
     "title": "Materiallar hisobi",
     "unavailable": "Materiallar hisobi mavjud emas",
     "prepareMode": "Tayyorlash rejimi: ombor amallarisiz ma'lumotnomalar",
+    "catalogTable": {
+      "minStock": "Min. qoldiq",
+      "account": "Hisob",
+      "materialsCount": "Materiallar",
+      "inn": "STIR",
+      "yes": "ha",
+      "empty": "Yozuvlar yo'q"
+    },
     "tabGroups": {
       "stock": "Ombor",
       "movements": "Kirim va chiqim",
