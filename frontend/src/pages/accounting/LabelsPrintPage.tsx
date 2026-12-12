@@ -107,12 +107,13 @@ export default function LabelsPrintPage() {
   const size = `${format.width}×${format.height}`
 
   return (
-    <div className="min-h-screen bg-white text-black">
+    // Панель — в цветах темы (в тёмной белый фон гасил кнопки); бумага — сами наклейки — всегда белая.
+    <div className="min-h-screen bg-surface text-text-primary print:bg-white">
       <style>{`@page { size: ${page}; margin: 0 }`}</style>
-      <div className="flex flex-col gap-3 border-b border-gray-200 p-4 print:hidden">
+      <div className="flex flex-col gap-3 border-b border-border p-4 print:hidden">
         <h1 className="text-lg font-semibold">{t('accounting.labels.printTitle', { count: labels.length })}</h1>
         <PrinterPicker value={printer} onChange={change} />
-        <p className="text-sm text-gray-600">
+        <p className="text-sm text-text-secondary">
           {t(`accounting.labels.hint.${format.grid ? 'a4' : 'thermal'}`, { size })}
           {format.grid && ` ${t('accounting.labels.sheets', { count: sheets.length })}`}
         </p>
@@ -126,7 +127,7 @@ export default function LabelsPrintPage() {
       {!labels.length && <p className="p-4 text-sm">{t('accounting.labels.nothing')}</p>}
       <div className="flex flex-col items-center gap-4 py-4 print:block print:gap-0 print:p-0">
         {sheets.map((sheet, i) => (
-          <div key={i} data-testid="label-sheet" className={format.grid ? 'shadow print:shadow-none' : ''} style={{
+          <div key={i} data-testid="label-sheet" className={format.grid ? 'bg-white shadow print:shadow-none' : ''} style={{
             breakAfter: i < sheets.length - 1 ? 'page' : 'auto',
             ...(format.grid ? {
               width: '210mm', height: '297mm', display: 'grid', alignContent: 'center',
