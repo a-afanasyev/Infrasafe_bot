@@ -53,40 +53,40 @@ doppler run --project uk-management --config <profk|infrasafe> -- true && echo "
 
 | Площадка | Doppler `--config` | `COMPOSE` (порядок важен) | Почему | Registry-режим (A9-P2-20, opt-in): к `COMPOSE` дописать последним |
 |---|---|---|---|---|
-| profk.uz | `profk` | `-f docker-compose.yml -f docker-compose.profk.yml -f docker-compose.payments.yml` | profk-override (в т.ч. media-service); **payments включён на profk с 2026-09-06** — без третьего `-f` пересоздание `api` молча снимает `PAYMENT_SERVICE_URL/TOKEN`, раздел «Контроль платежей» отвечает 404/503; учёт материалов (`docker-compose.accounting.yml`, «Материалы v2») не поднят — overlay добавляется в набор при выкатке этапа 1, после секретов `ACCOUNTING_*` в Doppler и `accounting_service/provision.sql` | `-f docker-compose.registry.profk.yml` |
-| infrasafe.uz (105) | `infrasafe` | `-f docker-compose.yml -f docker-compose.media.yml -f docker-compose.infrasafe.yml` | media overlay + сетевой `infrasafe.yml` (БД только в `uk-internal`, с 2026-11-07); payments на 105 не поднят (нет секретов и флага); учёт материалов (`docker-compose.accounting.yml`, «Материалы v2») не поднят — overlay добавляется в набор при выкатке этапа 1, после секретов `ACCOUNTING_*` в Doppler и `accounting_service/provision.sql` | `-f docker-compose.registry.infrasafe.yml` |
+| profk.uz | `profk` | `-f docker-compose.yml -f docker-compose.profk.yml -f docker-compose.payments.yml -f docker-compose.accounting.yml` | profk-override (в т.ч. media-service); **payments включён на profk с 2026-09-06** — без третьего `-f` пересоздание `api` молча снимает `PAYMENT_SERVICE_URL/TOKEN`, раздел «Контроль платежей» отвечает 404/503; **учёт материалов («Материалы v2») включён на обеих площадках с 2026-12-10/11** — без `accounting.yml` пересоздание `api` молча снимает `ACCOUNTING_SERVICE_URL/TOKEN`, а compose называет `uk-accounting-api` сиротой (так и случилось 2026-12-11) | `-f docker-compose.registry.profk.yml` |
+| infrasafe.uz (105) | `infrasafe` | `-f docker-compose.yml -f docker-compose.media.yml -f docker-compose.infrasafe.yml -f docker-compose.accounting.yml` | media overlay + сетевой `infrasafe.yml` (БД только в `uk-internal`, с 2026-11-07); payments на 105 не поднят (нет секретов и флага); **учёт материалов («Материалы v2») включён на обеих площадках с 2026-12-10/11** — без `accounting.yml` пересоздание `api` молча снимает `ACCOUNTING_SERVICE_URL/TOKEN`, а compose называет `uk-accounting-api` сиротой (так и случилось 2026-12-11) | `-f docker-compose.registry.infrasafe.yml` |
 
-**С 2026-12-08 рутинная выкатка `main` — сценарием `scripts/deploy-host.sh` (A13-04)**, на хосте из deploy-каталога: `nohup bash scripts/deploy-host.sh <profk|infrasafe> <sha> [--with-migrations] [--frontend-only] [--check] > ~/deploy-<метка>.log 2>&1 &`. Он выкатывает ровно `<sha>` (`git merge --ff-only`, не `git pull`), останавливается до изменений, если чекаут не на `main`/грязный, идёт чужой compose, схема БД ≠ ожидаемой образом api или в выкатке миграции без `--with-migrations`; перед миграцией снимает дамп БД, шифрует его `age` ключом `PEER_AGE_RECIPIENT` из `backup.conf` хоста (права 600) и удаляет дампы старше 30 дней; ставит метки отката `:pre-<HEAD>` и печатает в лог процедуру отката (сам её не выполняет). `--check` — только предполётные проверки. Наборы `-f` в сценарии держит тот же гейт. Команды ниже — ручной путь и справка.
+**С 2026-12-08 рутинная выкатка `main` — сценарием `scripts/deploy-host.sh` (A13-04)**, на хосте из deploy-каталога: `nohup bash scripts/deploy-host.sh <profk|infrasafe> <sha> [--with-migrations] [--frontend-only] [--check] > ~/deploy-<метка>.log 2>&1 &`. Он выкатывает ровно `<sha>` (`git merge --ff-only`, не `git pull`), останавливается до изменений, если чекаут не на `main`/грязный, идёт чужой compose, **запущен сервис проекта вне набора `-f`** (overlay, о котором сценарий не знает), схема БД ≠ ожидаемой образом api или в выкатке миграции (основной БД или `uk_accounting`) без `--with-migrations`; если менялся `accounting_service/`, пересобирает и мигрирует сервис учёта до `api`; в итоге предупреждает, если у `api` пропали переменные окружения; перед миграцией снимает дамп БД, шифрует его `age` ключом `PEER_AGE_RECIPIENT` из `backup.conf` хоста (права 600) и удаляет дампы старше 30 дней; ставит метки отката `:pre-<HEAD>` и печатает в лог процедуру отката (сам её не выполняет). `--check` — только предполётные проверки. Наборы `-f` в сценарии держит тот же гейт. Команды ниже — ручной путь и справка.
 
-Если на площадке включают/выключают overlay — сначала правится эта таблица, потом деплой. Гейт `uk_management_bot/tests/test_deploy_runbook_compose_ssot.py` держит: каждый overlay `docker-compose.*.yml` репо упомянут в этой таблице, а в документах деплоя нет profk-команды без payments.
+Если на площадке включают/выключают overlay — сначала правится эта таблица, потом деплой. Гейт `uk_management_bot/tests/test_deploy_runbook_compose_ssot.py` держит: каждый overlay `docker-compose.*.yml` репо упомянут в этой таблице, а в документах деплоя нет profk-команды без payments и команды любой площадки без `accounting.yml`.
 
-На infrasafe/105 все три `-f` обязательны в КАЖДОЙ команде: `docker-compose.media.yml` подключает media-service, `docker-compose.infrasafe.yml` разводит сети (A11 HOST-11-05: БД, бот, media, resource-worker, tools-джобы — только `uk-internal`; edge InfraSafe в `uk-network` до БД не достаёт). ⚠️ Без `infrasafe.yml` пересоздание вернёт сервис в одну `uk-network`, и api/бот/media потеряют БД (healthcheck `--wait` упадёт). obs-экспортёры (`~/obs/compose.yml`) подключены к `uk-internal` как external.
+На infrasafe/105 все четыре `-f` обязательны в КАЖДОЙ команде: `docker-compose.media.yml` подключает media-service, `docker-compose.accounting.yml` — сервис учёта и его переменные у api, `docker-compose.infrasafe.yml` разводит сети (A11 HOST-11-05: БД, бот, media, resource-worker, tools-джобы — только `uk-internal`; edge InfraSafe в `uk-network` до БД не достаёт). ⚠️ Без `infrasafe.yml` пересоздание вернёт сервис в одну `uk-network`, и api/бот/media потеряют БД (healthcheck `--wait` упадёт). obs-экспортёры (`~/obs/compose.yml`) подключены к `uk-internal` как external.
 
 **Разовый переход 105 на `uk-internal` (2026-11-07, PR #714) — порядок обязателен:** сначала БД, потом клиенты. Наоборот бот/media (только `uk-internal`) поднимутся без БД и `--wait` упадёт; media — до app, иначе бот стартует с «Media Service: Name or service not known».
 ```bash
-export DEPLOY_UID=$(id -u) DEPLOY_GID=$(id -g); C="docker compose -f docker-compose.yml -f docker-compose.media.yml -f docker-compose.infrasafe.yml"
+export DEPLOY_UID=$(id -u) DEPLOY_GID=$(id -g); C="docker compose -f docker-compose.yml -f docker-compose.media.yml -f docker-compose.infrasafe.yml -f docker-compose.accounting.yml"
 doppler run --project uk-management --config infrasafe -- $C up -d --no-deps --no-build --wait postgres redis resource-postgres
 for s in api access-api media-service app resource-api resource-worker; do doppler run --project uk-management --config infrasafe -- $C up -d --no-deps --no-build --wait --wait-timeout 120 $s; done
 # затем ~/obs/compose.yml: uk-экспортёры → external-сеть `uk-internal`, `docker compose up -d` трёх экспортёров
 ```
 
-⚠️ **С 2026-07-31 (AUD6-P2-38) `docker-compose.profk.yml` — больше НЕ standalone, а ТОНКИЙ override поверх базового `docker-compose.yml`.** Ломает мышечную память деплоя: на profk теперь ТОЖЕ оба `-f` в КАЖДОЙ команде — `-f docker-compose.yml -f docker-compose.profk.yml -f docker-compose.payments.yml` (порядок важен, базовый первым). Одиночный `-f docker-compose.profk.yml` теперь = битый конфиг (в override нет build/образов большинства сервисов) — compose упадёт, а не поднимет урезанный стек.
+⚠️ **С 2026-07-31 (AUD6-P2-38) `docker-compose.profk.yml` — больше НЕ standalone, а ТОНКИЙ override поверх базового `docker-compose.yml`.** Ломает мышечную память деплоя: на profk теперь ТОЖЕ оба `-f` в КАЖДОЙ команде — `-f docker-compose.yml -f docker-compose.profk.yml -f docker-compose.payments.yml -f docker-compose.accounting.yml` (порядок важен, базовый первым). Одиночный `-f docker-compose.profk.yml` теперь = битый конфиг (в override нет build/образов большинства сервисов) — compose упадёт, а не поднимет урезанный стек.
 
 ```bash
 export DEPLOY_UID=$(id -u) DEPLOY_GID=$(id -g)
-# infrasafe/105 (COMPOSE=«-f docker-compose.yml -f docker-compose.media.yml -f docker-compose.infrasafe.yml»):
-doppler run --project uk-management --config infrasafe -- docker compose -f docker-compose.yml -f docker-compose.media.yml -f docker-compose.infrasafe.yml build api access-api app migrate
-doppler run --project uk-management --config infrasafe -- docker compose -f docker-compose.yml -f docker-compose.media.yml -f docker-compose.infrasafe.yml run --rm --no-deps --name uk-migrate migrate
-doppler run --project uk-management --config infrasafe -- docker compose -f docker-compose.yml -f docker-compose.media.yml -f docker-compose.infrasafe.yml up -d --no-deps --wait --wait-timeout 120 api
-doppler run --project uk-management --config infrasafe -- docker compose -f docker-compose.yml -f docker-compose.media.yml -f docker-compose.infrasafe.yml up -d --no-deps --wait --wait-timeout 120 access-api
-doppler run --project uk-management --config infrasafe -- docker compose -f docker-compose.yml -f docker-compose.media.yml -f docker-compose.infrasafe.yml up -d --no-deps --wait --wait-timeout 120 app
+# infrasafe/105 (COMPOSE=«-f docker-compose.yml -f docker-compose.media.yml -f docker-compose.infrasafe.yml -f docker-compose.accounting.yml»):
+doppler run --project uk-management --config infrasafe -- docker compose -f docker-compose.yml -f docker-compose.media.yml -f docker-compose.infrasafe.yml -f docker-compose.accounting.yml build api access-api app migrate
+doppler run --project uk-management --config infrasafe -- docker compose -f docker-compose.yml -f docker-compose.media.yml -f docker-compose.infrasafe.yml -f docker-compose.accounting.yml run --rm --no-deps --name uk-migrate migrate
+doppler run --project uk-management --config infrasafe -- docker compose -f docker-compose.yml -f docker-compose.media.yml -f docker-compose.infrasafe.yml -f docker-compose.accounting.yml up -d --no-deps --wait --wait-timeout 120 api
+doppler run --project uk-management --config infrasafe -- docker compose -f docker-compose.yml -f docker-compose.media.yml -f docker-compose.infrasafe.yml -f docker-compose.accounting.yml up -d --no-deps --wait --wait-timeout 120 access-api
+doppler run --project uk-management --config infrasafe -- docker compose -f docker-compose.yml -f docker-compose.media.yml -f docker-compose.infrasafe.yml -f docker-compose.accounting.yml up -d --no-deps --wait --wait-timeout 120 app
 
-# profk (те же шаги, COMPOSE=«-f docker-compose.yml -f docker-compose.profk.yml -f docker-compose.payments.yml», --config profk):
-doppler run --project uk-management --config profk -- docker compose -f docker-compose.yml -f docker-compose.profk.yml -f docker-compose.payments.yml build api access-api app migrate
-doppler run --project uk-management --config profk -- docker compose -f docker-compose.yml -f docker-compose.profk.yml -f docker-compose.payments.yml run --rm --no-deps --name uk-migrate migrate
-doppler run --project uk-management --config profk -- docker compose -f docker-compose.yml -f docker-compose.profk.yml -f docker-compose.payments.yml up -d --no-deps --wait --wait-timeout 120 api
-doppler run --project uk-management --config profk -- docker compose -f docker-compose.yml -f docker-compose.profk.yml -f docker-compose.payments.yml up -d --no-deps --wait --wait-timeout 120 access-api
-doppler run --project uk-management --config profk -- docker compose -f docker-compose.yml -f docker-compose.profk.yml -f docker-compose.payments.yml up -d --no-deps --wait --wait-timeout 120 app
+# profk (те же шаги, COMPOSE=«-f docker-compose.yml -f docker-compose.profk.yml -f docker-compose.payments.yml -f docker-compose.accounting.yml», --config profk):
+doppler run --project uk-management --config profk -- docker compose -f docker-compose.yml -f docker-compose.profk.yml -f docker-compose.payments.yml -f docker-compose.accounting.yml build api access-api app migrate
+doppler run --project uk-management --config profk -- docker compose -f docker-compose.yml -f docker-compose.profk.yml -f docker-compose.payments.yml -f docker-compose.accounting.yml run --rm --no-deps --name uk-migrate migrate
+doppler run --project uk-management --config profk -- docker compose -f docker-compose.yml -f docker-compose.profk.yml -f docker-compose.payments.yml -f docker-compose.accounting.yml up -d --no-deps --wait --wait-timeout 120 api
+doppler run --project uk-management --config profk -- docker compose -f docker-compose.yml -f docker-compose.profk.yml -f docker-compose.payments.yml -f docker-compose.accounting.yml up -d --no-deps --wait --wait-timeout 120 access-api
+doppler run --project uk-management --config profk -- docker compose -f docker-compose.yml -f docker-compose.profk.yml -f docker-compose.payments.yml -f docker-compose.accounting.yml up -d --no-deps --wait --wait-timeout 120 app
 ```
 
 ⚠️ **Грабли раскатки 2026-09-23 (обе площадки):**
@@ -126,7 +126,7 @@ scripts/tag-deploy.sh <profk|infrasafe> --push     # тег на HEAD, кото�
 
 **Статус: opt-in, по умолчанию ВЫКЛЮЧЕН.** Пока в `COMPOSE` площадки нет последнего `-f docker-compose.registry.<площадка>.yml` (правая колонка таблицы выше), деплой идёт по командам выше, со сборкой на хосте. Эта сборка остаётся штатным fallback'ом, пока владелец не переключит обе площадки.
 
-**Откуда берутся образы.** На каждый push в `main` job `images-build` (`.github/workflows/ci.yml`) публикует кандидатов `ghcr.io/a-afanasyev/<образ>:ci-<полный SHA>`. Job `images-promote` ставит на них тег `sha-<полный SHA>` (и плавающий `main`), когда на этом коммите зелёные ВСЕ остальные job'ы `ci.yml`. Пересборки нет, прод получает тот же манифест. Тег `sha-<SHA>` пишется один раз. При повторном прогоне CI с тем же digest promote ничего не делает. Если digest другой, promote падает и не трогает ни `sha-`, ни `:main` этого образа. В `needs` входят и тесты payment_control (`payment-tests`, `payment-migration-drift`). Образов восемь: `uk-bot` (app, group-intake-bot), `uk-api` (api, migrate), `uk-access-api`, `uk-media-service` (media-service, media-migrate), `uk-resource-api` (resource-migrate/api/worker), `uk-payment-control` (payment-migrate/api) и `uk-frontend-profk` / `uk-frontend-infrasafe`. Платформа — только `linux/amd64`.
+**Откуда берутся образы.** На каждый push в `main` job `images-build` (`.github/workflows/ci.yml`) публикует кандидатов `ghcr.io/a-afanasyev/<образ>:ci-<полный SHA>`. Job `images-promote` ставит на них тег `sha-<полный SHA>` (и плавающий `main`), когда на этом коммите зелёные ВСЕ остальные job'ы `ci.yml`. Пересборки нет, прод получает тот же манифест. Тег `sha-<SHA>` пишется один раз. При повторном прогоне CI с тем же digest promote ничего не делает. Если digest другой, promote падает и не трогает ни `sha-`, ни `:main` этого образа. В `needs` входят и тесты payment_control (`payment-tests`, `payment-migration-drift`). Образов восемь: `uk-bot` (app, group-intake-bot), `uk-api` (api, migrate), `uk-access-api`, `uk-media-service` (media-service, media-migrate), `uk-resource-api` (resource-migrate/api/worker), `uk-payment-control` (payment-migrate/api) и `uk-frontend-profk` / `uk-frontend-infrasafe`. Платформа — только `linux/amd64`. Сервиса учёта материалов (`accounting-api`/`accounting-migrate`) среди них нет: registry-overlay его не трогает, в registry-режиме он по-прежнему собирается на хосте.
 
 **Связь тегов:** тег раскатки `<host>-YYYY-MM-DD` → коммит X → образы `sha-X`. `UK_IMAGE_SHA` на хосте = `git rev-parse HEAD` рабочей копии, то есть compose-файлы и образы всегда из одного коммита. `:main` — только для ручного dry-run, для деплоя его не использовать. Коммиты вне `main` в GHCR не попадают, поэтому их можно раскатать только host-сборкой.
 
@@ -145,8 +145,8 @@ scripts/tag-deploy.sh <profk|infrasafe> --push     # тег на HEAD, кото�
 
 ```bash
 # bash (в zsh нужен ${=COMPOSE}); COMPOSE = набор площадки + registry-overlay (обе колонки таблицы):
-#   profk: COMPOSE="-f docker-compose.yml -f docker-compose.profk.yml -f docker-compose.payments.yml -f docker-compose.registry.profk.yml"
-#   105:   COMPOSE="-f docker-compose.yml -f docker-compose.media.yml -f docker-compose.infrasafe.yml -f docker-compose.registry.infrasafe.yml"
+#   profk: COMPOSE="-f docker-compose.yml -f docker-compose.profk.yml -f docker-compose.payments.yml -f docker-compose.accounting.yml -f docker-compose.registry.profk.yml"
+#   105:   COMPOSE="-f docker-compose.yml -f docker-compose.media.yml -f docker-compose.infrasafe.yml -f docker-compose.accounting.yml -f docker-compose.registry.infrasafe.yml"
 : "${COMPOSE:?задайте COMPOSE своей площадки из таблицы SKILL — без него compose поднимет стек без overlay}"
 git pull --ff-only
 export UK_IMAGE_SHA=$(git rev-parse HEAD)          # ПОЛНЫЙ SHA; без него compose падает на :?
@@ -191,8 +191,8 @@ UK_IMAGE_SHA=<полный SHA раскатанного коммита> scripts/
 # 1) завести RESOURCE_APP_PASSWORD в Doppler (оба конфига) — владелец, значения в чат не выводить
 # 2) создать роль (идемпотентно; повтор = ротация пароля):
 # bash (в zsh нужен ${=COMPOSE}); COMPOSE — строго из таблицы «Площадка → COMPOSE» в .claude/skills/uk-deploy/SKILL.md:
-#   profk: COMPOSE="-f docker-compose.yml -f docker-compose.profk.yml -f docker-compose.payments.yml"
-#   105:   COMPOSE="-f docker-compose.yml -f docker-compose.media.yml -f docker-compose.infrasafe.yml"
+#   profk: COMPOSE="-f docker-compose.yml -f docker-compose.profk.yml -f docker-compose.payments.yml -f docker-compose.accounting.yml"
+#   105:   COMPOSE="-f docker-compose.yml -f docker-compose.media.yml -f docker-compose.infrasafe.yml -f docker-compose.accounting.yml"
 : "${COMPOSE:?задайте COMPOSE своей площадки из таблицы SKILL — без него compose поднимет стек без overlay}"
 doppler run --project uk-management --config <profk|infrasafe> -- \
   docker compose $COMPOSE run --rm resource-provision-roles
@@ -202,8 +202,8 @@ doppler run --project uk-management --config <profk|infrasafe> -- \
 
 ```bash
 # bash (в zsh нужен ${=COMPOSE}); COMPOSE — строго из таблицы «Площадка → COMPOSE» в .claude/skills/uk-deploy/SKILL.md:
-#   profk: COMPOSE="-f docker-compose.yml -f docker-compose.profk.yml -f docker-compose.payments.yml"
-#   105:   COMPOSE="-f docker-compose.yml -f docker-compose.media.yml -f docker-compose.infrasafe.yml"
+#   profk: COMPOSE="-f docker-compose.yml -f docker-compose.profk.yml -f docker-compose.payments.yml -f docker-compose.accounting.yml"
+#   105:   COMPOSE="-f docker-compose.yml -f docker-compose.media.yml -f docker-compose.infrasafe.yml -f docker-compose.accounting.yml"
 : "${COMPOSE:?задайте COMPOSE своей площадки из таблицы SKILL — без него compose поднимет стек без overlay}"
 doppler run --project uk-management --config <profk|infrasafe> -- \
   docker compose $COMPOSE build resource-api resource-worker resource-migrate
@@ -265,11 +265,11 @@ ALTER SEQUENCE media_files_id_seq, media_tags_id_seq, media_channels_id_seq, med
 
 ```bash
 # profk:
-doppler run --project uk-management --config profk -- docker compose -f docker-compose.yml -f docker-compose.profk.yml -f docker-compose.payments.yml build media-service
-doppler run --project uk-management --config profk -- docker compose -f docker-compose.yml -f docker-compose.profk.yml -f docker-compose.payments.yml up -d --no-deps --wait --wait-timeout 120 media-service
+doppler run --project uk-management --config profk -- docker compose -f docker-compose.yml -f docker-compose.profk.yml -f docker-compose.payments.yml -f docker-compose.accounting.yml build media-service
+doppler run --project uk-management --config profk -- docker compose -f docker-compose.yml -f docker-compose.profk.yml -f docker-compose.payments.yml -f docker-compose.accounting.yml up -d --no-deps --wait --wait-timeout 120 media-service
 # infrasafe/105 — оба -f:
-doppler run --project uk-management --config infrasafe -- docker compose -f docker-compose.yml -f docker-compose.media.yml -f docker-compose.infrasafe.yml build media-service
-doppler run --project uk-management --config infrasafe -- docker compose -f docker-compose.yml -f docker-compose.media.yml -f docker-compose.infrasafe.yml up -d --no-deps --wait --wait-timeout 120 media-service
+doppler run --project uk-management --config infrasafe -- docker compose -f docker-compose.yml -f docker-compose.media.yml -f docker-compose.infrasafe.yml -f docker-compose.accounting.yml build media-service
+doppler run --project uk-management --config infrasafe -- docker compose -f docker-compose.yml -f docker-compose.media.yml -f docker-compose.infrasafe.yml -f docker-compose.accounting.yml up -d --no-deps --wait --wait-timeout 120 media-service
 ```
 
 ⚠️ Изменили несекретную часть `media_service/.env` (каналы, `ALLOWED_ORIGINS`) — нужен `--force-recreate`: `env_file` не входит в config-hash, а `docker restart` вообще не перечитывает файл. `ALLOWED_FILE_TYPES` в этот файл НЕ добавлять — ломает старт.

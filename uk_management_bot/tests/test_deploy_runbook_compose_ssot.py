@@ -14,6 +14,7 @@
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import pytest
@@ -36,6 +37,8 @@ DEPLOY_SCRIPT = REPO_ROOT / "scripts" / "deploy-host.sh"
 NON_PROD_OVERLAYS = {"docker-compose.dev.yml"}
 PROFK = "docker-compose.profk.yml"
 PAYMENTS = "docker-compose.payments.yml"
+INFRASAFE = "docker-compose.infrasafe.yml"
+ACCOUNTING = "docker-compose.accounting.yml"
 
 pytestmark = pytest.mark.skipif(
     not SKILL.exists(), reason="в образе нет .claude/ — гейт гоняется в CI и make test-ci"
@@ -69,6 +72,22 @@ def profk_commands_without_payments(text: str) -> list[str]:
     ]
 
 
+def commands_without_accounting(text: str) -> list[str]:
+    """Команды/наборы `-f` любой площадки без overlay учёта материалов.
+
+    2026-12-11: «Материалы v2» включены на обеих площадках, а `deploy-host.sh` и
+    регламент знали только прежние наборы — выкатка пересоздала api без
+    `ACCOUNTING_SERVICE_URL/TOKEN`, и раздел учёта потерял сервис.
+    """
+    return [
+        line.strip()
+        for line in text.splitlines()
+        if (PROFK in line or INFRASAFE in line)
+        and ("docker compose" in line or "-f docker-compose.yml" in line)
+        and ACCOUNTING not in line
+    ]
+
+
 COMPOSE_GUARD = "${COMPOSE:?"
 
 
@@ -94,6 +113,19 @@ def test_every_prod_overlay_is_in_site_table():
     assert overlays, "не найдено ни одного overlay — гейт ничего не проверяет"
     missing = [name for name in overlays if name not in rows]
     assert not missing, f"overlay не упомянут в таблице SKILL: {missing}"
+
+
+def test_both_rows_include_accounting():
+    rows = _site_table(SKILL.read_text(encoding="utf-8"))
+    assert rows and all(ACCOUNTING in re.findall(r"`([^`]+)`", row)[1] for row in rows), (
+        "учёт материалов включён на обеих площадках — overlay обязан быть в наборе каждой"
+    )
+
+
+@pytest.mark.parametrize("doc", DEPLOY_DOCS, ids=lambda p: p.name)
+def test_no_site_command_without_accounting(doc: Path):
+    offenders = commands_without_accounting(doc.read_text(encoding="utf-8"))
+    assert not offenders, f"{doc.name}: команды площадки без {ACCOUNTING}: {offenders}"
 
 
 def test_profk_row_includes_payments():
@@ -138,6 +170,9 @@ def test_gate_catches_synthetic_violation():
     assert profk_commands_without_payments(bad) == [bad]
     assert profk_commands_without_payments(good) == []
     assert profk_commands_without_payments(f"| Compose | `-f docker-compose.yml -f {PROFK}` |")
+    no_acc = f"docker compose -f docker-compose.yml -f docker-compose.media.yml -f {INFRASAFE} up -d api"
+    assert commands_without_accounting(no_acc) == [no_acc]
+    assert commands_without_accounting(f"{no_acc[:-9]} -f {ACCOUNTING} up -d api") == []
     unguarded = "```bash\ndoppler run -- docker compose $COMPOSE up -d api\n```"
     guarded = '```bash\n: "${COMPOSE:?x}"\ndoppler run -- docker compose $COMPOSE up -d api\n```'
     assert unguarded_compose_blocks(unguarded)
