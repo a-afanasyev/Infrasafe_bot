@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
-import { render, screen, waitFor, fireEvent } from '../../test/test-utils'
+import { render, screen, waitFor, fireEvent, within } from '../../test/test-utils'
 import { server } from '../../test/msw/server'
 import { useAuthStore } from '../../stores/authStore'
 import { actionsFor } from '../../test/authz'
@@ -73,6 +73,20 @@ describe('Учётная панель', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Справочник' }))
     expect(await screen.findByText(/Кабель · м/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Добавить|Сохранить/ })).toBeNull()
+  })
+
+  it('вкладки сгруппированы: приход и расход, справочники, отчёты', async () => {
+    mock()
+    render(<AccountingPage />)
+    await screen.findByRole('tab', { name: 'Склад' })
+    const names = (group: string) =>
+      within(screen.getByRole('tablist', { name: group })).getAllByRole('tab').map((tab) => tab.textContent)
+    // «Закупок» у бухгалтера материалов нет — нет прав на закупки (как и до группировки)
+    expect(names('Приход и расход')).toEqual(['Приход', 'Без заявки', 'Разбор', 'Обрезки', 'Инвентаризация'])
+    expect(names('Справочники')).toEqual(['Справочник'])
+    expect(names('Отчёты')).toEqual(['Отчёты', 'Печатные формы'])
+    fireEvent.click(screen.getByRole('tab', { name: 'Справочник' }))
+    expect(await screen.findByText(/Кабель · м/)).toBeInTheDocument()
   })
 
   it('режим подготовки — вкладки «Приход» нет', async () => {
