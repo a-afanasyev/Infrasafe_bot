@@ -7,7 +7,7 @@ import LoadingSpinner from '../../components/shared/LoadingSpinner'
 import EmptyState from '../../components/shared/EmptyState'
 import {
   ACCOUNTING_BASE, accountingHttp, inTwa, accountingError, fmtNumber, isDecimal, normalizeDecimal, useAccountingWrite, useMaterials,
-  usePurchaseNeeds, usePurchases, useSuppliers, type Purchase, type PurchaseLineBody,
+  materialLabel, usePurchaseNeeds, usePurchases, useSuppliers, type Purchase, type PurchaseLineBody,
 } from '../../features/accounting/api'
 
 /** Количество в единицах закупки: учётные / коэффициент, вверх до 0.001; штучные — целыми
@@ -169,7 +169,7 @@ function PurchaseCard({ purchase, canManage, canApprove }: { purchase: Purchase;
               <select aria-label={t('accounting.material')} className="flex-1 rounded-md border border-border bg-transparent px-2 text-sm"
                 value={line.material_id} onChange={(e) => setLine(index, { material_id: e.target.value })}>
                 {(materials.data ?? []).filter((m) => m.is_active || String(m.id) === line.material_id).map((m) => (
-                  <option key={m.id} value={m.id}>{m.name} ({m.purchase_unit})</option>
+                  <option key={m.id} value={m.id}>{materialLabel(m)} ({m.purchase_unit})</option>
                 ))}
               </select>
               <Input aria-label={t('accounting.qty')} inputMode="decimal" className="w-24" value={line.qty}

@@ -13,7 +13,7 @@ vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.f
 const as = (role: string) =>
   useAuthStore.setState({ user: { id: 1, roles: [role], actions: actionsFor([role]) }, isAuthenticated: true, hydrating: false })
 
-const MATERIAL = { id: 5, name: 'Кабель', category_id: 1, unit: 'м', purchase_unit: 'м', purchase_factor: '1',
+const MATERIAL = { id: 5, name: 'Кабель', sku: 'ЭЛ-0001', category_id: 1, unit: 'м', purchase_unit: 'м', purchase_factor: '1',
   is_integer: false, min_stock: '50', is_active: true }
 
 function mock(mode: 'prepare' | 'live' = 'live') {
@@ -21,7 +21,7 @@ function mock(mode: 'prepare' | 'live' = 'live') {
   server.use(
     http.get('*/api/v2/accounting/status', () => HttpResponse.json({ mode, service: 'ok' })),
     http.get('*/api/v2/accounting/materials', () => HttpResponse.json([MATERIAL])),
-    http.get('*/api/v2/accounting/categories', () => HttpResponse.json([{ id: 1, name: 'Электрика', account_code: '1010' }])),
+    http.get('*/api/v2/accounting/categories', () => HttpResponse.json([{ id: 1, name: 'Электрика', account_code: '1010', prefix: 'EL' }])),
     http.get('*/api/v2/accounting/suppliers', () => HttpResponse.json([{ id: 3, name: 'ООО Свет', inn: null, is_active: true }])),
     http.get('*/api/v2/accounting/stock', () => HttpResponse.json([{ material_id: 5, qty: '30.000', amount: '4500.00' }])),
     http.post('*/api/v2/accounting/attachments', () => HttpResponse.json({ media_id: 77 })),
@@ -69,7 +69,7 @@ describe('Учётная панель', () => {
     render(<AccountingPage />)
     await screen.findByRole('tab', { name: 'Склад' })
     const tabs = screen.getAllByRole('tab').map((tab) => tab.textContent)
-    expect(tabs).toEqual(['Склад', 'Справочник', 'Отчёты', 'Печатные формы'])
+    expect(tabs).toEqual(['Склад', 'Справочник', 'Наклейки', 'Отчёты', 'Печатные формы'])
     fireEvent.click(screen.getByRole('tab', { name: 'Справочник' }))
     expect(await screen.findByRole('row', { name: /Кабель м Электрика/ })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Добавить|Сохранить/ })).toBeNull()
@@ -83,7 +83,7 @@ describe('Учётная панель', () => {
       within(screen.getByRole('tablist', { name: group })).getAllByRole('tab').map((tab) => tab.textContent)
     // «Закупок» у бухгалтера материалов нет — нет прав на закупки (как и до группировки)
     expect(names('Приход и расход')).toEqual(['Приход', 'Без заявки', 'Разбор', 'Обрезки', 'Инвентаризация'])
-    expect(names('Справочники')).toEqual(['Справочник'])
+    expect(names('Справочники')).toEqual(['Справочник', 'Наклейки'])
     expect(names('Отчёты')).toEqual(['Отчёты', 'Печатные формы'])
     fireEvent.click(screen.getByRole('tab', { name: 'Справочник' }))
     expect(await screen.findByRole('row', { name: /Кабель м Электрика/ })).toBeInTheDocument()
@@ -96,12 +96,50 @@ describe('Учётная панель', () => {
     const table = (name: string) => screen.getByRole('table', { name })
     const headers = (name: string) => within(table(name)).getAllByRole('columnheader').map((h) => h.textContent)
     await screen.findByRole('table', { name: 'Материалы' })
-    expect(headers('Материалы')).toEqual(['Материал', 'Единица', 'Категория', 'Штучный', 'Мин. остаток'])
-    expect(within(table('Материалы')).getByRole('row', { name: 'Кабель м Электрика — 50' })).toBeInTheDocument()
-    expect(headers('Категории')).toEqual(['Категория', 'Счёт', 'Материалов'])
-    expect(within(table('Категории')).getByRole('row', { name: 'Электрика 1010 1' })).toBeInTheDocument()
+    expect(headers('Материалы')).toEqual(['Артикул', 'Материал', 'Единица', 'Категория', 'Штучный', 'Мин. остаток'])
+    expect(within(table('Материалы')).getByRole('row', { name: 'ЭЛ-0001 Кабель м Электрика — 50' })).toBeInTheDocument()
+    expect(headers('Категории')).toEqual(['Категория', 'Префикс', 'Счёт', 'Материалов'])
+    expect(within(table('Категории')).getByRole('row', { name: 'Электрика EL 1010 1' })).toBeInTheDocument()
     expect(headers('Поставщики')).toEqual(['Поставщик', 'ИНН'])
     expect(within(table('Поставщики')).getByRole('row', { name: 'ООО Свет —' })).toBeInTheDocument()
+  })
+
+  it('артикулы: префикс категории заглавными, у материала пусто — артикул выдаст сервис', async () => {
+    mock()
+    const posted: Record<string, unknown>[] = []
+    server.use(http.post('*/api/v2/accounting/:kind', async ({ request }) => {
+      posted.push(await request.json() as Record<string, unknown>)
+      return HttpResponse.json({ id: 9 })
+    }))
+    const user = userEvent.setup()
+    render(<AccountingPage />)
+    await user.click(await screen.findByRole('tab', { name: 'Справочник' }))
+    await user.type(await screen.findByRole('textbox', { name: 'Категория' }), 'Сантехника')
+    await user.type(screen.getByLabelText('Префикс'), 'сн-sn1')  // кириллица и знаки отбрасываются
+    await user.click(within(screen.getByLabelText('Префикс').closest('form')!).getByRole('button', { name: 'Добавить' }))
+    await waitFor(() => expect(posted).toEqual([{ name: 'Сантехника', prefix: 'SN1' }]))
+    await user.type(screen.getAllByLabelText('Материал')[0], 'Кран')
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Категория' }), '1')
+    await user.click(within(screen.getByLabelText('Артикул').closest('form')!).getByRole('button', { name: 'Добавить' }))
+    await waitFor(() => expect(posted[1]).toMatchObject({ name: 'Кран', sku: null, category_id: 1 }))
+  })
+
+  it('префикс существующей категории меняется отдельной формой', async () => {
+    mock()
+    const put: { url: string; body: unknown }[] = []
+    server.use(http.put('*/api/v2/accounting/categories/:id', async ({ request }) => {
+      put.push({ url: new URL(request.url).pathname, body: await request.json() })
+      return HttpResponse.json({ id: 1 })
+    }))
+    const user = userEvent.setup()
+    render(<AccountingPage />)
+    await user.click(await screen.findByRole('tab', { name: 'Справочник' }))
+    const form = await screen.findByRole('form', { name: 'Префикс категории' })
+    await user.selectOptions(within(form).getByLabelText('Категория для префикса'), '1')
+    await user.type(within(form).getByLabelText('Новый префикс'), 'el')
+    await user.click(within(form).getByRole('button', { name: 'Сменить префикс' }))
+    await waitFor(() => expect(put).toEqual([{ url: expect.stringMatching(/\/categories\/1$/),
+      body: { id: 1, name: 'Электрика', prefix: 'EL' } }]))
   })
 
   it('удаление записей: вкладка «Документы» и кнопки справочника — только с правом', async () => {
@@ -135,7 +173,7 @@ describe('Учётная панель', () => {
     await user.click(screen.getByRole('tab', { name: 'Справочник' }))
     const materials = await screen.findByRole('table', { name: 'Материалы' })
     expect(within(materials).getByText(/скрыт/)).toBeInTheDocument()
-    await user.click(within(within(materials).getByRole('row', { name: /^Кабель/ })).getByRole('button', { name: 'Удалить' }))
+    await user.click(within(within(materials).getByRole('row', { name: /^ЭЛ-0001 Кабель/ })).getByRole('button', { name: 'Удалить' }))
     await user.click(await screen.findByRole('button', { name: 'Удалить запись' }))
     await waitFor(() => expect(deleted).toEqual(['materials/5']))
   })

@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
   accountingError, fmtNumber, inTwa, isDecimal, normalizeDecimal, uploadAttachment, useAccountingStatus, useAccountingWrite, useCategories, useMaterials,
-  useAccountingDelete, usePurchases, useStock, useSuppliers, type DeletableCatalog, type Material,
+  materialLabel, useAccountingDelete, usePurchases, useStock, useSuppliers, type DeletableCatalog, type Material,
 } from '../../features/accounting/api'
 import ConfirmDialog from '../../components/shared/ConfirmDialog'
 import UnresolvedTab from './UnresolvedTab'
@@ -22,19 +22,22 @@ import LedgerTab from './LedgerTab'
 import FormsTab from './FormsTab'
 import ReportsTab from './ReportsTab'
 import DocumentsTab from './DocumentsTab'
+import LabelsTab from './LabelsTab'
 
 type Tab = 'stock' | 'catalog' | 'receipt' | 'purchases' | 'inventory' | 'unresolved' | 'object' | 'waste' | 'ledger' | 'forms'
-  | 'reports' | 'documents'
+  | 'reports' | 'documents' | 'labels'
 /** Группы вкладок: склад отдельно, движения, справочники, отчёты. Подпись группы —
  *  `accounting.tabGroups.<key>`; у «Склада» подписи нет (дублировала бы вкладку). */
 const TAB_GROUPS: { key: string; caption: boolean; tabs: Tab[] }[] = [
   { key: 'stock', caption: false, tabs: ['stock'] },
   { key: 'movements', caption: true, tabs: ['receipt', 'purchases', 'object', 'unresolved', 'waste', 'inventory', 'documents'] },
-  { key: 'catalogs', caption: true, tabs: ['catalog'] },
+  { key: 'catalogs', caption: true, tabs: ['catalog', 'labels'] },
   { key: 'reports', caption: true, tabs: ['reports', 'ledger', 'forms'] },
 ]
 const fmt = fmtNumber
 const cell = 'px-3 py-2 text-sm text-text-primary'
+/** Префикс артикула — латиницей по-узбекски (решение владельца 2026-12-12): заглавные A–Z и цифры. */
+const skuPrefix = (value: string) => value.toUpperCase().replace(/[^A-Z0-9]/g, '')
 
 /**
  * Учётная панель (минимум этапа 2): склад с суммами, справочник, приход с
@@ -70,6 +73,7 @@ export default function AccountingPage({ actions: given }: { actions?: string[] 
   const live = status.data.mode === 'live'
   const tabs: Tab[] = [
     ...(canStock ? ['stock' as const] : []), 'catalog',
+    ...(canStock && !inTwa() ? ['labels' as const] : []),  // наклейки печатаются из браузера дашборда
     ...(live ? [
       ...(canReceipt ? ['receipt' as const] : []),
       ...(canStock && (canPurchase || canApprove) ? ['purchases' as const] : []),
@@ -125,6 +129,7 @@ export default function AccountingPage({ actions: given }: { actions?: string[] 
       {tab === 'forms' && canStock && live && <FormsTab />}
       {tab === 'reports' && canReports && live && <ReportsTab />}
       {tab === 'documents' && canDelete && live && <DocumentsTab />}
+      {tab === 'labels' && canStock && <LabelsTab />}
     </div>
   )
 }
@@ -141,6 +146,7 @@ function StockTab() {
   return (
     <table className="w-full border border-border rounded-lg">
       <thead><tr className="bg-surface-secondary text-left">
+        <th className={cell}>{t('accounting.sku')}</th>
         <th className={cell}>{t('accounting.material')}</th>
         <th className={cell}>{t('accounting.qty')}</th>
         <th className={cell}>{t('accounting.amount')}</th>
@@ -151,6 +157,7 @@ function StockTab() {
           const low = material?.min_stock != null && Number(row.qty) < Number(material.min_stock)
           return (
             <tr key={row.material_id} className="border-t border-border">
+              <td className={`${cell} whitespace-nowrap`}>{material?.sku ?? '—'}</td>
               <td className={cell}>{material?.name ?? `#${row.material_id}`}</td>
               <td className={`${cell} ${low ? 'text-red-600 font-medium' : ''}`}>{fmt(row.qty)} {material?.unit}</td>
               <td className={cell}>{fmt(row.amount)}</td>
@@ -158,7 +165,7 @@ function StockTab() {
           )
         })}
         <tr className="border-t border-border font-medium">
-          <td className={cell} colSpan={2}>{t('accounting.total')}</td>
+          <td className={cell} colSpan={3}>{t('accounting.total')}</td>
           <td className={cell}>{fmt(total)}</td>
         </tr>
       </tbody>
@@ -222,11 +229,14 @@ function CatalogTab({ canEdit, canDelete }: { canEdit: boolean; canDelete: boole
   const categories = useCategories()
   const materials = useMaterials()
   const suppliers = useSuppliers()
-  const addCategory = useAccountingWrite<{ name: string }>('post', () => '/categories', 'accounting.saved')
+  const addCategory = useAccountingWrite<{ name: string; prefix?: string }>('post', () => '/categories', 'accounting.saved')
   const addMaterial = useAccountingWrite<Partial<Material>>('post', () => '/materials', 'accounting.saved')
   const addSupplier = useAccountingWrite<{ name: string; inn?: string }>('post', () => '/suppliers', 'accounting.saved')
-  const [category, setCategory] = useState('')
-  const [material, setMaterial] = useState({ name: '', unit: 'шт', category_id: '', is_integer: true })
+  const setPrefix = useAccountingWrite<{ id: number; name: string; prefix: string }>(
+    'put', (b) => `/categories/${b.id}`, 'accounting.saved')
+  const [category, setCategory] = useState({ name: '', prefix: '' })
+  const [prefixEdit, setPrefixEdit] = useState({ id: '', prefix: '' })
+  const [material, setMaterial] = useState({ name: '', sku: '', unit: 'шт', category_id: '', is_integer: true })
   const [supplier, setSupplier] = useState('')
   const remove = useAccountingDelete()
   const [toDelete, setToDelete] = useState<{ kind: DeletableCatalog; id: number; name: string } | null>(null)
@@ -244,16 +254,18 @@ function CatalogTab({ canEdit, canDelete }: { canEdit: boolean; canDelete: boole
         <h2 id="catalog-materials" className="font-semibold text-text-primary">{t('accounting.materials')}</h2>
         <CatalogTable labelledBy="catalog-materials" onDelete={deleter('materials', materials.data)}
           hidden={new Set((materials.data ?? []).filter((m) => !m.is_active).map((m) => m.id))}
-          headers={[t('accounting.material'), t('accounting.unit'), t('accounting.category'),
+          headers={[t('accounting.sku'), t('accounting.material'), t('accounting.unit'), t('accounting.category'),
             t('accounting.isInteger'), t('accounting.catalogTable.minStock')]}
-          rows={(materials.data ?? []).map((m) => [m.id, [m.name, m.unit, categoryName.get(m.category_id) ?? '—',
+          rows={(materials.data ?? []).map((m) => [m.id, [m.sku ?? '—', m.name, m.unit, categoryName.get(m.category_id) ?? '—',
             m.is_integer ? t('accounting.catalogTable.yes') : '—', m.min_stock ? fmt(m.min_stock) : '—']])} />
         {canEdit && (
           <form className="flex flex-wrap gap-2" onSubmit={(e) => {
             e.preventDefault()
-            addMaterial.mutate({ ...material, category_id: Number(material.category_id) },
-              { onSuccess: () => setMaterial((m) => ({ ...m, name: '' })) })
+            addMaterial.mutate({ ...material, sku: material.sku.trim() || null, category_id: Number(material.category_id) },
+              { onSuccess: () => setMaterial((m) => ({ ...m, name: '', sku: '' })) })
           }}>
+            <Input aria-label={t('accounting.sku')} placeholder={t('accounting.skuAuto')} className="w-32"
+              value={material.sku} onChange={(e) => setMaterial({ ...material, sku: e.target.value })} />
             <Input aria-label={t('accounting.material')} placeholder={t('accounting.material')} className="flex-1 min-w-40"
               value={material.name} onChange={(e) => setMaterial({ ...material, name: e.target.value })} />
             <Input aria-label={t('accounting.unit')} className="w-20" value={material.unit}
@@ -277,16 +289,43 @@ function CatalogTab({ canEdit, canDelete }: { canEdit: boolean; canDelete: boole
       <section className="flex flex-col gap-3">
         <h2 id="catalog-categories" className="font-semibold text-text-primary">{t('accounting.categories')}</h2>
         <CatalogTable labelledBy="catalog-categories" onDelete={deleter('categories', categories.data)}
-          headers={[t('accounting.category'), t('accounting.catalogTable.account'), t('accounting.catalogTable.materialsCount')]}
-          rows={(categories.data ?? []).map((c) => [c.id, [c.name, c.account_code || '—', String(perCategory.get(c.id) ?? 0)]])} />
+          headers={[t('accounting.category'), t('accounting.skuPrefix'), t('accounting.catalogTable.account'),
+            t('accounting.catalogTable.materialsCount')]}
+          rows={(categories.data ?? []).map((c) => [c.id, [c.name, c.prefix ?? `K${c.id}`, c.account_code || '—',
+            String(perCategory.get(c.id) ?? 0)]])} />
         {canEdit && (
           <form className="flex gap-2" onSubmit={(e) => {
             e.preventDefault()
-            addCategory.mutate({ name: category.trim() }, { onSuccess: () => setCategory('') })
+            addCategory.mutate({ name: category.name.trim(), prefix: category.prefix.trim() || undefined },
+              { onSuccess: () => setCategory({ name: '', prefix: '' }) })
           }}>
-            <Input aria-label={t('accounting.category')} placeholder={t('accounting.category')} value={category}
-              onChange={(e) => setCategory(e.target.value)} />
-            <Button size="sm" type="submit" disabled={!category.trim() || addCategory.isPending}>{t('accounting.add')}</Button>
+            <Input aria-label={t('accounting.category')} placeholder={t('accounting.category')} value={category.name}
+              onChange={(e) => setCategory({ ...category, name: e.target.value })} />
+            <Input aria-label={t('accounting.skuPrefix')} placeholder={t('accounting.skuPrefixHint')} className="w-28"
+              maxLength={6} value={category.prefix}
+              onChange={(e) => setCategory({ ...category, prefix: skuPrefix(e.target.value) })} />
+            <Button size="sm" type="submit" disabled={!category.name.trim() || addCategory.isPending}>{t('accounting.add')}</Button>
+          </form>
+        )}
+        {canEdit && (categories.data ?? []).length > 0 && (
+          // Смена префикса переименует выданные артикулы категории, номера сохранятся (K1-0007 → ЭЛ-0007).
+          <form aria-label={t('accounting.skuPrefixChange')} className="flex flex-wrap gap-2" onSubmit={(e) => {
+            e.preventDefault()
+            const target = (categories.data ?? []).find((c) => c.id === Number(prefixEdit.id))
+            if (target) setPrefix.mutate({ id: target.id, name: target.name, prefix: prefixEdit.prefix },
+              { onSuccess: () => setPrefixEdit({ id: '', prefix: '' }) })
+          }}>
+            <select aria-label={t('accounting.skuPrefixCategory')} className="rounded-md border border-border bg-transparent px-2 text-sm"
+              value={prefixEdit.id} onChange={(e) => setPrefixEdit({ ...prefixEdit, id: e.target.value })}>
+              <option value="">{t('accounting.skuPrefixCategory')}</option>
+              {(categories.data ?? []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </select>
+            <Input aria-label={t('accounting.skuPrefixNew')} placeholder={t('accounting.skuPrefixHint')} className="w-28"
+              maxLength={6} value={prefixEdit.prefix}
+              onChange={(e) => setPrefixEdit({ ...prefixEdit, prefix: skuPrefix(e.target.value) })} />
+            <Button size="sm" type="submit" variant="outline" disabled={!prefixEdit.id || setPrefix.isPending}>
+              {t('accounting.skuPrefixSave')}
+            </Button>
           </form>
         )}
       </section>
@@ -399,7 +438,7 @@ function ReceiptTab() {
             value={line.material_id} onChange={(e) => setLine(index, { material_id: e.target.value })}>
             <option value="">{t('accounting.material')}</option>
             {(materials.data ?? []).filter((m) => m.is_active).map((m) => (
-              <option key={m.id} value={m.id}>{m.name} ({m.purchase_unit})</option>
+              <option key={m.id} value={m.id}>{materialLabel(m)} ({m.purchase_unit})</option>
             ))}
           </select>
           <Input aria-label={t('accounting.qty')} placeholder={t('accounting.qty')} inputMode="decimal" className="w-28"

@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
   fmtNumber, isDecimal, normalizeDecimal, useAccountingWrite, useMaterials, useUnresolved,
-  type ResolveBody, type UnresolvedRow,
+  materialLabel, type ResolveBody, type UnresolvedRow,
 } from '../../features/accounting/api'
 
 /**
@@ -58,7 +58,7 @@ function UnresolvedItem({ row, materials, busy, onResolve }: ItemProps) {
         <select aria-label={t('accounting.material')} className="flex-1 min-w-48 rounded-md border border-border bg-transparent px-2 text-sm"
           value={materialId} onChange={(e) => setMaterialId(e.target.value)}>
           <option value="">{t('accounting.material')}</option>
-          {materials.map((m) => <option key={m.id} value={m.id}>{m.name} ({m.unit})</option>)}
+          {materials.map((m) => <option key={m.id} value={m.id}>{materialLabel(m)} ({m.unit})</option>)}
         </select>
         <Input aria-label={t('accounting.qty')} inputMode="decimal" className="w-28" value={qty}
           onChange={(e) => setQty(e.target.value)} />

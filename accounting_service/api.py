@@ -18,6 +18,9 @@ from accounting_service.ops import (catalog, deletions, exports, forms, inventor
 from accounting_service.ops.common import Actor, OpError
 
 Name = Field(min_length=1, max_length=300)
+#: Префикс артикула категории: до 6 латинских букв/цифр — по-узбекски латиницей (решение владельца
+#: 2026-12-12; USB-сканер в режиме клавиатуры кириллицу набирает неверно); пусто — без префикса.
+SKU_PREFIX = r"^[A-Za-z0-9]{0,6}$"
 ShortName = Field(min_length=1, max_length=200)
 # Границы int4: иначе огромный id даёт DataError и 500 вместо 404/422.
 Id = Annotated[int, Field(gt=0, lt=2**31)]
@@ -65,12 +68,14 @@ class Out(BaseModel):
 class CategoryIn(BaseModel):
     name: str = ShortName
     account_code: str = Field(default="1010", pattern=r"^\d{4}$")
+    prefix: str | None = Field(default=None, pattern=SKU_PREFIX)
 
 
 class CategoryOut(Out):
     id: int
     name: str
     account_code: str
+    prefix: str | None
 
 
 class MaterialIn(BaseModel):

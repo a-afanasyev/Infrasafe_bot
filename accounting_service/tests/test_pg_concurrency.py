@@ -73,6 +73,16 @@ def race(client, *payloads):
     return results
 
 
+def test_parallel_materials_in_one_category_get_distinct_skus(client):
+    """Артикул выдаётся под блокировкой строки категории: параллельные создания не делят номер."""
+    category = client.post("/v1/categories", json={"name": f"cat-{uuid.uuid4()}", "prefix": "RACE"}).json()
+    payloads = [("/v1/materials", {"json": {"name": f"m-{uuid.uuid4()}", "category_id": category["id"], "unit": "шт"}})
+                for _ in range(4)]
+    responses = race(client, *payloads)
+    assert [r.status_code for r in responses] == [200] * 4, [r.text for r in responses]
+    assert sorted(r.json()["sku"] for r in responses) == ["RACE-0001", "RACE-0002", "RACE-0003", "RACE-0004"]
+
+
 def stock_of(client, material_id):
     rows = {row["material_id"]: row for row in client.get("/v1/stock").json()}
     return rows.get(material_id, {"qty": "0"})["qty"]
