@@ -66,7 +66,8 @@ describe('TransitionModal — «Выполнена» с фото', () => {
     server.use(http.get('*/api/v2/media/request/260101-001', () => HttpResponse.json([])))
     render(<TransitionModal requestNumber="260101-001" targetStatus="Выполнена" onConfirm={noop} onCancel={noop} />)
     expect(await screen.findByTestId('before-upload-input')).toHaveAttribute('accept', 'image/jpeg,image/png')
-    expect(screen.getByTestId('completion-upload-input')).toBeInTheDocument()
+    // Фотоотчёт — только фото (2026-12-12): видео в выборе файла нет.
+    expect(screen.getByTestId('completion-upload-input')).toHaveAttribute('accept', 'image/jpeg,image/png')
   })
 })
 

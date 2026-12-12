@@ -99,7 +99,7 @@ Ijrochining asosiy menyusi: «🔄 Smena», «📋 Mening smenalarim», «📋 M
 - **Puldan olish.** «🆓 Bo'sh arizalar» → «🙋 Arizani olish». Guruhdagi boshqa navbatchilarga ariza allaqachon olingani haqida xabar boradi.
 - **Xarid.** «Jarayonda» holatidagi ariza kartochkasida xaridni tanlang va nima sotib olish kerakligini yozing.
 - **Materiallar.** «📦 Materiallar» tugmasi arizani ilovada ochadi: sarflangan materiallarni, qoldiqlarni va materiallar suratini kiriting. Ular surat bilan «Tayyor» bosilganda hisobdan chiqariladi. Tugma UK materiallar hisobini yuritganda bo‘ladi.
-- **Yakunlash.** Yakunlashni tanlang, hisobot yozing, foto, video yoki hujjatlarni qo'shing yoki «✅ Mediasiz yakunlash»ni bosing. Tasdiqlang — ariza menejerga tekshiruvga ketadi.
+- **Yakunlash.** Yakunlashni tanlang, hisobot yozing, surat qo'shing yoki «✅ Mediasiz yakunlash»ni bosing. Tasdiqlang — ariza menejerga tekshiruvga ketadi. Hisobotga faqat surat qabul qilinadi: video va fayllarni bot olmaydi.
 
 **Ishchi guruhda «tayyor».** Agar ishchi guruhga ariza tegi bilan birga «готово», «сделал» yoki «tayyor» deb yozsangiz, bot yangi ariza yaratmaydi. Buning o'rniga u shaxsiy chatga «✅ Qaysi arizani yopdingiz?» xabarini ishdagi arizalaringiz ro'yxati bilan yuboradi. Arizani bosing va rasm oling. Agar guruhdagi xabarga rasm qo'shgan bo'lsangiz, bot arizani shu rasm bilan yopishni taklif qiladi.
 

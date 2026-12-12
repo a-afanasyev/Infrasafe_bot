@@ -340,6 +340,67 @@ async def test_assigned_executor_cannot_upload_before_photo_via_proxy(client, db
     assert captured["calls"] == 0
 
 
+# ── Фотоотчёт — только фото (решение владельца 2026-12-12) ──────────────
+
+MP4 = b"\x00\x00\x00\x18ftypmp42" + b"0" * 64
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("category", ["completion_video", "completion_document"])
+async def test_completion_video_and_document_retired(client, db_session, monkeypatch, category):
+    await _seed_request(db_session)
+    captured = _install_media_stub(monkeypatch)
+
+    resp = await _upload(client, category=category)
+
+    assert resp.status_code == 415, resp.text
+    assert captured["calls"] == 0
+
+
+@pytest.mark.asyncio
+async def test_completion_photo_rejects_video_bytes_under_image_type(client, db_session, monkeypatch):
+    """TWA загрузчик принимал video/* и слал его как completion_photo; клиентский
+    image/jpeg не спасает — тип решает сниффер."""
+    await _seed_request(db_session)
+    captured = _install_media_stub(monkeypatch)
+
+    resp = await _upload(client, category="completion_photo", content=MP4)
+
+    assert resp.status_code == 415, resp.text
+    assert captured["calls"] == 0
+
+
+@pytest.mark.asyncio
+async def test_completion_photo_rejects_video_content_type(client, db_session, monkeypatch):
+    await _seed_request(db_session)
+    captured = _install_media_stub(monkeypatch)
+
+    resp = await client.post(
+        "/api/v2/media/upload",
+        files=[("file", ("x.mp4", io.BytesIO(MP4), "video/mp4"))],
+        data={"request_number": RN, "category": "completion_photo"},
+    )
+
+    assert resp.status_code == 415, resp.text
+    assert captured["calls"] == 0
+
+
+@pytest.mark.asyncio
+async def test_request_video_still_accepted(client, db_session, resident_user, monkeypatch):
+    """Видео жителя к заявке запрет не трогает."""
+    await _seed_request(db_session, user_id=resident_user.id)
+    _install_media_stub(monkeypatch)
+    _act_as(resident_user)
+
+    resp = await client.post(
+        "/api/v2/media/upload",
+        files=[("file", ("x.mp4", io.BytesIO(MP4), "video/mp4"))],
+        data={"request_number": RN, "category": "request_video"},
+    )
+
+    assert resp.status_code == 200, resp.text
+
+
 @pytest.mark.asyncio
 async def test_before_photo_rejects_video(client, db_session, monkeypatch):
     await _seed_request(db_session)

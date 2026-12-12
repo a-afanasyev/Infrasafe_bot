@@ -217,6 +217,22 @@ async def test_executor_completion_album_keeps_all_files():
 
 
 @pytest.mark.asyncio
+async def test_executor_completion_rejects_video_without_storing():
+    """Фотоотчёт — только фото (2026-12-12): видео не копится, исполнитель получает подсказку."""
+    from uk_management_bot.handlers.requests import executor as ex
+
+    state = _state()
+    await state.update_data(executor_request_number="260923-001")
+    msg = _photo_message(0)
+    msg.photo = None
+    msg.video = MagicMock(file_id="video-0")
+    await ex.executor_reject_completion_non_photo(msg, language="uz")
+
+    assert "completion_media" not in await state.get_data()
+    assert _answered_texts([msg]) == [get_text("requests.completion_photo_only", language="uz")]
+
+
+@pytest.mark.asyncio
 async def test_return_media_album_keeps_all_files():
     from uk_management_bot.handlers import request_acceptance as ra
 

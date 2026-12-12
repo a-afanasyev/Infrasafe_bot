@@ -92,7 +92,8 @@ export default function CompletionReport() {
 
       <div className="bg-white dark:bg-gray-800 rounded-2xl p-4 border border-gray-100 dark:border-gray-700 mb-4">
         <p className="text-[12px] text-gray-500 mb-2">{t('twa.exec.report.photos')}</p>
-        <PhotoUploader files={photos} onChange={setPhotos} />
+        {/* Фотоотчёт — только фото: видео уходило как completion_photo. */}
+        <PhotoUploader files={photos} onChange={setPhotos} accept="image/*" />
       </div>
 
       <button

@@ -3445,7 +3445,9 @@
       "accept": "Qabul qilish",
       "return": "Qaytarish",
       "returnReasonPlaceholder": "Nima to‘g‘ri emas? Masalan: lift bir soatdan keyin yana to‘xtadi",
-      "returnReasonHint": "Sabab majburiy — ijrochi nimani qayta qilishni shundan biladi"
+      "returnReasonHint": "Sabab majburiy — ijrochi nimani qayta qilishni shundan biladi",
+      "photoBefore": "Oldin",
+      "photoAfter": "Keyin"
     },
     "profile": {
       "title": "Profil",

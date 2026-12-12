@@ -196,6 +196,17 @@ class TestStrayDocument:
         if expected[1] is not None:
             assert winner[1] == expected[1], winner
 
+    @pytest.mark.parametrize("kind,handler", [
+        ("photo", "executor_collect_completion_media"),
+        # Фотоотчёт — только фото (2026-12-12): файл получает отказ, а не копится.
+        ("document", "executor_reject_completion_non_photo"),
+    ])
+    def test_completion_media_routing(self, kind, handler):
+        winner = resolve_ctx(_main_routers(), _tg_message(**{kind: True}), "message",
+                             raw_state="ExecutorRequestStates:waiting_completion_media",
+                             roles=["executor"], user=None, user_status="approved")
+        assert winner == ("uk_management_bot.handlers.requests.executor", handler), winner
+
     def test_stray_document_file_routes_to_catcher(self):
         winner = resolve_ctx(_main_routers(), _tg_message(document=True), "message",
                              raw_state=None, roles=["applicant"], user=None, user_status="pending")
