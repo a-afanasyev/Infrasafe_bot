@@ -20,7 +20,8 @@ describe('MediaGallery', () => {
   it.each([
     ['request', [1, 4]],
     ['before', [2]],
-    ['completion', [3]],
+    // Старый видео-отчёт (до запрета 2026-12-12) — в «После», не среди фото жителя.
+    ['completion', [3, 6]],
     ['materials', [5]],
   ] as const)('kind=%s показывает только свои категории', async (kind, ids) => {
     mockGet.mockImplementation((url: string) =>
@@ -31,6 +32,7 @@ describe('MediaGallery', () => {
           { id: 3, file_type: 'photo', mime_type: 'image/jpeg', category: 'completion_photo' },
           { id: 4, file_type: 'video', mime_type: 'video/mp4', category: 'request_video' },
           { id: 5, file_type: 'photo', mime_type: 'image/jpeg', category: 'materials_photo' },
+          { id: 6, file_type: 'video', mime_type: 'video/mp4', category: 'completion_video' },
         ] })
         : new Promise(() => {}),
     )

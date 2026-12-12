@@ -154,6 +154,7 @@ function WorkPhotoGroups({ requestNumber, items, onOpen }: WorkPhotoGroupsProps)
               <MediaUploadTile
                 label={t('kanban.addWorkPhotos')}
                 testId="completion-upload-input"
+                accept={BEFORE_ACCEPT}
                 disabled={uploadCompletion.isPending}
                 onFiles={(files) => uploadCompletion.mutate(files)}
               />

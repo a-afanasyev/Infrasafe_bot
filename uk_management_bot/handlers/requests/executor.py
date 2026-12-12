@@ -426,9 +426,16 @@ async def executor_process_completion_comment(message: Message, state: FSMContex
         await state.clear()
 
 
-@router.message(ExecutorRequestStates.waiting_completion_media, F.photo | F.video | F.document)
+@router.message(ExecutorRequestStates.waiting_completion_media, F.video | F.document | F.video_note)
+async def executor_reject_completion_non_photo(message: Message, language: str = "ru", **_kwargs):
+    """Фотоотчёт — только фото (решение владельца 2026-12-12): видео и файлы не берём.
+    Язык — из LocalizationMiddleware: без похода в БД (ратчет AUD3-07)."""
+    await message.answer(get_text("requests.completion_photo_only", language=language))
+
+
+@router.message(ExecutorRequestStates.waiting_completion_media, F.photo)
 async def executor_collect_completion_media(message: Message, state: FSMContext):
-    """Сбор медиа-файлов для завершения заявки"""
+    """Сбор фото для завершения заявки"""
     try:
         data = await state.get_data()
         request_number = data.get("executor_request_number")
@@ -436,12 +443,7 @@ async def executor_collect_completion_media(message: Message, state: FSMContext)
         with _db_scope(None) as db_session:
             lang = get_user_language(message.from_user.id, db_session)
 
-        if message.photo:
-            item = {"type": "photo", "file_id": message.photo[-1].file_id}
-        elif message.video:
-            item = {"type": "video", "file_id": message.video.file_id}
-        else:
-            item = {"type": "document", "file_id": message.document.file_id}
+        item = {"type": "photo", "file_id": message.photo[-1].file_id}
 
         # A9-P1-1: атомарная дозапись — части альбома приходят конкурентно;
         # A9-P3-15: лимит тот же, что у создания заявки (раньше его не было).
@@ -481,7 +483,8 @@ async def executor_finish_completion(callback: CallbackQuery, state: FSMContext)
         request_number = callback.data.replace("executor_finish_completion_", "")
         data = await state.get_data()
         completion_comment = data.get("completion_comment", "")
-        completion_media = data.get("completion_media", [])
+        # Только фото: FSM, начатая до запрета видео/файлов, может их ещё держать.
+        completion_media = [m for m in data.get("completion_media", []) if m.get("type", "photo") == "photo"]
 
         with _db_scope(None) as db_session:
             service = RequestHandlerService(db_session)
@@ -511,22 +514,13 @@ async def executor_finish_completion(callback: CallbackQuery, state: FSMContext)
 
                 for idx, media_item in enumerate(completion_media, 1):
                     file_id = media_item.get("file_id")
-                    file_type = media_item.get("type", "photo")
-
-                    # Определяем report_type на основе типа файла
-                    if file_type == "video":
-                        report_type = "completion_video"
-                    elif file_type == "document":
-                        report_type = "completion_document"
-                    else:
-                        report_type = "completion_photo"
 
                     try:
                         result = await upload_report_file_to_media_service(
                             bot=bot,
                             file_id=file_id,
                             request_number=request_number,
-                            report_type=report_type,
+                            report_type="completion_photo",
                             description=f"Report #{idx}",
                             uploaded_by=uploaded_by
                         )
@@ -535,7 +529,7 @@ async def executor_finish_completion(callback: CallbackQuery, state: FSMContext)
                             media_service_files.append({
                                 "media_id": result["media_file"]["id"],
                                 "file_url": result["media_file"]["file_url"],
-                                "type": file_type
+                                "type": "photo"
                             })
                             logger.info(f"Файл #{idx} загружен в Media Service: media_id={result['media_file']['id']}")
                         else:

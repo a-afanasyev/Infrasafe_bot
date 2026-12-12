@@ -17,7 +17,8 @@ interface Props {
   /**
    * Which media to show. 'request' = resident's media (everything except the
    * executor's photos); 'before' = executor's «Фото до работ» (before_photo);
-   * 'completion' = only the executor's completion_photo report. Omit to show
+   * 'completion' = the executor's report (completion_*: new uploads are photo
+   * only, older video/document reports still show here). Omit to show
    * all. Lets a detail page render distinct sections (Фото / До работ / Фотоотчёт).
    */
   kind?: 'request' | 'before' | 'completion' | 'materials'
@@ -63,10 +64,11 @@ export default function MediaGallery({ requestNumber, kind, title, onLightboxCha
   }, [lightboxId, onLightboxChange])
 
   const visible = items.filter((m) => {
-    if (kind === 'completion') return m.category === 'completion_photo'
+    const isCompletion = (m.category ?? '').startsWith('completion_')
+    if (kind === 'completion') return isCompletion
     if (kind === 'before') return m.category === 'before_photo'
     if (kind === 'materials') return m.category === 'materials_photo'
-    if (kind === 'request') return !['completion_photo', 'before_photo', 'materials_photo'].includes(m.category ?? '')
+    if (kind === 'request') return !isCompletion && !['before_photo', 'materials_photo'].includes(m.category ?? '')
     return true
   })
 
@@ -234,7 +236,9 @@ function Lightbox({ id, onClose }: LightboxProps) {
   return (
     <div
       onClick={onClose}
-      className="fixed inset-0 z-50 bg-black/90 flex items-center justify-center p-4"
+      // z-[60]: выше нижней панели вкладок (z-50) — на «Приёмке» она иначе
+      // рисовалась поверх открытого фото и оставалась кликабельной.
+      className="fixed inset-0 z-[60] bg-black/90 flex items-center justify-center p-4"
     >
       <button
         type="button"

@@ -112,6 +112,12 @@ class FileCategories(str, Enum):
 
 # Фото работ, которые менеджер прикладывает за мастера: только изображение.
 _MANAGER_PHOTO_CATEGORIES = frozenset({FileCategories.BEFORE_PHOTO, FileCategories.MATERIALS_PHOTO})
+# Фото работ — только изображение: «до», материалы и фотоотчёт (решение
+# владельца 2026-12-12: видео и файлы в отчёте исполнителя запрещены).
+_PHOTO_ONLY_CATEGORIES = _MANAGER_PHOTO_CATEGORIES | {FileCategories.COMPLETION_PHOTO}
+# Видео/файл-отчёт больше не принимаются; категории остаются в enum, чтобы
+# загруженные раньше файлы читались и показывались в «После».
+_RETIRED_UPLOAD_CATEGORIES = frozenset({FileCategories.COMPLETION_VIDEO, FileCategories.COMPLETION_DOCUMENT})
 
 
 # H2 (SEC): the downstream Media Service trusts the client-supplied
@@ -185,19 +191,20 @@ async def proxy_media_upload(
             status_code=403,
             detail="Only the assigned executor or a manager can upload completion media",
         )
-    if category in _MANAGER_PHOTO_CATEGORIES:
-        if not can(user, "management.decide"):
-            raise HTTPException(status_code=403, detail=f"Only a manager can upload {category.value} here")
-        if not file.content_type or not file.content_type.startswith("image/"):
-            # Видео в группы «до» и материалов не входит (Р44); окончательно тип решает сниффер ниже.
-            raise HTTPException(status_code=415, detail=f"{category.value} must be an image")
+    if category in _RETIRED_UPLOAD_CATEGORIES:
+        raise HTTPException(status_code=415, detail="Completion report accepts photos only")
+    if category in _MANAGER_PHOTO_CATEGORIES and not can(user, "management.decide"):
+        raise HTTPException(status_code=403, detail=f"Only a manager can upload {category.value} here")
+    if category in _PHOTO_ONLY_CATEGORIES and not (file.content_type or "").startswith("image/"):
+        # Видео в фото работ не входит (Р44); окончательно тип решает сниффер ниже.
+        raise HTTPException(status_code=415, detail=f"{category.value} must be an image")
 
     media_url = settings.MEDIA_SERVICE_URL.rstrip("/")
     if not media_url:
         raise HTTPException(status_code=503, detail="Media service not configured")
 
     file_bytes, sniffed_ct = await _read_verified_upload(file)
-    if category in _MANAGER_PHOTO_CATEGORIES and not sniffed_ct.startswith("image/"):
+    if category in _PHOTO_ONLY_CATEGORIES and not sniffed_ct.startswith("image/"):
         raise HTTPException(status_code=415, detail=f"{category.value} must be an image")
     payload = await _forward_upload(
         media_url,

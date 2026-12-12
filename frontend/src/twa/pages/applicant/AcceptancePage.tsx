@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import type { TwaRequest } from '../../types'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -7,6 +7,7 @@ import { tCategory, tStatus } from '../../../i18n/apiMaps'
 import { notifyError } from '../../utils/errors'
 import StatusBadge from '../../components/StatusBadge'
 import StarRating from '../../components/StarRating'
+import MediaGallery from '../../components/MediaGallery'
 import { useTelegramSDK } from '../../hooks/useTelegramSDK'
 import { CardSkeleton } from '../../components/Skeleton'
 import PullToRefresh from '../../components/PullToRefresh'
@@ -15,7 +16,14 @@ import { MAX_REQUEST_TEXT_LENGTH } from '../../../constants'
 export default function AcceptancePage() {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
-  const { haptic } = useTelegramSDK()
+  const { haptic, showBackButton } = useTelegramSDK()
+  // Вкладка без «Назад»: кнопку Telegram показываем, только пока открыто фото, —
+  // она закрывает фото (как TWA-20 в карточке заявки).
+  const hideBackRef = useRef<(() => void) | null>(null)
+  const onLightboxChange = useCallback((close: (() => void) | null) => {
+    hideBackRef.current?.()
+    hideBackRef.current = close ? showBackButton(close) : null
+  }, [showBackButton])
   const [expanded, setExpanded] = useState<string | null>(null)
   const [ratings, setRatings] = useState<Record<string, number>>({})
   // Причина возврата, по заявке. Обязательна: движок требует return_reason у
@@ -99,6 +107,10 @@ export default function AcceptancePage() {
 
           {expanded === req.request_number && (
             <div className="px-3.5 pb-3.5 border-t border-gray-100 dark:border-gray-700 pt-3">
+              {/* Житель оценивает результат — показываем фото исполнителя «до» и
+                  «после». Без фото галерея скрывается вместе с подписью. */}
+              <MediaGallery requestNumber={req.request_number} kind="before" title={t('twa.acceptance.photoBefore')} onLightboxChange={onLightboxChange} />
+              <MediaGallery requestNumber={req.request_number} kind="completion" title={t('twa.acceptance.photoAfter')} onLightboxChange={onLightboxChange} />
               <p className="text-[12px] text-gray-600 dark:text-gray-400 mb-3">{t('twa.acceptance.rateWork')}</p>
               <StarRating value={ratings[req.request_number] || 0} onChange={(v) => setRatings(prev => ({ ...prev, [req.request_number]: v }))} />
 
