@@ -203,7 +203,7 @@ Agar lift bo'yicha ishlar allaqachon olib borilayotgan bo'lsa, ilova «Ariza ker
 
 **Qabul.** «Ijro etildi» holatidagi arizalar «Qabul» bo'limiga tushadi.
 
-1. Ishni joyida tekshiring.
+1. Ishni joyida tekshiring. Arizani bosing — bahodan yuqorida ijrochining «Oldin» va «Keyin» suratlari ko'rinadi.
 2. Qabul qilish uchun 1 dan 5 gacha yulduz bilan baho qo'ying va «Qabul qilish» tugmasini bosing. Bahosiz tugma faol emas.
 3. Qaytarish uchun nima noto'g'ri ekanini yozing va «Qaytarish» tugmasini bosing. Sabab majburiy: shu orqali ijrochi nimani qayta qilishni tushunadi.
 

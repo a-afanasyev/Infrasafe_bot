@@ -18,7 +18,7 @@ import { requestMediaQueryKey } from './useRequestMedia'
  */
 export type RequestMediaKind = 'request' | 'completion' | 'before' | 'materials'
 
-/** «До работ» — только фото (видео в группу не входит, сервер ответит 415). */
+/** Фото работ («до», отчёт, материалы) — только фото (видео не входит, сервер ответит 415). */
 export const BEFORE_ACCEPT = 'image/jpeg,image/png'
 
 // Accept зеркалит magic-byte allowlist прокси (jpeg/png/gif/mp4/mov) — файл иного
@@ -27,7 +27,8 @@ export const UPLOAD_ACCEPT = 'image/jpeg,image/png,image/gif,video/mp4,video/qui
 
 const CATEGORY: Record<RequestMediaKind, { photo: string; video: string }> = {
   request: { photo: 'request_photo', video: 'request_video' },
-  completion: { photo: 'completion_photo', video: 'completion_video' },
+  // Фотоотчёт — только фото (решение владельца 2026-12-12); видео-категория снята.
+  completion: { photo: 'completion_photo', video: 'completion_photo' },
   // Менеджер прикладывает «до» за мастера (Р26); видео-категории у группы нет.
   before: { photo: 'before_photo', video: 'before_photo' },
   // Фото материалов за мастера (N2) — как «до»: только фото.
