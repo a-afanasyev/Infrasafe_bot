@@ -417,6 +417,37 @@ export interface FormIssue extends Issue {
   executor_name?: string | null
 }
 
+export const useFormIssues = (date_from: string, date_to: string) =>
+  useQuery({
+    queryKey: ['accounting', 'form-issues', date_from, date_to],
+    queryFn: get<FormIssue[]>(`/forms/issues?${new URLSearchParams({ date_from, date_to })}`),
+    enabled: Boolean(date_from && date_to) && date_from <= date_to,
+    retry: false,
+  })
+
+/** Что удаляет суперадмин (`accounting.records.delete`, решение владельца 2026-12-12). */
+export type DeletableDocument = 'receipts' | 'issues'
+export type DeletableCatalog = 'materials' | 'categories' | 'suppliers'
+
+/** Удалить документ (с причиной) или запись справочника. Справочник с движениями
+ *  сервис не удаляет, а скрывает — ответ `{result: 'hidden'}`. */
+export function useAccountingDelete() {
+  const { t } = useTranslation()
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (target: { kind: DeletableDocument; id: number; reason: string } | { kind: DeletableCatalog; id: number }) =>
+      ('reason' in target
+        ? accountingHttp().post(`${ACCOUNTING_BASE}/${target.kind}/${target.id}/delete`, { reason: target.reason })
+        : accountingHttp().delete(`${ACCOUNTING_BASE}/${target.kind}/${target.id}`)
+      ).then((r) => r.data as { deleted?: boolean; result?: 'deleted' | 'hidden' }),
+    onSuccess: (data) => {
+      toast.success(t(data.result === 'hidden' ? 'accounting.delete.hidden' : 'accounting.delete.done'))
+      void queryClient.invalidateQueries({ queryKey: ['accounting'] })
+    },
+    onError: (err) => toast.error(accountingError(err, t('accounting.errors.generic'), t)),
+  })
+}
+
 export const useFormReceipts = (date_from: string, date_to: string) =>
   useQuery({
     queryKey: ['accounting', 'form-receipts', date_from, date_to],

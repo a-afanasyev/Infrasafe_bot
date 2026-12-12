@@ -143,6 +143,27 @@
   }
  },
  "entries": {
+  "DELETE /api/v2/accounting/categories/{row_id}": {
+   "auth": "roles",
+   "allow": [],
+   "deps": [
+    "_require_enabled"
+   ]
+  },
+  "DELETE /api/v2/accounting/materials/{row_id}": {
+   "auth": "roles",
+   "allow": [],
+   "deps": [
+    "_require_enabled"
+   ]
+  },
+  "DELETE /api/v2/accounting/suppliers/{row_id}": {
+   "auth": "roles",
+   "allow": [],
+   "deps": [
+    "_require_enabled"
+   ]
+  },
   "DELETE /api/v2/addresses/apartments/{apartment_id}": {
    "auth": "roles",
    "allow": [
@@ -2693,6 +2714,13 @@
     "_require_enabled"
    ]
   },
+  "POST /api/v2/accounting/issues/{issue_id}/delete": {
+   "auth": "roles",
+   "allow": [],
+   "deps": [
+    "_require_enabled"
+   ]
+  },
   "POST /api/v2/accounting/issues/{issue_id}/reverse": {
    "auth": "roles",
    "allow": [
@@ -2809,6 +2837,13 @@
     "applicant+executor+manager+system_admin",
     "superuser7"
    ],
+   "deps": [
+    "_require_enabled"
+   ]
+  },
+  "POST /api/v2/accounting/receipts/{doc_id}/delete": {
+   "auth": "roles",
+   "allow": [],
    "deps": [
     "_require_enabled"
    ]

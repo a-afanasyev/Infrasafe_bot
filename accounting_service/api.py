@@ -13,8 +13,8 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
 from accounting_service.models import Material, MaterialCategory, Supplier
-from accounting_service.ops import (catalog, exports, forms, inventory, issues, ledger, periods, purchases, receipts,
-                                    reports)
+from accounting_service.ops import (catalog, deletions, exports, forms, inventory, issues, ledger, periods, purchases,
+                                    receipts, reports)
 from accounting_service.ops.common import Actor, OpError
 
 Name = Field(min_length=1, max_length=300)
@@ -289,6 +289,35 @@ def list_issues(request_number: str | None = Query(default=None, min_length=1, m
 @router.post("/issues/{issue_id}/reverse", response_model=IssueOut)
 def reverse_issue(issue_id: PathId, body: ReasonIn, who: Actor = Depends(actor), db: Session = DB):
     return issues.reverse_issue(db, who, issue_id, body.reason)
+
+
+# Удаление ошибочных записей (решение владельца 2026-12-12). Право проверяет
+# ядро (`accounting.records.delete`, только суперадмин); здесь — правила учёта.
+@router.post("/issues/{issue_id}/delete")
+def delete_issue(issue_id: PathId, body: ReasonIn, who: Actor = Depends(actor), db: Session = DB):
+    deletions.delete_issue(db, who, issue_id, body.reason)
+    return {"deleted": True}
+
+
+@router.post("/receipts/{doc_id}/delete")
+def delete_receipt(doc_id: PathId, body: ReasonIn, who: Actor = Depends(actor), db: Session = DB):
+    deletions.delete_receipt(db, who, doc_id, body.reason)
+    return {"deleted": True}
+
+
+@router.delete("/materials/{row_id}")
+def delete_material(row_id: PathId, who: Actor = Depends(actor), db: Session = DB):
+    return {"result": deletions.delete_material(db, who, row_id)}
+
+
+@router.delete("/categories/{row_id}")
+def delete_category(row_id: PathId, who: Actor = Depends(actor), db: Session = DB):
+    return {"result": deletions.delete_category(db, who, row_id)}
+
+
+@router.delete("/suppliers/{row_id}")
+def delete_supplier(row_id: PathId, who: Actor = Depends(actor), db: Session = DB):
+    return {"result": deletions.delete_supplier(db, who, row_id)}
 
 
 class PurchaseLineIn(BaseModel):

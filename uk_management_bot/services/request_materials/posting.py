@@ -268,7 +268,8 @@ async def _reverse(session_factory, posting_id: str) -> None:
         try:
             await service_request("POST", f"/issues/{issue_id}/reverse", actor, json={"reason": REVERSAL_REASON})
         except HTTPException as exc:
-            if not (isinstance(exc.detail, dict) and exc.detail.get("code") == "already_reversed"):
+            # not_found — списание удалил суперадмин (accounting.records.delete): компенсировать нечего
+            if not (isinstance(exc.detail, dict) and exc.detail.get("code") in ("already_reversed", "not_found")):
                 logger.error("materials posting %s: сторно %s не прошло (%s)", posting_id, issue_id, exc.status_code)
                 return  # остаётся `reversing` — повтор в следующем цикле
     async with session_factory() as db:
