@@ -45,18 +45,24 @@ class Warehouse(Base):
 
 class MaterialCategory(Base):
     __tablename__ = "material_categories"
+    __table_args__ = (UniqueConstraint("prefix", name="uq_material_categories_prefix"),)
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     name: Mapped[str] = mapped_column(String(200), unique=True)
     account_code: Mapped[str] = mapped_column(String(10), default="1010", server_default="1010")
+    # Артикул позиции = «<префикс>-<номер>», префикс латиницей по-узбекски (решение владельца 2026-12-12);
+    # без префикса — «K<id>».
+    prefix: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    sku_seq: Mapped[int] = mapped_column(Integer, default=0, server_default="0")  # последний выданный номер
 
 
 class Material(Base):
     __tablename__ = "materials"
-    __table_args__ = (CheckConstraint("purchase_factor > 0", name="ck_materials_factor_positive"),)
+    __table_args__ = (CheckConstraint("purchase_factor > 0", name="ck_materials_factor_positive"),
+                      UniqueConstraint("sku", name="uq_materials_sku"))
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     name: Mapped[str] = mapped_column(String(300), unique=True)
     name_uz: Mapped[str | None] = mapped_column(String(300), nullable=True)
-    sku: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    sku: Mapped[str | None] = mapped_column(String(100), nullable=True)  # артикул; выдаётся при создании
     category_id: Mapped[int] = mapped_column(ForeignKey("material_categories.id", ondelete="RESTRICT"), index=True)
     unit: Mapped[str] = mapped_column(String(30))  # учётная
     purchase_unit: Mapped[str] = mapped_column(String(30))

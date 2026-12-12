@@ -4930,6 +4930,7 @@
     },
     "tabs": {
       "documents": "Hujjatlar",
+      "labels": "Yorliqlar",
     "inventory": "Inventarizatsiya",
     "forms": "Bosma shakllar",
       "reports": "Hisobotlar",
@@ -5267,6 +5268,44 @@
     "attachPhoto": "Surat: {{count}}",
     "noPhotoReason": "Nega surat yo'q",
     "postObjectIssue": "Hisobdan chiqarish",
-    "objectIssued": "Hisobdan chiqarish o'tkazildi"
+    "objectIssued": "Hisobdan chiqarish o'tkazildi",
+    "sku": "Artikul",
+    "skuAuto": "Artikul (avto)",
+    "skuPrefix": "Prefiks",
+    "skuPrefixHint": "Lotincha prefiks, masalan EL",
+    "skuPrefixChange": "Toifa prefiksi",
+    "skuPrefixCategory": "Prefiks uchun toifa",
+    "skuPrefixNew": "Yangi prefiks",
+    "skuPrefixSave": "Prefiksni o'zgartirish",
+    "labels": {
+      "title": "Yorliqlar",
+      "printer": "Printer",
+      "thermal": "Termoprinter",
+      "a4": "Oddiy printer, A4 varaq",
+      "width": "Kengligi, mm",
+      "height": "Uzunligi, mm",
+      "presets": "Keng tarqalgan o'lchamlar",
+      "layout": "Yorliqli varaq",
+      "layouts": {
+        "a4-3x8": "varaqda 24 ta (70×37 mm)",
+        "a4-4x10": "varaqda 40 ta (52,5×29,7 mm)"
+      },
+      "sheets": "Varaqlar: {{count}}.",
+      "tooMany": "{{count}} ta yorliq so'ralgan — bir martada {{max}} tadan ko'p chop etilmaydi. Qolganlari — keyingi chop etishda.",
+      "search": "Nomi yoki artikul bo'yicha qidirish",
+      "onePerItem": "Har biriga bittadan",
+      "clear": "Tozalash",
+      "pick": "Yorliqlar sonini kiriting",
+      "open": "Chop etishni ochish: {{count}} ta",
+      "copies": "Yorliqlar",
+      "copiesFor": "Yorliqlar: {{name}}",
+      "printTitle": "Chop etiladigan yorliqlar: {{count}} ta",
+      "print": "Chop etish",
+      "nothing": "Chop etadigan narsa yo'q — orqaga qaytib, sonini kiriting.",
+      "hint": {
+        "thermal": "Chop etish oynasida termoprinterni, qog'oz o'lchami {{size}} mm, chekkalar — yo'q, masshtab 100% ni tanlang.",
+        "a4": "Yorliqli varaq {{size}} mm: chop etish oynasida chekkalar — yo'q, masshtab 100%."
+      }
+    }
   }
 }

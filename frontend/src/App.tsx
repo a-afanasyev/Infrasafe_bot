@@ -90,6 +90,7 @@ const PASSPORT_ENABLED = import.meta.env.VITE_PASSPORT_ENABLED === 'true'
 const ACCOUNTING_ENABLED = import.meta.env.VITE_ACCOUNTING_ENABLED === 'true'
 const AccountingPage = lazy(() => import('./pages/accounting/AccountingPage'))
 const AccountingPrintPage = lazy(() => import('./pages/accounting/PrintPage'))
+const AccountingLabelsPage = lazy(() => import('./pages/accounting/LabelsPrintPage'))
 
 // Мониторинг отключений (очередь новостей + настройки). DARK за
 // VITE_NEWS_WATCH_ENABLED (согласованно с backend NEWS_WATCH_ENABLED → 404).
@@ -274,6 +275,10 @@ export default function App() {
               {/* Печатные формы учёта (4.4): без меню — лист под печать из браузера. */}
               {ACCOUNTING_ENABLED && (
                 <Route path="/dashboard/accounting/print" element={<ProtectedRoute action="accounting.stock.read"><PageErrorBoundary><AccountingPrintPage /></PageErrorBoundary></ProtectedRoute>} />
+              )}
+              {/* Наклейки с артикулом: термопринтер или лист A4, тоже без меню. */}
+              {ACCOUNTING_ENABLED && (
+                <Route path="/dashboard/accounting/labels" element={<ProtectedRoute action="accounting.stock.read"><PageErrorBoundary><AccountingLabelsPage /></PageErrorBoundary></ProtectedRoute>} />
               )}
               {/* Паспорта домов: отдельный group — инспектор читает без dashboard.use. */}
               {PASSPORT_ENABLED && (

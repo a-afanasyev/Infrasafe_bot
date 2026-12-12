@@ -78,6 +78,8 @@ class MaterialPublic(BaseModel):
 class CategoryIn(BaseModel):
     name: str = Field(min_length=1, max_length=200)
     account_code: str = Field(default="1010", pattern=r"^\d{4}$")
+    # Префикс артикула: «<префикс>-0001» у позиций категории, латиницей по-узбекски (решение владельца 2026-12-12).
+    prefix: Optional[str] = Field(default=None, pattern=r"^[A-Za-z0-9]{0,6}$")
 
 
 class MaterialIn(BaseModel):

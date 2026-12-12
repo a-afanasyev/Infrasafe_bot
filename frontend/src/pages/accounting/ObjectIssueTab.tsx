@@ -5,7 +5,7 @@ import LoadingSpinner from '../../components/shared/LoadingSpinner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
-  accountingError, isDecimal, normalizeDecimal, uploadAttachment, useAccountingWrite, useMaterials,
+  accountingError, isDecimal, materialLabel, normalizeDecimal, uploadAttachment, useAccountingWrite, useMaterials,
 } from '../../features/accounting/api'
 
 type ObjectKind = 'building' | 'yard' | 'general'
@@ -87,7 +87,7 @@ export default function ObjectIssueTab({ canBackdate, canAttach }: { canBackdate
             value={line.material_id} onChange={(e) => setLine(index, { material_id: e.target.value })}>
             <option value="">{t('accounting.material')}</option>
             {(materials.data ?? []).filter((m) => m.is_active).map((m) => (
-              <option key={m.id} value={m.id}>{m.name} ({m.unit})</option>
+              <option key={m.id} value={m.id}>{materialLabel(m)} ({m.unit})</option>
             ))}
           </select>
           <Input aria-label={t('accounting.qty')} placeholder={t('accounting.qty')} inputMode="decimal" className="w-28"

@@ -41,11 +41,15 @@ export interface Category {
   id: number
   name: string
   account_code: string
+  /** Префикс артикула позиций («ЭЛ» → «ЭЛ-0001»); null — артикулы «K<id>-…». */
+  prefix: string | null
 }
 
 export interface Material {
   id: number
   name: string
+  /** Артикул: префикс категории + номер, выдаёт сервис при создании. */
+  sku: string | null
   category_id: number
   unit: string
   purchase_unit: string
@@ -92,6 +96,9 @@ export function accountingError(error: unknown, fallback: string, t?: TFunction)
   const known = code && /^[a-z_]{1,64}$/.test(code) && t ? t(`accounting.errors.codes.${code}`, { defaultValue: '' }) : ''
   return known || safeErrorMessage(error, fallback)
 }
+
+/** Подпись позиции в списках: «ЭЛ-0001 · Лампа» — в выпадающем списке ищется и по артикулу. */
+export const materialLabel = (m: { name: string; sku?: string | null }): string => (m.sku ? `${m.sku} · ${m.name}` : m.name)
 
 const get = <T,>(path: string) => () => accountingHttp().get<T>(`${ACCOUNTING_BASE}${path}`).then((r) => r.data)
 
