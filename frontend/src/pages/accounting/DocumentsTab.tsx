@@ -8,6 +8,8 @@ import {
 } from '../../features/accounting/api'
 
 const cell = 'px-3 py-2 text-sm text-text-primary'
+/** Как `DELETABLE_ISSUES` сервиса: недостачу инвентаризации правят инвентаризацией. */
+const DELETABLE_ISSUES = ['request', 'object', 'waste']
 
 const monthRange = (month: string) => {
   const [y, m] = month.split('-').map(Number)
@@ -127,7 +129,7 @@ export default function DocumentsTab() {
                       <td className={cell}>{i.request_number || i.building_name || i.yard_name || '—'}</td>
                       <td className={cell}>{fmtNumber(i.total_cost)}</td>
                       <td className={cell}>
-                        {i.reversal_of_issue_id === null
+                        {i.reversal_of_issue_id === null && DELETABLE_ISSUES.includes(i.doc_type)
                           ? <DeleteCell kind="issues" id={i.id} pending={pending} onPending={setPending} />
                           : <span className="text-text-secondary">{t('accounting.delete.reversal')}</span>}
                       </td>

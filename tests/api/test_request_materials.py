@@ -38,7 +38,7 @@ class FakeService:
     """Сервис учёта: каталог, склад, проведение; запоминает вызовы."""
 
     def __init__(self):
-        self.calls, self.posted, self.reversed = [], {}, []
+        self.calls, self.posted, self.reversed, self.deleted = [], {}, [], set()
         self.refuse: dict | None = None
         self.down = False
 
@@ -59,6 +59,8 @@ class FakeService:
             self.posted[body["posting_id"]] = result
             return result
         if path.startswith("/issues/") and path.endswith("/reverse"):
+            if int(path.split("/")[2]) in self.deleted:
+                raise HTTPException(404, {"code": "not_found", "message": "списание не найдено"})
             self.reversed.append(int(path.split("/")[2]))
             return {"id": 1}
         if path.startswith("/issues/postings/"):
@@ -302,6 +304,20 @@ async def test_posted_but_never_completed_is_reversed(client, world, db_session,
         assert line.line_id != old_line_id
     # заявку снова можно закрыть: новый ключ, новое списание
     assert await posting_module.post_for_completion(db_session_factory, NUMBER, actor) not in (None, posting_id)
+
+
+async def test_deleted_issue_does_not_stall_compensation(client, world, db_session, db_session_factory):
+    """Списание удалил суперадмин до компенсации: 404 = компенсировать нечего, строки — в черновик."""
+    await _act_as(db_session, EXECUTOR_ID)
+    await _add(client, {"material_id": 5, "qty": "2"})
+    actor = await db_session.get(User, EXECUTOR_ID)
+    posting_id = await posting_module.post_for_completion(db_session_factory, NUMBER, actor)
+    world.deleted.add(900)
+    later = datetime.now(timezone.utc) + timedelta(minutes=40)
+    assert await posting_module.reconcile_stale(db_session_factory, now=later) == 1
+    async with db_session_factory() as db:
+        assert (await db.get(MaterialPosting, posting_id)).state == "reversed"
+        assert (await db.execute(select(RequestMaterialLine.state))).scalar_one() == "draft"
 
 
 async def test_applied_posting_is_not_reversed(client, world, db_session, db_session_factory):
