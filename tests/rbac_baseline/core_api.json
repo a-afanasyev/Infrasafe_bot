@@ -157,6 +157,21 @@
     "_require_enabled"
    ]
   },
+  "DELETE /api/v2/accounting/materials/{row_id}/photo": {
+   "auth": "roles",
+   "allow": [
+    "manager",
+    "executor+engineer",
+    "applicant+manager",
+    "executor+inspector+manager",
+    "applicant+executor+manager",
+    "applicant+executor+manager+system_admin",
+    "superuser7"
+   ],
+   "deps": [
+    "_require_enabled"
+   ]
+  },
   "DELETE /api/v2/accounting/suppliers/{row_id}": {
    "auth": "roles",
    "allow": [],
@@ -524,6 +539,21 @@
     "_require_enabled"
    ]
   },
+  "GET /api/v2/accounting/materials/{row_id}/photo": {
+   "auth": "roles",
+   "allow": [
+    "manager",
+    "executor+engineer",
+    "applicant+manager",
+    "executor+inspector+manager",
+    "applicant+executor+manager",
+    "applicant+executor+manager+system_admin",
+    "superuser7"
+   ],
+   "deps": [
+    "_require_enabled"
+   ]
+  },
   "GET /api/v2/accounting/periods": {
    "auth": "roles",
    "allow": [
@@ -723,6 +753,21 @@
    ]
   },
   "GET /api/v2/accounting/suppliers": {
+   "auth": "roles",
+   "allow": [
+    "manager",
+    "executor+engineer",
+    "applicant+manager",
+    "executor+inspector+manager",
+    "applicant+executor+manager",
+    "applicant+executor+manager+system_admin",
+    "superuser7"
+   ],
+   "deps": [
+    "_require_enabled"
+   ]
+  },
+  "GET /api/v2/accounting/units": {
    "auth": "roles",
    "allow": [
     "manager",
@@ -2757,6 +2802,21 @@
     "_require_enabled"
    ]
   },
+  "POST /api/v2/accounting/materials/{row_id}/photo": {
+   "auth": "roles",
+   "allow": [
+    "manager",
+    "executor+engineer",
+    "applicant+manager",
+    "executor+inspector+manager",
+    "applicant+executor+manager",
+    "applicant+executor+manager+system_admin",
+    "superuser7"
+   ],
+   "deps": [
+    "_require_enabled"
+   ]
+  },
   "POST /api/v2/accounting/periods/close": {
    "auth": "roles",
    "allow": [],
@@ -2870,6 +2930,21 @@
    ]
   },
   "POST /api/v2/accounting/suppliers": {
+   "auth": "roles",
+   "allow": [
+    "manager",
+    "executor+engineer",
+    "applicant+manager",
+    "executor+inspector+manager",
+    "applicant+executor+manager",
+    "applicant+executor+manager+system_admin",
+    "superuser7"
+   ],
+   "deps": [
+    "_require_enabled"
+   ]
+  },
+  "POST /api/v2/accounting/units": {
    "auth": "roles",
    "allow": [
     "manager",
@@ -4272,6 +4347,21 @@
    ]
   },
   "PUT /api/v2/accounting/suppliers/{row_id}": {
+   "auth": "roles",
+   "allow": [
+    "manager",
+    "executor+engineer",
+    "applicant+manager",
+    "executor+inspector+manager",
+    "applicant+executor+manager",
+    "applicant+executor+manager+system_admin",
+    "superuser7"
+   ],
+   "deps": [
+    "_require_enabled"
+   ]
+  },
+  "PUT /api/v2/accounting/units/{row_id}": {
    "auth": "roles",
    "allow": [
     "manager",

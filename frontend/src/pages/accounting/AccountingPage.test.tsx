@@ -23,6 +23,10 @@ function mock(mode: 'prepare' | 'live' = 'live') {
     http.get('*/api/v2/accounting/materials', () => HttpResponse.json([MATERIAL])),
     http.get('*/api/v2/accounting/categories', () => HttpResponse.json([{ id: 1, name: 'Электрика', account_code: '1010', prefix: 'EL' }])),
     http.get('*/api/v2/accounting/suppliers', () => HttpResponse.json([{ id: 3, name: 'ООО Свет', inn: null, is_active: true }])),
+    http.get('*/api/v2/accounting/units', () => HttpResponse.json([
+      { id: 1, name: 'м', name_uz: 'm', is_active: true }, { id: 2, name: 'шт', name_uz: null, is_active: true },
+      { id: 3, name: 'бухта', name_uz: null, is_active: true }, { id: 4, name: 'кг', name_uz: null, is_active: false },
+    ])),
     http.get('*/api/v2/accounting/stock', () => HttpResponse.json([{ material_id: 5, qty: '30.000', amount: '4500.00' }])),
     http.post('*/api/v2/accounting/attachments', () => HttpResponse.json({ media_id: 77 })),
     http.post('*/api/v2/accounting/receipts', async ({ request }) => {
@@ -169,7 +173,89 @@ describe('Учётная панель', () => {
     await user.click(within(dialog).getByLabelText(/Показывать в выборе/))
     await user.click(within(dialog).getByRole('button', { name: 'Сохранить' }))
     await waitFor(() => expect(put).toEqual([{ url: expect.stringMatching(/\/materials\/5$/), body: {
-      name: 'Кабель', unit: 'м', category_id: 1, sku: 'L-0100', is_integer: false, min_stock: '50', is_active: true } }]))
+      name: 'Кабель', name_uz: null, unit: 'м', purchase_unit: 'м', purchase_factor: '1', category_id: 1, sku: 'L-0100',
+      is_integer: false, min_stock: '50', is_active: true } }]))
+  })
+
+  it('карточка позиции: все поля, единицы — из справочника (скрытой «кг» в выборе нет)', async () => {
+    mock()
+    const put = capturePut()
+    const user = userEvent.setup()
+    render(<AccountingPage />)
+    await user.click(await screen.findByRole('tab', { name: 'Справочник' }))
+    await user.click(within(await screen.findByRole('table', { name: 'Материалы' })).getByRole('button', { name: 'Изменить' }))
+    const dialog = await screen.findByRole('dialog')
+    const purchaseUnit = within(dialog).getByLabelText('Единица закупки')
+    expect(within(purchaseUnit).getAllByRole('option').map((o) => o.textContent)).toEqual(['м', 'шт', 'бухта'])
+    await user.selectOptions(purchaseUnit, 'бухта')
+    const factor = within(dialog).getByLabelText('Сколько «м» в единице закупки')
+    await user.clear(factor)
+    await user.type(factor, '100,5')
+    await user.type(within(dialog).getByLabelText('Название по-узбекски'), 'Kabel')
+    await user.clear(within(dialog).getByLabelText('Артикул'))  // кириллический «ЭЛ-0001» форма не пропускает; пусто — не меняется
+    await user.click(within(dialog).getByRole('button', { name: 'Сохранить' }))
+    await waitFor(() => expect(put[0]?.body).toMatchObject({ name_uz: 'Kabel', purchase_unit: 'бухта', purchase_factor: '100.5' }))
+  })
+
+  it('фото позиции: загрузка из карточки сразу, просмотр — и без права на справочник', async () => {
+    mock()
+    const uploads: string[] = []
+    let photo: number | null = null
+    server.use(
+      http.get('*/api/v2/accounting/materials', () => HttpResponse.json([{ ...MATERIAL, photo_media_id: photo }])),
+      http.post('*/api/v2/accounting/materials/5/photo', ({ request }) => {
+        uploads.push(new URL(request.url).pathname)
+        photo = 55
+        return HttpResponse.json({ ...MATERIAL, photo_media_id: 55 })
+      }),
+      http.get('*/api/v2/accounting/materials/5/photo', () =>
+        new HttpResponse(new Uint8Array([0x89, 0x50, 0x4e, 0x47]), { headers: { 'Content-Type': 'image/png' } })),
+    )
+    const user = userEvent.setup()
+    const { unmount } = render(<AccountingPage />)
+    await user.click(await screen.findByRole('tab', { name: 'Справочник' }))
+    await user.click(within(await screen.findByRole('table', { name: 'Материалы' })).getByRole('button', { name: 'Изменить' }))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByText('Фото нет')).toBeInTheDocument()
+    fireEvent.change(within(dialog).getByTestId('material-photo'),
+      { target: { files: [new File(['x'], 'p.jpg', { type: 'image/jpeg' })] } })
+    expect(await within(dialog).findByRole('img', { name: 'Кабель' })).toHaveAttribute('src', expect.stringMatching(/^data:/))
+    expect(uploads).toHaveLength(1)
+    unmount()
+
+    as('director')
+    render(<AccountingPage />)
+    fireEvent.click(await screen.findByRole('tab', { name: 'Справочник' }))
+    const materials = await screen.findByRole('table', { name: 'Материалы' })
+    await user.click(await within(materials).findByRole('button', { name: 'Фото' }))
+    expect(await within(await screen.findByRole('dialog')).findByRole('img', { name: 'Кабель' })).toBeInTheDocument()
+  })
+
+  it('справочник единиц: добавление и переименование', async () => {
+    mock()
+    const put = capturePut()
+    const posted: unknown[] = []
+    server.use(http.post('*/api/v2/accounting/units', async ({ request }) => {
+      posted.push(await request.json())
+      return HttpResponse.json({ id: 9 })
+    }))
+    const user = userEvent.setup()
+    render(<AccountingPage />)
+    await user.click(await screen.findByRole('tab', { name: 'Справочник' }))
+    const units = await screen.findByRole('table', { name: 'Единицы измерения' })
+    expect(within(units).getByRole('row', { name: 'м m Изменить' })).toBeInTheDocument()
+    const form = within(units.closest('section')!)
+    await user.type(form.getByRole('textbox', { name: 'Единица' }), 'компл')
+    await user.click(form.getByRole('button', { name: 'Добавить' }))
+    await waitFor(() => expect(posted).toEqual([{ name: 'компл' }]))
+    await user.click(within(within(units).getByRole('row', { name: /^шт/ })).getByRole('button', { name: 'Изменить' }))
+    const dialog = await screen.findByRole('dialog')
+    const name = within(dialog).getByLabelText('Единица')
+    await user.clear(name)
+    await user.type(name, 'шт.')
+    await user.click(within(dialog).getByRole('button', { name: 'Сохранить' }))
+    await waitFor(() => expect(put).toEqual([{ url: expect.stringMatching(/\/units\/2$/),
+      body: { name: 'шт.', name_uz: null, is_active: true } }]))
   })
 
   it('без права на справочник кнопки «Изменить» нет', async () => {

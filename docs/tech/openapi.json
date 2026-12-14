@@ -1480,6 +1480,20 @@
         "title": "Body_upload_attachment_api_v2_accounting_attachments_post",
         "type": "object"
       },
+      "Body_upload_material_photo_api_v2_accounting_materials__row_id__photo_post": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_upload_material_photo_api_v2_accounting_materials__row_id__photo_post",
+        "type": "object"
+      },
       "Body_upload_photo_api_v2_cleaning_tasks__task_id__photos_post": {
         "properties": {
           "captured_at": {
@@ -15524,6 +15538,38 @@
         "title": "TwaTicketIn",
         "type": "object"
       },
+      "UnitIn": {
+        "properties": {
+          "is_active": {
+            "default": true,
+            "title": "Is Active",
+            "type": "boolean"
+          },
+          "name": {
+            "maxLength": 30,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "name_uz": {
+            "anyOf": [
+              {
+                "maxLength": 30,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name Uz"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "UnitIn",
+        "type": "object"
+      },
       "UnresolvedOut": {
         "description": "Позиция «нет в справочнике» для разбора — цен нет, это ещё не списание.",
         "properties": {
@@ -17689,7 +17735,7 @@
     },
     "/api/v2/accounting/attachments": {
       "post": {
-        "description": "Фото накладной → media-service (псевдономер `rc-…`, как у «Уборки»).",
+        "description": "Фото накладной.",
         "operationId": "upload_attachment_api_v2_accounting_attachments_post",
         "requestBody": {
           "content": {
@@ -19064,6 +19110,154 @@
           }
         ],
         "summary": "Update Material",
+        "tags": [
+          "accounting"
+        ]
+      }
+    },
+    "/api/v2/accounting/materials/{row_id}/photo": {
+      "delete": {
+        "operationId": "delete_material_photo_api_v2_accounting_materials__row_id__photo_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "row_id",
+            "required": true,
+            "schema": {
+              "exclusiveMaximum": 2147483648,
+              "exclusiveMinimum": 0,
+              "title": "Row Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Delete Material Photo",
+        "tags": [
+          "accounting"
+        ]
+      },
+      "get": {
+        "operationId": "material_photo_api_v2_accounting_materials__row_id__photo_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "row_id",
+            "required": true,
+            "schema": {
+              "exclusiveMaximum": 2147483648,
+              "exclusiveMinimum": 0,
+              "title": "Row Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Material Photo",
+        "tags": [
+          "accounting"
+        ]
+      },
+      "post": {
+        "description": "Фото позиции «как выглядит на складе». media_id ставит только этот маршрут: клиент\nне может привязать к позиции чужой файл и потом прочитать его через GET фото.",
+        "operationId": "upload_material_photo_api_v2_accounting_materials__row_id__photo_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "row_id",
+            "required": true,
+            "schema": {
+              "exclusiveMaximum": 2147483648,
+              "exclusiveMinimum": 0,
+              "title": "Row Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_material_photo_api_v2_accounting_materials__row_id__photo_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Upload Material Photo",
         "tags": [
           "accounting"
         ]
@@ -20520,6 +20714,129 @@
           }
         ],
         "summary": "Update Supplier",
+        "tags": [
+          "accounting"
+        ]
+      }
+    },
+    "/api/v2/accounting/units": {
+      "get": {
+        "operationId": "list_units_api_v2_accounting_units_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Units",
+        "tags": [
+          "accounting"
+        ]
+      },
+      "post": {
+        "operationId": "create_unit_api_v2_accounting_units_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UnitIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create Unit",
+        "tags": [
+          "accounting"
+        ]
+      }
+    },
+    "/api/v2/accounting/units/{row_id}": {
+      "put": {
+        "operationId": "update_unit_api_v2_accounting_units__row_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "row_id",
+            "required": true,
+            "schema": {
+              "exclusiveMaximum": 2147483648,
+              "exclusiveMinimum": 0,
+              "title": "Row Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UnitIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Update Unit",
         "tags": [
           "accounting"
         ]

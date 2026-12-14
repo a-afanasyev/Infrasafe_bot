@@ -42,5 +42,5 @@ def test_schema_has_all_design_tables():
         "warehouses", "material_categories", "materials", "suppliers", "receipt_docs", "batches",
         "issues", "issue_allocations", "purchases", "purchase_lines", "issue_postings",
         "inventories", "inventory_lines", "posting_rules", "ledger_entries", "periods",
-        "export_batches", "audit_log",
+        "export_batches", "audit_log", "units",
     }

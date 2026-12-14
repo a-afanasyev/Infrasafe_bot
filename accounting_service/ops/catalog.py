@@ -2,18 +2,19 @@
 import re
 from decimal import Decimal
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from accounting_service.core.fifo import ValidationError, parse_qty
-from accounting_service.models import MONEY, QTY, Batch, Material, MaterialCategory, Supplier
-from accounting_service.ops.common import Actor, OpError, audit
+from accounting_service.models import MONEY, QTY, Batch, Material, MaterialCategory, Supplier, Unit
+from accounting_service.ops.common import Actor, OpError, _insert, audit
 
 CATEGORY_FIELDS = ("name", "account_code", "prefix")
 MATERIAL_FIELDS = ("name", "name_uz", "sku", "category_id", "unit", "purchase_unit", "purchase_factor",
                    "is_integer", "min_stock", "is_active")
 SUPPLIER_FIELDS = ("name", "inn", "contacts", "is_active")
+UNIT_FIELDS = ("name", "name_uz", "is_active")
 #: Префикс категории без своего — «K<id>»; свой такого вида совпал бы с чужими артикулами.
 AUTO_PREFIX = re.compile(r"^K\d+$")
 #: Пока по материалу есть движения, учётная единица и коэффициент не меняются:
@@ -38,7 +39,7 @@ def _apply(row, data: dict, fields: tuple) -> None:
             setattr(row, key, data[key])
 
 
-def _get(db: Session, model, row_id: int):
+def get_row(db: Session, model, row_id: int):
     row = db.get(model, row_id)
     if row is None:
         raise OpError("not_found", "запись не найдена", 404)
@@ -47,7 +48,12 @@ def _get(db: Session, model, row_id: int):
 
 def _clean_material(db: Session, data: dict) -> dict:
     if "category_id" in data:
-        _get(db, MaterialCategory, data["category_id"])
+        get_row(db, MaterialCategory, data["category_id"])
+    for key in ("unit", "purchase_unit"):  # как в справочнике единиц: « шт» и «шт» — одна единица
+        if data.get(key) is not None:
+            data[key] = data[key].strip()
+    if "unit" in data and not data["unit"]:
+        raise OpError("validation", "укажите единицу")
     try:
         if data.get("purchase_factor") is not None:
             data["purchase_factor"] = parse_qty(data["purchase_factor"])
@@ -112,7 +118,7 @@ def save_material(db: Session, actor: Actor, data: dict, row_id: int | None = No
     data = _clean_material(db, dict(data))
     # Артикул: введён — свой; пусто — у новой позиции выдаётся, у существующей не меняется.
     sku = (data.pop("sku", None) or "").strip().upper()  # заглавными: «el-1» и «EL-1» — один артикул
-    row = _get(db, Material, row_id) if row_id else Material()
+    row = get_row(db, Material, row_id) if row_id else Material()
     if row_id and any(k in data and data[k] != getattr(row, k) for k in FROZEN_WITH_STOCK):
         if db.execute(select(Batch.id).where(Batch.material_id == row_id).limit(1)).first():
             raise OpError("material_has_movements", "по материалу есть движения: единицу и коэффициент не менять", 409)
@@ -123,11 +129,52 @@ def save_material(db: Session, actor: Actor, data: dict, row_id: int | None = No
         row.sku = sku
     elif not row.sku:
         row.sku = next_sku(db, row.category_id)
-    return _save(db, row, actor, "material.saved", {**data, "sku": row.sku})
+    saved = _save(db, row, actor, "material.saved", {**data, "sku": row.sku})
+    _register_units(db, actor, saved.unit, saved.purchase_unit)
+    return saved
+
+
+def set_material_photo(db: Session, actor: Actor, row_id: int, media_id: int | None) -> Material:
+    row = get_row(db, Material, row_id)
+    row.photo_media_id = media_id
+    audit(db, actor, "material.photo", {"id": row_id, "media_id": str(media_id)})
+    db.flush()
+    return row
+
+
+def _register_units(db: Session, actor: Actor, *names: str) -> None:
+    """Единица позиции, которой нет в справочнике, попадает в него: панель выбирает из
+    справочника, а старые клиенты и тесты передают название строкой. `ON CONFLICT DO NOTHING`:
+    два одновременных сохранения с одной новой единицей не роняют позицию на уникальности."""
+    for name in dict.fromkeys(names):
+        if db.execute(_insert(db, Unit).values(name=name).on_conflict_do_nothing()).rowcount:
+            audit(db, actor, "unit.saved", {"name": name, "auto": "true"})
+
+
+def save_unit(db: Session, actor: Actor, data: dict, row_id: int | None = None) -> Unit:
+    """Переименование единицы переписывает позиции (учётную и закупочную единицы):
+    это то же «шт», только иначе записанное. Проведённые документы хранят снимок — не трогаются."""
+    data = dict(data)
+    if "name" in data:
+        data["name"] = data["name"].strip()
+        if not data["name"]:
+            raise OpError("validation", "укажите название единицы")
+    row = get_row(db, Unit, row_id) if row_id else Unit()
+    old_name = row.name if row_id else None
+    _apply(row, data, UNIT_FIELDS)
+    saved = _save(db, row, actor, "unit.saved", data)
+    if old_name and old_name != saved.name:
+        # Переименование — подпись, не пересчёт: позиции с остатком тоже переименовываются
+        # (иначе на живом складе единицу не исправить). Журнал хранит старое имя и охват — ошибку видно и откатить.
+        renamed = sum(db.execute(update(Material).where(column == old_name).values({column.key: saved.name})).rowcount
+                      for column in (Material.unit, Material.purchase_unit))
+        audit(db, actor, "unit.renamed", {"id": saved.id, "old_name": old_name, "name": saved.name,
+                                          "material_fields": str(renamed)})
+    return saved
 
 
 def save_supplier(db: Session, actor: Actor, data: dict, row_id: int | None = None) -> Supplier:
-    row = _get(db, Supplier, row_id) if row_id else Supplier()
+    row = get_row(db, Supplier, row_id) if row_id else Supplier()
     _apply(row, data, SUPPLIER_FIELDS)
     return _save(db, row, actor, "supplier.saved", data)
 

@@ -10,7 +10,8 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
   accountingError, fmtNumber, inTwa, isDecimal, normalizeDecimal, uploadAttachment, useAccountingStatus, useAccountingWrite, useCategories, useMaterials,
-  manualSku, materialLabel, useAccountingDelete, usePurchases, useStock, useSuppliers, type DeletableCatalog, type Material,
+  manualSku, materialLabel, unitOptions, useAccountingDelete, usePurchases, useStock, useSuppliers, useUnits, type DeletableCatalog,
+  type Material,
 } from '../../features/accounting/api'
 import ConfirmDialog from '../../components/shared/ConfirmDialog'
 import UnresolvedTab from './UnresolvedTab'
@@ -186,12 +187,15 @@ interface CatalogTableProps {
   onDelete?: (id: number) => void
   /** Есть — «Изменить» в столбце действий (право `accounting.catalog.manage`); скрытую тоже — вернуть в выбор. */
   onEdit?: (id: number) => void
+  /** id записей с фото — у них «Фото» (просмотр всем, кто видит справочник). */
+  photos?: Set<number>
+  onPhoto?: (id: number) => void
 }
 
 /** Таблица справочника: заголовки + строки; пусто — одна строка «Нет записей». */
-function CatalogTable({ labelledBy, headers, rows, hidden, onDelete, onEdit }: CatalogTableProps) {
+function CatalogTable({ labelledBy, headers, rows, hidden, onDelete, onEdit, photos, onPhoto }: CatalogTableProps) {
   const { t } = useTranslation()
-  const actions = Boolean(onDelete || onEdit)
+  const actions = Boolean(onDelete || onEdit || (onPhoto && photos?.size))
   const columns = headers.length + (actions ? 1 : 0)
   return (
     <div className="overflow-x-auto">
@@ -218,6 +222,9 @@ function CatalogTable({ labelledBy, headers, rows, hidden, onDelete, onEdit }: C
               {actions && (
                 <td className={cell}>
                   <div className="flex flex-wrap gap-2">
+                    {onPhoto && photos?.has(id) && (
+                      <Button size="sm" variant="outline" onClick={() => onPhoto(id)}>{t('accounting.photo.button')}</Button>
+                    )}
                     {onEdit && (
                       <Button size="sm" variant="outline" onClick={() => onEdit(id)}>{t('accounting.edit.button')}</Button>
                     )}
@@ -240,6 +247,9 @@ function CatalogTab({ canEdit, canDelete }: { canEdit: boolean; canDelete: boole
   const categories = useCategories()
   const materials = useMaterials()
   const suppliers = useSuppliers()
+  const units = useUnits()
+  const addUnit = useAccountingWrite<{ name: string }>('post', () => '/units', 'accounting.saved')
+  const [unit, setUnit] = useState('')
   const addCategory = useAccountingWrite<{ name: string; prefix?: string }>('post', () => '/categories', 'accounting.saved')
   const addMaterial = useAccountingWrite<Partial<Material>>('post', () => '/materials', 'accounting.saved')
   const addSupplier = useAccountingWrite<{ name: string; inn?: string }>('post', () => '/suppliers', 'accounting.saved')
@@ -259,7 +269,7 @@ function CatalogTab({ canEdit, canDelete }: { canEdit: boolean; canDelete: boole
     ? (id: number) => setToDelete({ kind, id, name: rows?.find((r) => r.id === id)?.name ?? '' })
     : undefined
 
-  if (categories.isLoading || materials.isLoading || suppliers.isLoading) return <LoadingSpinner />
+  if (categories.isLoading || materials.isLoading || suppliers.isLoading || units.isLoading) return <LoadingSpinner />
   const categoryName = new Map((categories.data ?? []).map((c) => [c.id, c.name]))
   const perCategory = new Map<number, number>()
   for (const m of materials.data ?? []) perCategory.set(m.category_id, (perCategory.get(m.category_id) ?? 0) + 1)
@@ -269,6 +279,11 @@ function CatalogTab({ canEdit, canDelete }: { canEdit: boolean; canDelete: boole
         <h2 id="catalog-materials" className="font-semibold text-text-primary">{t('accounting.materials')}</h2>
         <CatalogTable labelledBy="catalog-materials" onDelete={deleter('materials', materials.data)}
           onEdit={editor('materials', materials.data)}
+          photos={new Set((materials.data ?? []).filter((m) => m.photo_media_id).map((m) => m.id))}
+          onPhoto={(id) => {
+            const row = materials.data?.find((m) => m.id === id)
+            if (row) setEditing({ kind: 'photo', row })
+          }}
           hidden={new Set((materials.data ?? []).filter((m) => !m.is_active).map((m) => m.id))}
           headers={[t('accounting.sku'), t('accounting.material'), t('accounting.unit'), t('accounting.category'),
             t('accounting.isInteger'), t('accounting.catalogTable.minStock')]}
@@ -284,8 +299,11 @@ function CatalogTab({ canEdit, canDelete }: { canEdit: boolean; canDelete: boole
               value={material.sku} onChange={(e) => setMaterial({ ...material, sku: manualSku(e.target.value) })} />
             <Input aria-label={t('accounting.material')} placeholder={t('accounting.material')} className="flex-1 min-w-40"
               value={material.name} onChange={(e) => setMaterial({ ...material, name: e.target.value })} />
-            <Input aria-label={t('accounting.unit')} className="w-20" value={material.unit}
-              onChange={(e) => setMaterial({ ...material, unit: e.target.value })} />
+            <select aria-label={t('accounting.unit')} className="rounded-md border border-border bg-transparent px-2 text-sm"
+              value={material.unit} onChange={(e) => setMaterial({ ...material, unit: e.target.value })}>
+              <option value="">{t('accounting.unit')}</option>
+              {unitOptions(units.data ?? []).map((u) => <option key={u} value={u}>{u}</option>)}
+            </select>
             <select aria-label={t('accounting.category')} className="rounded-md border border-border bg-transparent px-2 text-sm"
               value={material.category_id} onChange={(e) => setMaterial({ ...material, category_id: e.target.value })}>
               <option value="">{t('accounting.category')}</option>
@@ -296,7 +314,9 @@ function CatalogTab({ canEdit, canDelete }: { canEdit: boolean; canDelete: boole
                 onChange={(e) => setMaterial({ ...material, is_integer: e.target.checked })} />
               {t('accounting.isInteger')}
             </label>
-            <Button size="sm" type="submit" disabled={!material.name.trim() || !material.category_id || addMaterial.isPending}>
+            <Button size="sm" type="submit"
+              disabled={!material.name.trim() || !unitOptions(units.data ?? []).includes(material.unit) || !material.category_id
+                || addMaterial.isPending}>
               {t('accounting.add')}
             </Button>
           </form>
@@ -343,7 +363,25 @@ function CatalogTab({ canEdit, canDelete }: { canEdit: boolean; canDelete: boole
           </form>
         )}
       </section>
-      <CatalogEditDialog target={editing} categories={categories.data ?? []} onClose={() => setEditing(null)} />
+      <section className="flex flex-col gap-3">
+        <h2 id="catalog-units" className="font-semibold text-text-primary">{t('accounting.units')}</h2>
+        <CatalogTable labelledBy="catalog-units" onEdit={editor('units', units.data)}
+          hidden={new Set((units.data ?? []).filter((u) => !u.is_active).map((u) => u.id))}
+          headers={[t('accounting.unit'), t('accounting.edit.nameUz')]}
+          rows={(units.data ?? []).map((u) => [u.id, [u.name, u.name_uz || '—']])} />
+        {canEdit && (
+          <form className="flex gap-2" onSubmit={(e) => {
+            e.preventDefault()
+            addUnit.mutate({ name: unit.trim() }, { onSuccess: () => setUnit('') })
+          }}>
+            <Input aria-label={t('accounting.unit')} placeholder={t('accounting.unit')} maxLength={30} value={unit}
+              onChange={(e) => setUnit(e.target.value)} />
+            <Button size="sm" type="submit" disabled={!unit.trim() || addUnit.isPending}>{t('accounting.add')}</Button>
+          </form>
+        )}
+      </section>
+      <CatalogEditDialog target={editing} categories={categories.data ?? []} units={units.data ?? []}
+        onClose={() => setEditing(null)} />
       <ConfirmDialog open={toDelete !== null} onOpenChange={(open) => { if (!open) setToDelete(null) }}
         title={t('accounting.delete.catalogTitle')}
         description={t('accounting.delete.catalogText', { name: toDelete?.name ?? '' })}
