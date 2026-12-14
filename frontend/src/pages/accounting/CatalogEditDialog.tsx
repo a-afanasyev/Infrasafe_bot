@@ -37,7 +37,7 @@ export default function CatalogEditDialog({ target, categories, units, onClose }
   const { t } = useTranslation()
   return (
     <Dialog open={target !== null} onOpenChange={(open) => { if (!open) onClose() }}>
-      <DialogContent className="max-w-md">
+      <DialogContent className="max-w-md max-h-[85vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{target ? t(`accounting.edit.title.${target.kind}`) : ''}</DialogTitle>
           <DialogDescription>{target ? t(`accounting.edit.hint.${target.kind}`) : ''}</DialogDescription>
