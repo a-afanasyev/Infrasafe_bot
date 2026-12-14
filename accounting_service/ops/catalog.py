@@ -2,7 +2,7 @@
 import re
 from decimal import Decimal
 
-from sqlalchemy import func, select, update
+from sqlalchemy import CursorResult, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -142,12 +142,18 @@ def set_material_photo(db: Session, actor: Actor, row_id: int, media_id: int | N
     return row
 
 
+def _rowcount(result) -> int:
+    """`Session.execute` типизирован как `Result`; у DML это `CursorResult` с `rowcount`."""
+    assert isinstance(result, CursorResult)
+    return result.rowcount
+
+
 def _register_units(db: Session, actor: Actor, *names: str) -> None:
     """Единица позиции, которой нет в справочнике, попадает в него: панель выбирает из
     справочника, а старые клиенты и тесты передают название строкой. `ON CONFLICT DO NOTHING`:
     два одновременных сохранения с одной новой единицей не роняют позицию на уникальности."""
     for name in dict.fromkeys(names):
-        if db.execute(_insert(db, Unit).values(name=name).on_conflict_do_nothing()).rowcount:
+        if _rowcount(db.execute(_insert(db, Unit).values(name=name).on_conflict_do_nothing())):
             audit(db, actor, "unit.saved", {"name": name, "auto": "true"})
 
 
@@ -166,7 +172,7 @@ def save_unit(db: Session, actor: Actor, data: dict, row_id: int | None = None) 
     if old_name and old_name != saved.name:
         # Переименование — подпись, не пересчёт: позиции с остатком тоже переименовываются
         # (иначе на живом складе единицу не исправить). Журнал хранит старое имя и охват — ошибку видно и откатить.
-        renamed = sum(db.execute(update(Material).where(column == old_name).values({column.key: saved.name})).rowcount
+        renamed = sum(_rowcount(db.execute(update(Material).where(column == old_name).values({column.key: saved.name})))
                       for column in (Material.unit, Material.purchase_unit))
         audit(db, actor, "unit.renamed", {"id": saved.id, "old_name": old_name, "name": saved.name,
                                           "material_fields": str(renamed)})
