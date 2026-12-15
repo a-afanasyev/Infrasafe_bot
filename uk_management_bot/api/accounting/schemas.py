@@ -96,6 +96,12 @@ class MaterialIn(BaseModel):
     is_active: bool = True
 
 
+class UnitIn(BaseModel):
+    name: str = Field(min_length=1, max_length=30)
+    name_uz: Optional[str] = Field(default=None, max_length=30)
+    is_active: bool = True
+
+
 class SupplierIn(BaseModel):
     name: str = Field(min_length=1, max_length=200)
     inn: Optional[str] = Field(default=None, pattern=r"^\d{9,14}$")

@@ -69,6 +69,10 @@ def test_runtime_role_has_no_ddl_and_no_alembic_version(app_engine):
         assert db.execute(text("SELECT has_table_privilege(current_user, 'batches', 'UPDATE')")).scalar() is True
         # правка черновика закупки заменяет позиции (3.2)
         assert db.execute(text("SELECT has_table_privilege(current_user, 'purchase_lines', 'DELETE')")).scalar() is True
+        # справочник единиц правится (переименование, скрытие) — accounting_0005
+        assert db.execute(text("SELECT has_table_privilege(current_user, 'units', 'UPDATE')")).scalar() is True
+        assert db.execute(text("SELECT has_table_privilege(current_user, 'units', 'INSERT')")).scalar() is True
+        assert db.execute(text("SELECT has_sequence_privilege(current_user, 'units_id_seq', 'USAGE')")).scalar() is True
 
 
 def test_closed_period_entries_cannot_be_written(owner, app_engine):

@@ -12,7 +12,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Path, Query, Requ
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
-from accounting_service.models import Material, MaterialCategory, Supplier
+from accounting_service.models import Material, MaterialCategory, Supplier, Unit
 from accounting_service.ops import (catalog, deletions, exports, forms, inventory, issues, ledger, periods, purchases,
                                     receipts, reports)
 from accounting_service.ops.common import Actor, OpError
@@ -105,6 +105,24 @@ class MaterialOut(Out):
     purchase_factor: Decimal
     is_integer: bool
     min_stock: Decimal | None
+    is_active: bool
+    photo_media_id: int | None = None
+
+
+class PhotoIn(BaseModel):
+    media_id: Id | None
+
+
+class UnitIn(BaseModel):
+    name: str = Field(min_length=1, max_length=30)
+    name_uz: str | None = Field(default=None, max_length=30)
+    is_active: bool = True
+
+
+class UnitOut(Out):
+    id: int
+    name: str
+    name_uz: str | None
     is_active: bool
 
 
@@ -232,6 +250,31 @@ def create_material(body: MaterialIn, who: Actor = Depends(actor), db: Session =
 @router.put("/materials/{row_id}", response_model=MaterialOut)
 def update_material(row_id: PathId, body: MaterialIn, who: Actor = Depends(actor), db: Session = DB):
     return catalog.save_material(db, who, body.model_dump(exclude_unset=True), row_id)
+
+
+@router.get("/materials/{row_id}", response_model=MaterialOut)
+def get_material(row_id: PathId, db: Session = DB):
+    return catalog.get_row(db, Material, row_id)
+
+
+@router.put("/materials/{row_id}/photo", response_model=MaterialOut)
+def set_material_photo(row_id: PathId, body: PhotoIn, who: Actor = Depends(actor), db: Session = DB):
+    return catalog.set_material_photo(db, who, row_id, body.media_id)
+
+
+@router.get("/units", response_model=list[UnitOut])
+def list_units(db: Session = DB):
+    return catalog.list_rows(db, Unit)
+
+
+@router.post("/units", response_model=UnitOut)
+def create_unit(body: UnitIn, who: Actor = Depends(actor), db: Session = DB):
+    return catalog.save_unit(db, who, body.model_dump())
+
+
+@router.put("/units/{row_id}", response_model=UnitOut)
+def update_unit(row_id: PathId, body: UnitIn, who: Actor = Depends(actor), db: Session = DB):
+    return catalog.save_unit(db, who, body.model_dump(exclude_unset=True), row_id)
 
 
 @router.get("/suppliers", response_model=list[SupplierOut])

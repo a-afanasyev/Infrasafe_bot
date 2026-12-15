@@ -5,6 +5,7 @@ import type { TFunction } from 'i18next'
 import { apiClient } from '../../api/client'
 import { twaClient } from '../../twa/twaClient'
 import { safeErrorMessage } from '../../utils/errorMessage'
+import { fetchFileAsDataUrl } from '../../api/fileDataUrl'
 
 /**
  * Учёт материалов («Материалы v2»): прокси /api/v2/accounting. Цены и суммы —
@@ -48,6 +49,7 @@ export interface Category {
 export interface Material {
   id: number
   name: string
+  name_uz?: string | null
   /** Артикул: префикс категории + номер, выдаёт сервис при создании. */
   sku: string | null
   category_id: number
@@ -57,7 +59,21 @@ export interface Material {
   is_integer: boolean
   min_stock: string | null
   is_active: boolean
+  /** Фото «как выглядит на складе»: есть — `GET /materials/{id}/photo`. */
+  photo_media_id?: number | null
 }
+
+/** Справочник единиц: позиция хранит название строкой, переименование переписывает позиции. */
+export interface Unit {
+  id: number
+  name: string
+  name_uz: string | null
+  is_active: boolean
+}
+
+/** Единицы для выбора: активные + текущие у позиции (скрытая не теряется при сохранении). */
+export const unitOptions = (units: Unit[], ...current: string[]): string[] =>
+  [...new Set([...units.filter((u) => u.is_active).map((u) => u.name), ...current.filter(Boolean)])]
 
 export interface Supplier {
   id: number
@@ -87,7 +103,7 @@ export function useCatalogUpdate() {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: ({ kind, id, body }: { kind: DeletableCatalog; id: number; body: Record<string, unknown> }) =>
+    mutationFn: ({ kind, id, body }: { kind: DeletableCatalog | 'units'; id: number; body: Record<string, unknown> }) =>
       accountingHttp().put(`${ACCOUNTING_BASE}/${kind}/${id}`, body).then((r) => r.data),
     onSuccess: () => {
       toast.success(t('accounting.saved'))
@@ -141,6 +157,7 @@ export const useAccountingStatus = () =>
   useQuery({ queryKey: ['accounting', 'status'], queryFn: get<AccountingStatus>('/status'), retry: false })
 export const useCategories = () => useQuery({ queryKey: ['accounting', 'categories'], queryFn: get<Category[]>('/categories') })
 export const useMaterials = () => useQuery({ queryKey: ['accounting', 'materials'], queryFn: get<Material[]>('/materials') })
+export const useUnits = () => useQuery({ queryKey: ['accounting', 'units'], queryFn: get<Unit[]>('/units') })
 export const useSuppliers = () => useQuery({ queryKey: ['accounting', 'suppliers'], queryFn: get<Supplier[]>('/suppliers') })
 export const useStock = (enabled: boolean) =>
   useQuery({ queryKey: ['accounting', 'stock'], queryFn: get<StockRow[]>('/stock'), enabled })
@@ -209,6 +226,36 @@ export async function uploadAttachment(file: File): Promise<number> {
   form.append('file', file)
   const { data } = await accountingHttp().post<{ media_id: number }>(`${ACCOUNTING_BASE}/attachments`, form)
   return data.media_id
+}
+
+const materialPhotoPath = (id: number) => `${ACCOUNTING_BASE}/materials/${id}/photo`
+
+/** Фото позиции data:-URL'ом (CSP запрещает blob: в img-src); в ключе media_id — новое фото = новый запрос. */
+export const useMaterialPhoto = (material: Pick<Material, 'id' | 'photo_media_id'>, enabled = true) =>
+  useQuery({
+    queryKey: ['accounting', 'material-photo', material.id, material.photo_media_id],
+    queryFn: () => fetchFileAsDataUrl(materialPhotoPath(material.id), accountingHttp()).then((f) => f.dataUrl),
+    enabled: enabled && Boolean(material.photo_media_id),
+    staleTime: Infinity,
+  })
+
+/** Загрузить (file) или убрать (null) фото позиции; media_id к позиции привязывает сервер. */
+export function useMaterialPhotoChange(id: number) {
+  const { t } = useTranslation()
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (file: File | null) => {
+      if (!file) return accountingHttp().delete<Material>(materialPhotoPath(id)).then((r) => r.data)
+      const form = new FormData()
+      form.append('file', file)
+      return accountingHttp().post<Material>(materialPhotoPath(id), form).then((r) => r.data)
+    },
+    onSuccess: () => {
+      toast.success(t('accounting.saved'))
+      void queryClient.invalidateQueries({ queryKey: ['accounting', 'materials'] })
+    },
+    onError: (err) => toast.error(accountingError(err, t('accounting.errors.upload'), t)),
+  })
 }
 
 export interface RequestMaterialLine {

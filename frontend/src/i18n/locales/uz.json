@@ -4957,6 +4957,7 @@
     "suppliers": "Yetkazib beruvchilar",
     "supplier": "Yetkazib beruvchi",
     "unit": "O'lchov birligi",
+    "units": "O'lchov birliklari",
     "isInteger": "Donali",
     "add": "Qo'shish",
     "saved": "Saqlandi",
@@ -5242,7 +5243,7 @@
         "not_found": "Topilmadi",
         "executed_at_missing": "Arizada bajarilgan sana yo'q — hisobdan chiqarib bo'lmaydi",
         "posting_result_invalid": "Hisob xizmati kutilmagan javob qaytardi",
-        "duplicate_photo": "Bu surat allaqachon ish surati sifatida yuklangan — hujjatni qaytadan suratga oling",
+        "duplicate_photo": "Bu surat tizimga allaqachon yuklangan — yangi surat oling",
         "media_unavailable": "Suratlar ombori vaqtincha ishlamayapti — keyinroq urinib ko‘ring",
         "attachment_too_large": "Fayl 8 MB dan katta",
         "unsupported_attachment_type": "JPEG yoki PNG surat kerak"
@@ -5285,20 +5286,37 @@
       "done": "Kirim sanasi o'zgartirildi",
       "hint": "Kirim sanasini ochiq oylar doirasida ko'chirish mumkin. Kirimdan allaqachon berilgan bo'lsa — birinchi berilgan sanadan kechiktirmasdan."
     },
+    "photo": {
+      "title": "Ombordagi surati",
+      "none": "Surat yo'q",
+      "loading": "Surat yuklanmoqda…",
+      "loadFailed": "Suratni ko'rsatib bo'lmadi",
+      "add": "Surat qo'shish",
+      "replace": "Suratni almashtirish",
+      "remove": "Suratni olib tashlash",
+      "button": "Surat"
+    },
     "edit": {
       "button": "O'zgartirish",
       "save": "Saqlash",
       "active": "Tanlovda ko'rsatish (belgi olinsa — yozuv yashiriladi)",
       "contacts": "Kontaktlar",
+      "nameUz": "O'zbekcha nomi",
+      "purchaseUnit": "Xarid birligi",
+      "purchaseFactor": "Xarid birligida nechta «{{unit}}»",
       "title": {
         "materials": "Ma'lumotnoma pozitsiyasi",
         "categories": "Toifa",
-        "suppliers": "Yetkazib beruvchi"
+        "suppliers": "Yetkazib beruvchi",
+        "units": "O'lchov birligi",
+        "photo": "Pozitsiya surati"
       },
       "hint": {
-        "materials": "Bo'sh artikul berilganini o'zgartirmaydi. Pozitsiya bo'yicha harakatlar bo'lgan bo'lsa, birlik va «Donali»ni o'zgartirib bo'lmaydi.",
+        "materials": "Bo'sh artikul berilganini o'zgartirmaydi. Pozitsiya bo'yicha harakatlar bo'lgan bo'lsa, birlik, xarid koeffitsienti va «Donali»ni o'zgartirib bo'lmaydi — birlik nomini birliklar ma'lumotnomasida o'zgartirish mumkin.",
         "categories": "Prefiksni o'zgartirish toifaning berilgan artikullarini shu raqamlar bilan qayta nomlaydi (K1-0007 → EL-0007). Bo'sh — K<toifa raqami> prefiksi.",
-        "suppliers": "STIR — 9–14 raqam yoki bo'sh."
+        "suppliers": "STIR — 9–14 raqam yoki bo'sh.",
+        "units": "Nomini o'zgartirsangiz, barcha pozitsiyalarda o'zgaradi; o'tkazilgan hujjatlarda eski nomi qoladi.",
+        "photo": "Pozitsiya omborda qanday ko'rinadi."
       }
     },
     "labels": {

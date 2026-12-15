@@ -30,7 +30,7 @@ from fastapi.responses import Response
 from uk_management_bot.api.accounting.schemas import (
     Account, AccountingStatusOut, CategoryIn, FactsIn, InventoryPostIn, MaterialIn, MaterialPublic, ObjectIssueIn,
     ExportIn, MonthIn, RequestCardOut, PostingRuleIn, PurchaseIn, ReasonIn, ReceiptIn, RedateIn, ReopenIn,
-    RequestNeedOut, ResolveIn, SupplierIn, UnresolvedOut, WasteDecisionIn, WasteOut,
+    RequestNeedOut, ResolveIn, SupplierIn, UnitIn, UnresolvedOut, WasteDecisionIn, WasteOut,
 )
 from uk_management_bot.api.requests.materials import MaterialLinePublic
 from uk_management_bot.api.dependencies import require_action
@@ -131,6 +131,56 @@ async def update_material(body: MaterialIn, row_id: PathId,
                                  json=body.model_dump(mode="json", exclude_unset=True))
 
 
+@router.post("/materials/{row_id}/photo")
+@limiter.limit(WRITE_RATE_LIMIT)
+async def upload_material_photo(request: Request, row_id: PathId, file: UploadFile = File(...),
+                                user: User = Depends(require_action("accounting.catalog.manage"))):
+    """Фото позиции «как выглядит на складе». media_id ставит только этот маршрут: клиент
+    не может привязать к позиции чужой файл и потом прочитать его через GET фото."""
+    await service_request("GET", f"/materials/{row_id}", user)  # 404 до загрузки в media
+    media_id = await _upload_image(file, user, "mt")
+    return await service_request("PUT", f"/materials/{row_id}/photo", user, json={"media_id": media_id})
+
+
+@router.delete("/materials/{row_id}/photo")
+@limiter.limit(WRITE_RATE_LIMIT)
+async def delete_material_photo(request: Request, row_id: PathId,
+                                user: User = Depends(require_action("accounting.catalog.manage"))):
+    return await service_request("PUT", f"/materials/{row_id}/photo", user, json={"media_id": None})
+
+
+@router.get("/materials/{row_id}/photo")
+@limiter.limit(WRITE_RATE_LIMIT)
+async def material_photo(request: Request, row_id: PathId,
+                         user: User = Depends(require_action("accounting.panel"))):
+    from uk_management_bot.api.routes.media_proxy import stream_media_file
+
+    material = await service_request("GET", f"/materials/{row_id}", user)
+    media_id = material.get("photo_media_id") if isinstance(material, dict) else None
+    if not isinstance(media_id, int):
+        raise HTTPException(status_code=404, detail="not_found")
+    return await stream_media_file(media_id)
+
+
+@router.get("/units")
+async def list_units(user: User = Depends(require_action("accounting.panel"))):
+    return await service_request("GET", "/units", user)
+
+
+@router.post("/units")
+@limiter.limit(WRITE_RATE_LIMIT)
+async def create_unit(request: Request, body: UnitIn,
+                      user: User = Depends(require_action("accounting.catalog.manage"))):
+    return await service_request("POST", "/units", user, json=body.model_dump(mode="json"))
+
+
+@router.put("/units/{row_id}")
+@limiter.limit(WRITE_RATE_LIMIT)
+async def update_unit(request: Request, body: UnitIn, row_id: PathId,
+                      user: User = Depends(require_action("accounting.catalog.manage"))):
+    return await service_request("PUT", f"/units/{row_id}", user, json=body.model_dump(mode="json", exclude_unset=True))
+
+
 @router.get("/suppliers")
 async def list_suppliers(user: User = Depends(require_action("accounting.panel"))):
     return await service_request("GET", "/suppliers", user)
@@ -176,16 +226,12 @@ async def request_issues(request: Request, request_number: str,
     return await service_request("GET", "/issues", user, params={"request_number": request_number})
 
 
-@router.post("/attachments")
-@limiter.limit(WRITE_RATE_LIMIT)
-async def upload_attachment(request: Request, file: UploadFile = File(...),
-                            user: User = Depends(require_action("accounting.receipts.post"))):
-    """Фото накладной → media-service (псевдономер `rc-…`, как у «Уборки»)."""
+async def _upload_image(file: UploadFile, user: User, prefix: str) -> int:
+    """Фото (jpeg/png до 8 МБ) → media-service под псевдономером `<prefix>-…`, как у «Уборки»."""
     from uk_management_bot.integrations import get_media_client
     from uk_management_bot.services.request_media_markers import extract_media_id
     from uk_management_bot.utils.media_sniff import sniff_media_mime
 
-    _require_live()
     data = await file.read(ATTACHMENT_MAX_BYTES + 1)
     if not data or len(data) > ATTACHMENT_MAX_BYTES:
         raise HTTPException(status_code=413, detail="attachment_too_large")
@@ -195,13 +241,13 @@ async def upload_attachment(request: Request, file: UploadFile = File(...),
     client = get_media_client()
     if client is None:
         raise HTTPException(status_code=503, detail="media_unavailable")
-    number = f"rc-{uuid.uuid4().hex[:12]}"
+    number = f"{prefix}-{uuid.uuid4().hex[:12]}"
     try:
         result = await client.upload_report_media(
             request_number=number, file_path=io.BytesIO(data), filename=f"{number}.{ATTACHMENT_TYPES[mime]}",
             report_type="document", uploaded_by=user.id, content_type=mime)
     except httpx.HTTPStatusError as exc:
-        # 409 — тот же файл уже приложен как фото работ: повтор, а не «недоступно».
+        # 409 — тот же файл уже загружен (фото работ, накладная): повтор, а не «недоступно».
         if exc.response.status_code == 409:
             raise HTTPException(status_code=409, detail="duplicate_photo") from None
         raise HTTPException(status_code=503, detail="media_unavailable") from None
@@ -210,7 +256,16 @@ async def upload_attachment(request: Request, file: UploadFile = File(...),
     media_id = extract_media_id(result)
     if media_id is None:
         raise HTTPException(status_code=502, detail="media_rejected")
-    return {"media_id": media_id}
+    return media_id
+
+
+@router.post("/attachments")
+@limiter.limit(WRITE_RATE_LIMIT)
+async def upload_attachment(request: Request, file: UploadFile = File(...),
+                            user: User = Depends(require_action("accounting.receipts.post"))):
+    """Фото накладной."""
+    _require_live()
+    return {"media_id": await _upload_image(file, user, "rc")}
 
 
 @router.post("/receipts")

@@ -71,6 +71,18 @@ class Material(Base):
     is_integer: Mapped[bool] = _flag(False)  # штучный (L2)
     min_stock: Mapped[Decimal | None] = mapped_column(QTY, nullable=True)
     is_active: Mapped[bool] = _flag(True)
+    # Фото «как выглядит на складе» — id файла в media-service; ставит только прокси после загрузки.
+    photo_media_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+
+class Unit(Base):
+    """Справочник единиц измерения. Позиция хранит название единицы строкой (снимки в
+    документах — тоже строки), поэтому переименование единицы переписывает позиции."""
+    __tablename__ = "units"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(30), unique=True)
+    name_uz: Mapped[str | None] = mapped_column(String(30), nullable=True)
+    is_active: Mapped[bool] = _flag(True)
 
 
 class Supplier(Base):

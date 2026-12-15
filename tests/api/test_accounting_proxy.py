@@ -144,6 +144,8 @@ async def test_accounting_mode_is_validated(monkeypatch):
     ("put", "/categories/7", {"name": "Сантехника"}, "/categories/7"),
     ("put", "/materials/7", {"name": "Кран", "category_id": 1, "unit": "шт"}, "/materials/7"),
     ("put", "/suppliers/7", {"name": "ООО Вода"}, "/suppliers/7"),
+    ("put", "/units/7", {"name": "шт"}, "/units/7"),
+    ("post", "/units", {"name": "компл"}, "/units"),
     ("post", "/receipts/7/reverse", {"reason": "ошибка в накладной"}, "/receipts/7/reverse"),
     ("post", "/issues/7/reverse", {"reason": "ошибка мастера"}, "/issues/7/reverse"),
     ("put", "/purchases/7", {"lines": [{"material_id": 1, "qty": "2", "source_kind": "stock_up"}]}, "/purchases/7"),
@@ -405,6 +407,46 @@ async def test_attachment_media_refusal_is_not_reported_as_outage(client, live, 
     r = await client.post("/api/v2/accounting/attachments", files={"file": ("n.png", PNG, "image/png")})
     app.dependency_overrides.pop(get_current_user, None)
     assert (r.status_code, r.json()["detail"]) == (status, detail)
+
+
+async def test_material_photo_upload_binds_only_the_uploaded_file(client, live, db_session, monkeypatch):
+    """media_id позиции ставит только загрузка: PUT карточки с чужим id его не передаёт в сервис."""
+    import uk_management_bot.api.routes.media_proxy as media_proxy
+    import uk_management_bot.integrations as integrations
+
+    async def upload(**kw):
+        assert kw["request_number"].startswith("mt-")
+        return {"media_file": {"id": 55}}
+
+    async def stream(media_id):
+        from fastapi.responses import Response
+        return Response(str(media_id).encode())
+
+    monkeypatch.setattr(integrations, "get_media_client", lambda: SimpleNamespace(upload_report_media=upload))
+    monkeypatch.setattr(media_proxy, "stream_media_file", stream)
+    seen = _service(monkeypatch, lambda request: httpx.Response(200, json={"id": 7, "photo_media_id": 55}))
+    await _act_as(db_session, '["material_accountant"]')
+    uploaded = await client.post("/api/v2/accounting/materials/7/photo", files={"file": ("p.png", PNG, "image/png")})
+    assert uploaded.status_code == 200, uploaded.text
+    assert [(r.method, r.url.path) for r in seen][-1] == ("PUT", "/v1/materials/7/photo")
+    assert json.loads(seen[-1].content) == {"media_id": 55}
+
+    await client.put("/api/v2/accounting/materials/7", json={"name": "Кран", "category_id": 1, "unit": "шт",
+                                                             "photo_media_id": 999})
+    assert "photo_media_id" not in json.loads(seen[-1].content)
+    assert (await client.get("/api/v2/accounting/materials/7/photo")).content == b"55"
+    assert (await client.delete("/api/v2/accounting/materials/7/photo")).status_code == 200
+    assert json.loads(seen[-1].content) == {"media_id": None}
+    app.dependency_overrides.pop(get_current_user, None)
+
+
+async def test_material_photo_needs_catalog_right_and_a_photo(client, live, db_session, monkeypatch):
+    _service(monkeypatch, lambda request: httpx.Response(200, json={"id": 7, "photo_media_id": None}))
+    await _act_as(db_session, '["storekeeper"]')
+    denied = await client.post("/api/v2/accounting/materials/7/photo", files={"file": ("p.png", PNG, "image/png")})
+    assert denied.status_code == 403
+    assert (await client.get("/api/v2/accounting/materials/7/photo")).status_code == 404
+    app.dependency_overrides.pop(get_current_user, None)
 
 
 async def test_request_issues_validates_number(client, live, db_session, monkeypatch):

@@ -14,8 +14,8 @@ export interface DataUrlFile {
  * проходит. Единый хелпер для фото заявки, фото обратной связи и документов
  * жителя (раньше — три копии FileReader-обвязки по компонентам).
  */
-export async function fetchFileAsDataUrl(url: string): Promise<DataUrlFile> {
-  const response = await apiClient.get(url, { responseType: 'blob' })
+export async function fetchFileAsDataUrl(url: string, http: Pick<typeof apiClient, 'get'> = apiClient): Promise<DataUrlFile> {
+  const response = await http.get(url, { responseType: 'blob' })
   const blob = response.data as Blob
   const dataUrl = await new Promise<string>((resolve, reject) => {
     const reader = new FileReader()
