@@ -28,8 +28,9 @@ def test_executor_gets_no_accounting_action():
 
 @pytest.mark.parametrize("role,expected", [
     ("director", {"accounting.panel", "accounting.stock.read", "accounting.reports.read"}),
+    # accounting.materials.photo — решение владельца 2026-12-15: фото позиции грузит и кладовщик
     ("storekeeper", {"accounting.panel", "accounting.stock.read", "accounting.receipts.post",
-                     "accounting.inventory.manage"}),
+                     "accounting.inventory.manage", "accounting.materials.photo"}),
 ])
 def test_narrow_roles_get_exactly_their_actions(role, expected):
     assert actions_for_roles({role}) == expected
