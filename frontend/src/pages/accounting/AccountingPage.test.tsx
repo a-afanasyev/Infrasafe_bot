@@ -103,7 +103,7 @@ describe('Учётная панель', () => {
     await screen.findByRole('table', { name: 'Материалы' })
     // последний столбец — действия («Изменить»: у бухгалтера есть право на справочник)
     expect(headers('Материалы')).toEqual(['Артикул', 'Материал', 'Единица', 'Категория', 'Штучный', 'Мин. остаток', ''])
-    expect(within(table('Материалы')).getByRole('row', { name: 'ЭЛ-0001 Кабель м Электрика — 50 Изменить' })).toBeInTheDocument()
+    expect(within(table('Материалы')).getByRole('row', { name: 'ЭЛ-0001 Кабель м Электрика — 50 Фото Изменить' })).toBeInTheDocument()
     expect(headers('Категории')).toEqual(['Категория', 'Префикс', 'Счёт', 'Материалов', ''])
     expect(within(table('Категории')).getByRole('row', { name: 'Электрика EL 1010 1 Изменить' })).toBeInTheDocument()
     expect(headers('Поставщики')).toEqual(['Поставщик', 'ИНН', ''])
@@ -229,6 +229,26 @@ describe('Учётная панель', () => {
     const materials = await screen.findByRole('table', { name: 'Материалы' })
     await user.click(await within(materials).findByRole('button', { name: 'Фото' }))
     expect(await within(await screen.findByRole('dialog')).findByRole('img', { name: 'Кабель' })).toBeInTheDocument()
+  })
+
+  it('кладовщик добавляет фото позиции без права на справочник', async () => {
+    as('storekeeper')
+    mock()
+    const uploads: string[] = []
+    server.use(http.post('*/api/v2/accounting/materials/5/photo', ({ request }) => {
+      uploads.push(new URL(request.url).pathname)
+      return HttpResponse.json({ ...MATERIAL, photo_media_id: 55 })
+    }))
+    const user = userEvent.setup()
+    render(<AccountingPage />)
+    await user.click(await screen.findByRole('tab', { name: 'Справочник' }))
+    const materials = await screen.findByRole('table', { name: 'Материалы' })
+    expect(within(materials).queryByRole('button', { name: 'Изменить' })).toBeNull()
+    await user.click(within(materials).getByRole('button', { name: 'Фото' }))
+    const dialog = await screen.findByRole('dialog')
+    fireEvent.change(within(dialog).getByTestId('material-photo'),
+      { target: { files: [new File(['x'], 'p.jpg', { type: 'image/jpeg' })] } })
+    await waitFor(() => expect(uploads).toHaveLength(1))
   })
 
   it('справочник единиц: добавление и переименование', async () => {

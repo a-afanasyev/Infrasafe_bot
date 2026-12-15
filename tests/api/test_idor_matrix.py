@@ -439,7 +439,8 @@ STAFF_WIDE_ACTIONS = frozenset({
     "residents.anonymize",
     # Учёт материалов: книги одной площадки (склад, справочники, документы) —
     # владельца-жителя у них нет; «за чей счёт» решает менеджер по любой заявке.
-    "accounting.panel", "accounting.stock.read", "accounting.catalog.manage", "accounting.receipts.post",
+    "accounting.panel", "accounting.stock.read", "accounting.catalog.manage", "accounting.materials.photo",
+    "accounting.receipts.post",
     "accounting.issues.object", "accounting.issues.reverse", "accounting.issues.resolve", "accounting.waste.decide",
     "requests.cost_bearer.set",
     # Закупки и инвентаризация (этап 3) — документы склада площадки, владельца-жителя нет.

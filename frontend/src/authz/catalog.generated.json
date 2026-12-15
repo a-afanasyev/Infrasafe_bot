@@ -184,6 +184,17 @@
       "superadmin_only": false,
       "title": "Учёт материалов: сторно"
     },
+    "accounting.materials.photo": {
+      "roles": [
+        "engineer",
+        "manager",
+        "material_accountant",
+        "storekeeper"
+      ],
+      "approved_only": true,
+      "superadmin_only": false,
+      "title": "Учёт материалов: фото позиций справочника"
+    },
     "accounting.panel": {
       "roles": [
         "director",
