@@ -125,8 +125,14 @@ class RoleSwitchOut(BaseModel):
     roles: list[str]
 
 
+# A12-P3-01: смена режима меню пишет в БД и рассылает обновление — без лимита.
+ROLE_SWITCH_RATE_LIMIT = "20/minute"
+
+
 @router.patch("/role", response_model=RoleSwitchOut)
+@limiter.limit(ROLE_SWITCH_RATE_LIMIT)
 async def switch_role(
+    request: Request,
     body: RoleSwitchBody,
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),

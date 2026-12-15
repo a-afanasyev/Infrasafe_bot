@@ -2128,6 +2128,20 @@
         "title": "CallerApartmentOut",
         "type": "object"
       },
+      "CallerPhoneBody": {
+        "additionalProperties": false,
+        "description": "Цифры номера звонящего для выдачи квартир (A12-07); в теле — A13-18.",
+        "properties": {
+          "phone": {
+            "default": "",
+            "maxLength": 20,
+            "title": "Phone",
+            "type": "string"
+          }
+        },
+        "title": "CallerPhoneBody",
+        "type": "object"
+      },
       "CategoryChangeOut": {
         "description": "Итог смены категории: свежая карточка + что произошло с назначением.",
         "properties": {
@@ -14013,6 +14027,23 @@
         "title": "ResidentRequestDocumentsIn",
         "type": "object"
       },
+      "ResidentSearchBody": {
+        "additionalProperties": false,
+        "description": "A13-18: номер звонящего — только в теле запроса. Строку запроса edge\nпишет в журнал доступа целиком, вместе с цифрами номера.",
+        "properties": {
+          "q": {
+            "maxLength": 64,
+            "minLength": 2,
+            "title": "Q",
+            "type": "string"
+          }
+        },
+        "required": [
+          "q"
+        ],
+        "title": "ResidentSearchBody",
+        "type": "object"
+      },
       "ResidentSearchResult": {
         "properties": {
           "address": {
@@ -23643,9 +23674,9 @@
       }
     },
     "/api/v2/callcenter/residents/{user_id}/apartments": {
-      "get": {
+      "post": {
         "description": "Квартиры найденного по телефону жителя — адрес заявки в одно касание.\n\nТолько одобренный житель: по произвольному id нельзя узнать, где живёт\nсотрудник или неодобренный аккаунт. Диспетчеру — ещё и только вместе с\nномером звонящего (A12-07): перебор id без номера даёт 404.",
-        "operationId": "list_resident_apartments_api_v2_callcenter_residents__user_id__apartments_get",
+        "operationId": "list_resident_apartments_api_v2_callcenter_residents__user_id__apartments_post",
         "parameters": [
           {
             "in": "path",
@@ -23655,21 +23686,18 @@
               "title": "User Id",
               "type": "integer"
             }
-          },
-          {
-            "description": "Цифры номера звонящего",
-            "in": "query",
-            "name": "phone",
-            "required": false,
-            "schema": {
-              "default": "",
-              "description": "Цифры номера звонящего",
-              "maxLength": 20,
-              "title": "Phone",
-              "type": "string"
-            }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CallerPhoneBody"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "content": {
@@ -23678,7 +23706,7 @@
                   "items": {
                     "$ref": "#/components/schemas/CallerApartmentOut"
                   },
-                  "title": "Response List Resident Apartments Api V2 Callcenter Residents  User Id  Apartments Get",
+                  "title": "Response List Resident Apartments Api V2 Callcenter Residents  User Id  Apartments Post",
                   "type": "array"
                 }
               }
@@ -23708,22 +23736,19 @@
       }
     },
     "/api/v2/callcenter/search-resident": {
-      "get": {
-        "description": "Поиск жителя для заявки по звонку.\n\nПо имени ищет только тот, кто и так ведёт жителей (`residents.manage`);\nостальным (диспетчер) — только по номеру телефона звонящего.",
-        "operationId": "search_resident_api_v2_callcenter_search_resident_get",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "q",
-            "required": true,
-            "schema": {
-              "maxLength": 64,
-              "minLength": 2,
-              "title": "Q",
-              "type": "string"
+      "post": {
+        "description": "Поиск жителя для заявки по звонку.\n\nПо имени ищет только тот, кто и так ведёт жителей (`residents.manage`);\nостальным (диспетчер) — только по номеру телефона звонящего. POST, а не\nGET: номер не должен попадать в строку запроса (A13-18).",
+        "operationId": "search_resident_api_v2_callcenter_search_resident_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResidentSearchBody"
+              }
             }
-          }
-        ],
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "content": {
@@ -23732,7 +23757,7 @@
                   "items": {
                     "$ref": "#/components/schemas/ResidentSearchResult"
                   },
-                  "title": "Response Search Resident Api V2 Callcenter Search Resident Get",
+                  "title": "Response Search Resident Api V2 Callcenter Search Resident Post",
                   "type": "array"
                 }
               }

@@ -17,14 +17,8 @@ let residents: unknown[] = []
 let checks: Array<{ issues: Issue[] } | Error> = []
 
 function mockApi() {
-  mockGet.mockImplementation((url: string, config?: { params?: { phone?: string } }) => {
+  mockGet.mockImplementation((url: string) => {
     if (url === `${CC}/capabilities`) return Promise.resolve({ data: { address_suggest: aiOn } })
-    if (url === `${CC}/search-resident`) return Promise.resolve({ data: residents })
-    // Как сервер: без цифр номера звонящего квартиры не отдаются (A12-07).
-    if (url === `${CC}/residents/7/apartments`)
-      return /^\d{9}$/.test(config?.params?.phone ?? '')
-        ? Promise.resolve({ data: [{ id: 12, label: 'Yangi Olmazor, 4G, кв. 12', building_id: 4 }] })
-        : Promise.reject(new Error('404'))
     if (url === '/api/v2/addresses/yards') return Promise.resolve({ data: [{ id: 1, name: 'Olmazor City' }] })
     if (url === '/api/v2/addresses/yards/1/buildings')
       return Promise.resolve({ data: [{ id: 4, address: 'Yangi Olmazor, 4G' }] })
@@ -32,7 +26,14 @@ function mockApi() {
       return Promise.resolve({ data: [{ id: 70, number: '7' }, { id: 12, number: '12' }] })
     return Promise.reject(new Error(`unexpected GET ${url}`))
   })
-  mockPost.mockImplementation((url: string) => {
+  // A13-18: номер звонящего — только в теле POST, не в строке запроса.
+  mockPost.mockImplementation((url: string, body?: { phone?: string }) => {
+    if (url === `${CC}/search-resident`) return Promise.resolve({ data: residents })
+    // Как сервер: без цифр номера звонящего квартиры не отдаются (A12-07).
+    if (url === `${CC}/residents/7/apartments`)
+      return /^\d{9}$/.test(body?.phone ?? '')
+        ? Promise.resolve({ data: [{ id: 12, label: 'Yangi Olmazor, 4G, кв. 12', building_id: 4 }] })
+        : Promise.reject(new Error('404'))
     if (url === `${CC}/check`) {
       const next = checks.shift()
       if (!next || next instanceof Error) return Promise.reject(next ?? new Error('no check queued'))
@@ -90,7 +91,8 @@ describe('DispatchPage — приём звонка', () => {
     await user.click(screen.getByRole('button', { name: 'Отправить' }))
 
     expect(await screen.findByText('Заявка 261111-007 принята')).toBeInTheDocument()
-    expect(mockGet).toHaveBeenCalledWith(`${CC}/search-resident`, { params: { q: '901112233' } })
+    expect(mockPost).toHaveBeenCalledWith(`${CC}/search-resident`, { q: '901112233' })
+    expect(mockGet.mock.calls.some(([url]) => String(url).includes('search-resident'))).toBe(false)
     expect(created()).toEqual([{
       category: 'plumbing', urgency: 'medium', description: 'течёт труба в подвале', building_id: 4,
       caller_name: 'Азиз', caller_phone: '+998901112233', acceptance_mode: 'manager',

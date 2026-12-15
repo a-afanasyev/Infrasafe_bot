@@ -77,7 +77,7 @@ class TestSwitchRole:
         mock_db.commit = AsyncMock()
 
         body = RoleSwitchBody(active_role="executor")
-        result = await switch_role(body=body, user=user, db=mock_db)
+        result = await switch_role(request=_rl_request(), body=body, user=user, db=mock_db)
 
         assert result.active_role == "executor"
         assert "executor" in result.roles
@@ -95,7 +95,7 @@ class TestSwitchRole:
         body = RoleSwitchBody(active_role="manager")
 
         with pytest.raises(HTTPException) as exc_info:
-            await switch_role(body=body, user=user, db=mock_db)
+            await switch_role(request=_rl_request(), body=body, user=user, db=mock_db)
 
         assert exc_info.value.status_code == 422
         assert "manager" in exc_info.value.detail
@@ -114,7 +114,7 @@ class TestSwitchRole:
         mock_db.commit = AsyncMock()
 
         body = RoleSwitchBody(active_role="applicant")
-        result = await switch_role(body=body, user=user, db=mock_db)
+        result = await switch_role(request=_rl_request(), body=body, user=user, db=mock_db)
 
         assert result.active_role == "applicant"
 
@@ -136,7 +136,7 @@ class TestSwitchRole:
         mock_db.commit = AsyncMock()
 
         body = RoleSwitchBody(active_role="manager")
-        await switch_role(body=body, user=user, db=mock_db)
+        await switch_role(request=_rl_request(), body=body, user=user, db=mock_db)
 
         assert db_user.active_role == "manager"
 
@@ -151,7 +151,7 @@ class TestSwitchRole:
         body = RoleSwitchBody(active_role="")
 
         with pytest.raises(HTTPException) as exc_info:
-            await switch_role(body=body, user=user, db=mock_db)
+            await switch_role(request=_rl_request(), body=body, user=user, db=mock_db)
 
         assert exc_info.value.status_code == 422
 

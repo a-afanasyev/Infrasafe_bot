@@ -1,6 +1,7 @@
 import os
 import tempfile
 
+os.environ.setdefault("RESOURCE_ENVIRONMENT", "development")
 os.environ.setdefault("RESOURCE_DATABASE_URL", f"sqlite:///{tempfile.mkdtemp()}/test.db")
 os.environ.setdefault("RESOURCE_DEV_AUTH_ENABLED", "true")
 os.environ.setdefault("RESOURCE_SERVICE_TOKEN", "test-service-token")

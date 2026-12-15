@@ -15,7 +15,7 @@ function mockDirectories(ai = false) {
     http.get('*/api/v2/addresses/yards', () => HttpResponse.json([{ id: 3, name: 'Двор 3' }])),
     http.get('*/api/v2/addresses/yards/3/buildings', () => HttpResponse.json([{ id: 12, address: 'ул. Садовая, 14' }])),
     http.get('*/api/v2/callcenter/buildings/12/apartments', () => HttpResponse.json([{ id: 77, number: '15' }])),
-    http.get('*/api/v2/callcenter/search-resident', () => HttpResponse.json([])),
+    http.post('*/api/v2/callcenter/search-resident', () => HttpResponse.json([])),
   )
 }
 
@@ -74,11 +74,12 @@ describe('DispatcherPage', () => {
   it('найденный житель: его квартира в одно нажатие, заявка от его имени', async () => {
     mockDirectories()
     server.use(
-      http.get('*/api/v2/callcenter/search-resident', () =>
+      http.post('*/api/v2/callcenter/search-resident', () =>
         HttpResponse.json([{ id: 5, full_name: 'Дилноза Рахимова', phone: '+998900000001' }])),
       // Как сервер: без цифр номера звонящего квартиры не отдаются (A12-07).
-      http.get('*/api/v2/callcenter/residents/5/apartments', ({ request }) =>
-        new URL(request.url).searchParams.get('phone') === '900000001'
+      // A13-18: номер — в теле POST; в строке запроса его быть не должно.
+      http.post('*/api/v2/callcenter/residents/5/apartments', async ({ request }) =>
+        !new URL(request.url).search && ((await request.json()) as { phone?: string }).phone === '900000001'
           ? HttpResponse.json([{ id: 77, label: 'ул. Садовая, 14, кв. 15', building_id: 12 }])
           : new HttpResponse(null, { status: 404 })),
     )

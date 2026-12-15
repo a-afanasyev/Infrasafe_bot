@@ -10,7 +10,9 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="RESOURCE_", env_file=".env", extra="ignore")
 
     app_name: str = "resource-accounting-api"
-    environment: str = "development"
+    # A12-P3-01: по умолчанию прод — встроенные dev-секреты не пройдут fail-fast;
+    # локальная разработка и тесты задают RESOURCE_ENVIRONMENT=development явно.
+    environment: str = "production"
     database_url: str = "postgresql+psycopg2://resource:resource@localhost:5544/resource_accounting"
 
     # Signing key for the httpOnly session cookie

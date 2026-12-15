@@ -10,13 +10,14 @@ from dataclasses import asdict
 from datetime import date, datetime
 from typing import Literal, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
 
 from uk_management_bot.api.dependencies import get_db, require_action
+from uk_management_bot.api.rate_limit import limiter
 from uk_management_bot.api.requests import stats_service
 from uk_management_bot.config.settings import settings
 from uk_management_bot.database.models.user import User
@@ -32,6 +33,9 @@ from uk_management_bot.services.request_analytics.executors import executor_summ
 router = APIRouter()
 
 _STATS = require_action("requests.stats")
+# A12-P3-01: xlsx собирается по всему периоду в потоке — без лимита серия
+# запросов держит воркер API. Отчёт выгружают раз в месяц.
+REPORT_RATE_LIMIT = "5/minute"
 
 
 # ---------------------------------------------------------------------------
@@ -191,7 +195,9 @@ class OfficialReportIn(BaseModel):
 
 
 @router.post("/stats/report")
+@limiter.limit(REPORT_RATE_LIMIT)
 async def export_official_report(
+    request: Request,
     body: OfficialReportIn,
     period: Period = Depends(get_period),
     db: AsyncSession = Depends(get_db),

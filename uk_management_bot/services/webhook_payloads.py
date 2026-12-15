@@ -24,15 +24,17 @@ REQUEST_WEBHOOK_ENDPOINT = "/api/webhooks/uk/request"
 
 
 def build_request_created_payload(req: Request) -> dict:
-    """Payload shape for request.created — must match what InfraSafe expects."""
+    """Payload shape for request.created — must match what InfraSafe expects.
+
+    A12-10: без текста заявки, адреса и квартиры — InfraSafe их не читает
+    (обработчик берёт номер, статус, source_event_id), а журнал интеграции
+    хранит payload целиком и бессрочно. Заявки из алерта самой InfraSafe
+    (`services/inbound_alert`) несут их собственный текст и адрес здания."""
     return {
         "request_number": req.request_number,
         "category": req.category,
         "status": req.status,
         "urgency": req.urgency,
-        "description": req.description,
-        "address": req.address,
-        "apartment_id": req.apartment_id,
         "created_at": req.created_at.isoformat() if req.created_at else "",
     }
 

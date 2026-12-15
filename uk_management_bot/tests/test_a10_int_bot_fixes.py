@@ -42,6 +42,7 @@ def _db_returning(user: MagicMock) -> MagicMock:
     chain = db.query.return_value.filter.return_value
     chain.first.return_value = user
     chain.with_for_update.return_value.first.return_value = user
+    chain.populate_existing.return_value.with_for_update.return_value.first.return_value = user
     return db
 
 
