@@ -134,7 +134,7 @@ async def update_material(body: MaterialIn, row_id: PathId,
 @router.post("/materials/{row_id}/photo")
 @limiter.limit(WRITE_RATE_LIMIT)
 async def upload_material_photo(request: Request, row_id: PathId, file: UploadFile = File(...),
-                                user: User = Depends(require_action("accounting.catalog.manage"))):
+                                user: User = Depends(require_action("accounting.materials.photo"))):
     """Фото позиции «как выглядит на складе». media_id ставит только этот маршрут: клиент
     не может привязать к позиции чужой файл и потом прочитать его через GET фото."""
     await service_request("GET", f"/materials/{row_id}", user)  # 404 до загрузки в media
@@ -145,7 +145,7 @@ async def upload_material_photo(request: Request, row_id: PathId, file: UploadFi
 @router.delete("/materials/{row_id}/photo")
 @limiter.limit(WRITE_RATE_LIMIT)
 async def delete_material_photo(request: Request, row_id: PathId,
-                                user: User = Depends(require_action("accounting.catalog.manage"))):
+                                user: User = Depends(require_action("accounting.materials.photo"))):
     return await service_request("PUT", f"/materials/{row_id}/photo", user, json={"media_id": None})
 
 

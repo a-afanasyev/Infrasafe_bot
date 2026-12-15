@@ -28,12 +28,14 @@ interface Props {
   target: CatalogEditTarget | null
   categories: Category[]
   units: Unit[]
+  /** Право `accounting.materials.photo`: в диалоге фото — загрузка/замена, без него — только просмотр. */
+  canPhoto?: boolean
   onClose: () => void
 }
 
 /** Правка записи справочника (право `accounting.catalog.manage`). Отказы сервиса — тостом
  *  (например, единицу позиции с движениями менять нельзя). */
-export default function CatalogEditDialog({ target, categories, units, onClose }: Props) {
+export default function CatalogEditDialog({ target, categories, units, canPhoto = false, onClose }: Props) {
   const { t } = useTranslation()
   return (
     <Dialog open={target !== null} onOpenChange={(open) => { if (!open) onClose() }}>
@@ -47,7 +49,9 @@ export default function CatalogEditDialog({ target, categories, units, onClose }
           <MaterialForm key={target.row.id} row={target.row} categories={categories} units={units} onDone={onClose} />
         )}
         {target?.kind === 'units' && <UnitForm key={target.row.id} row={target.row} onDone={onClose} />}
-        {target?.kind === 'photo' && <MaterialPhotoImage row={target.row} />}
+        {target?.kind === 'photo' && (canPhoto
+          ? <MaterialPhotoEditor key={target.row.id} row={target.row} />
+          : <MaterialPhotoImage row={target.row} />)}
         {target?.kind === 'categories' && <CategoryForm key={target.row.id} row={target.row} onDone={onClose} />}
         {target?.kind === 'suppliers' && <SupplierForm key={target.row.id} row={target.row} onDone={onClose} />}
       </DialogContent>

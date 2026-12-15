@@ -186,6 +186,10 @@ _ACTIONS: tuple[Action, ...] = (
             approved_only=True),
     _action("accounting.catalog.manage", {_EN, _M, _MA}, "Учёт материалов: справочник материалов и поставщиков",
             approved_only=True),
+    # Решение владельца 2026-12-15: фото позиции («как выглядит на складе») грузит и кладовщик —
+    # отдельное действие, справочник целиком ему не открывается.
+    _action("accounting.materials.photo", {_SK, _EN, _M, _MA}, "Учёт материалов: фото позиций справочника",
+            approved_only=True),
     _action("accounting.receipts.post", {_SK, _EN, _M, _MA}, "Учёт материалов: приход", approved_only=True),
     # Решение владельца 2026-12-12: перенос даты прихода — бухгалтер материалов и суперадмин.
     _action("accounting.receipts.redate", {_MA}, "Учёт материалов: перенос даты прихода",

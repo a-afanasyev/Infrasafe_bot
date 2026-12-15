@@ -440,12 +440,28 @@ async def test_material_photo_upload_binds_only_the_uploaded_file(client, live, 
     app.dependency_overrides.pop(get_current_user, None)
 
 
-async def test_material_photo_needs_catalog_right_and_a_photo(client, live, db_session, monkeypatch):
-    _service(monkeypatch, lambda request: httpx.Response(200, json={"id": 7, "photo_media_id": None}))
+async def test_material_photo_storekeeper_uploads_executor_denied(client, live, db_session, monkeypatch):
+    """Решение владельца 2026-12-15: фото позиции грузит и кладовщик (`accounting.materials.photo`),
+    справочник ему по-прежнему закрыт; без фото — 404."""
+    import uk_management_bot.integrations as integrations
+
+    async def upload(**kw):
+        return {"media_file": {"id": 56}}
+
+    monkeypatch.setattr(integrations, "get_media_client", lambda: SimpleNamespace(upload_report_media=upload))
+    seen = _service(monkeypatch, lambda request: httpx.Response(200, json={"id": 7, "photo_media_id": None}))
     await _act_as(db_session, '["storekeeper"]')
+    assert (await client.get("/api/v2/accounting/materials/7/photo")).status_code == 404
+    uploaded = await client.post("/api/v2/accounting/materials/7/photo", files={"file": ("p.png", PNG, "image/png")})
+    assert uploaded.status_code == 200, uploaded.text
+    assert json.loads(seen[-1].content) == {"media_id": 56}
+    assert (await client.delete("/api/v2/accounting/materials/7/photo")).status_code == 200
+    refused = await client.put("/api/v2/accounting/materials/7", json={"name": "Кран", "category_id": 1, "unit": "шт"})
+    assert refused.status_code == 403  # справочник — не его
+    app.dependency_overrides.pop(get_current_user, None)
+    await _act_as(db_session, '["executor"]', uid=701)
     denied = await client.post("/api/v2/accounting/materials/7/photo", files={"file": ("p.png", PNG, "image/png")})
     assert denied.status_code == 403
-    assert (await client.get("/api/v2/accounting/materials/7/photo")).status_code == 404
     app.dependency_overrides.pop(get_current_user, None)
 
 

@@ -4553,6 +4553,7 @@
       "accounting.panel": "Учёт материалов: вход в учётную панель",
       "accounting.stock.read": "Учёт материалов: склад, движения, цены",
       "accounting.catalog.manage": "Учёт материалов: справочник материалов и поставщиков",
+      "accounting.materials.photo": "Учёт материалов: фото позиций справочника",
       "accounting.receipts.post": "Учёт материалов: приход",
       "accounting.purchases.manage": "Учёт материалов: закупки",
       "accounting.purchases.approve": "Учёт материалов: утверждение закупок",

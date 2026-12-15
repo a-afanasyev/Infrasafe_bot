@@ -118,7 +118,9 @@ export default function AccountingPage({ actions: given }: { actions?: string[] 
         })}
       </div>
       {tab === 'stock' && canStock && <StockTab />}
-      {tab === 'catalog' && <CatalogTab canEdit={canCatalog} canDelete={canDelete} />}
+      {tab === 'catalog' && (
+        <CatalogTab canEdit={canCatalog} canDelete={canDelete} canPhoto={hasAction(actions, 'accounting.materials.photo')} />
+      )}
       {tab === 'receipt' && canReceipt && live && <ReceiptTab />}
       {tab === 'purchases' && canStock && live && <PurchasesTab canManage={canPurchase} canApprove={canApprove} />}
       {tab === 'inventory' && canStock && live && <InventoryTab canManage={canInventory} canPost={canPostInventory} canUnlock={canUnlock} />}
@@ -242,7 +244,7 @@ function CatalogTable({ labelledBy, headers, rows, hidden, onDelete, onEdit, pho
   )
 }
 
-function CatalogTab({ canEdit, canDelete }: { canEdit: boolean; canDelete: boolean }) {
+function CatalogTab({ canEdit, canDelete, canPhoto }: { canEdit: boolean; canDelete: boolean; canPhoto: boolean }) {
   const { t } = useTranslation()
   const categories = useCategories()
   const materials = useMaterials()
@@ -279,7 +281,8 @@ function CatalogTab({ canEdit, canDelete }: { canEdit: boolean; canDelete: boole
         <h2 id="catalog-materials" className="font-semibold text-text-primary">{t('accounting.materials')}</h2>
         <CatalogTable labelledBy="catalog-materials" onDelete={deleter('materials', materials.data)}
           onEdit={editor('materials', materials.data)}
-          photos={new Set((materials.data ?? []).filter((m) => m.photo_media_id).map((m) => m.id))}
+          // с правом на фото «Фото» у каждой позиции (добавить), без него — только у позиций с фото (посмотреть)
+          photos={new Set((materials.data ?? []).filter((m) => canPhoto || m.photo_media_id).map((m) => m.id))}
           onPhoto={(id) => {
             const row = materials.data?.find((m) => m.id === id)
             if (row) setEditing({ kind: 'photo', row })
@@ -381,7 +384,7 @@ function CatalogTab({ canEdit, canDelete }: { canEdit: boolean; canDelete: boole
         )}
       </section>
       <CatalogEditDialog target={editing} categories={categories.data ?? []} units={units.data ?? []}
-        onClose={() => setEditing(null)} />
+        canPhoto={canPhoto} onClose={() => setEditing(null)} />
       <ConfirmDialog open={toDelete !== null} onOpenChange={(open) => { if (!open) setToDelete(null) }}
         title={t('accounting.delete.catalogTitle')}
         description={t('accounting.delete.catalogText', { name: toDelete?.name ?? '' })}
