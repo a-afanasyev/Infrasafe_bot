@@ -222,7 +222,12 @@ class AuthService:
         любой код — непустая строка, и `if result:` принял бы отказ за успех.
         """
         try:
-            user = self.db.query(User).filter(User.id == user_id).first()
+            # A12-P3-01: строка под блокировкой — два модератора иначе читают
+            # один статус и пишут поверх друг друга (как веб-путь residents/core).
+            # populate_existing: цель могла уже лежать в сессии (карточка) — без
+            # него ORM отдаст статус до блокировки.
+            user = (self.db.query(User).filter(User.id == user_id)
+                    .populate_existing().with_for_update().first())
             if not user:
                 logger.warning(f"Пользователь {user_id} не найден для одобрения")
                 return "error"
@@ -293,7 +298,12 @@ class AuthService:
             True если операция успешна
         """
         try:
-            user = self.db.query(User).filter(User.id == user_id).first()
+            # A12-P3-01: строка под блокировкой — два модератора иначе читают
+            # один статус и пишут поверх друг друга (как веб-путь residents/core).
+            # populate_existing: цель могла уже лежать в сессии (карточка) — без
+            # него ORM отдаст статус до блокировки.
+            user = (self.db.query(User).filter(User.id == user_id)
+                    .populate_existing().with_for_update().first())
             if not user:
                 logger.warning(f"Пользователь {user_id} не найден для блокировки")
                 return False
@@ -343,7 +353,12 @@ class AuthService:
         то же правило, что у API `residents.core.unblock_account`.
         """
         try:
-            user = self.db.query(User).filter(User.id == user_id).first()
+            # A12-P3-01: строка под блокировкой — два модератора иначе читают
+            # один статус и пишут поверх друг друга (как веб-путь residents/core).
+            # populate_existing: цель могла уже лежать в сессии (карточка) — без
+            # него ORM отдаст статус до блокировки.
+            user = (self.db.query(User).filter(User.id == user_id)
+                    .populate_existing().with_for_update().first())
             if not user:
                 logger.warning(f"Пользователь {user_id} не найден для разблокировки")
                 return "error"

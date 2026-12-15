@@ -13,6 +13,23 @@ from uk_management_bot.utils.constants import (
 )
 
 
+class ResidentSearchBody(BaseModel):
+    """A13-18: номер звонящего — только в теле запроса. Строку запроса edge
+    пишет в журнал доступа целиком, вместе с цифрами номера."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    q: str = Field(min_length=2, max_length=64)
+
+
+class CallerPhoneBody(BaseModel):
+    """Цифры номера звонящего для выдачи квартир (A12-07); в теле — A13-18."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    phone: str = Field(default="", max_length=20)
+
+
 class ResidentSearchResult(BaseModel):
     # A12-07: ключ жителя для заявки — внутренний `id` (он же `user_id` при
     # создании); `telegram_id` экрану звонка не нужен и наружу не отдаётся.

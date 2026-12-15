@@ -18,17 +18,17 @@
 
 ## Агрегаты
 
-- пунктов всего (с Priority): **658**
+- пунктов всего (с Priority): **659**
 - закрыто маркером: **627**
-- открыто маркером: **31**
+- открыто маркером: **32**
 
-  - `actionable` — **9**
+  - `actionable` — **10**
   - `decision` — **1**
   - `calendar` — **2**
   - `no-pr` — **13**
   - `deferred` — **6**
 
-Из них actionable по приоритету: P2=3, P3=6.
+Из них actionable по приоритету: P2=4, P3=6.
 
 Значения `status`:
 
@@ -50,6 +50,7 @@
 
 | ID | P | status | method | Пакет | PR | Сервисы | Прод-верификация | Примечание |
 |---|---|---|---|---|---|---|---|---|
+| `ACC-SEC-01` | P2 | actionable | review-2026-12-16 | ACC-SEC | — | accounting-api, api, uk_accounting, media-service | — | аудит безопасности сервиса учёта материалов: права ролей, IDOR, фото, удаление, разделение ролей БД |
 | `A10-SAT-03` | P3 | deferred | owner-decision-2026-11-05 | AUD10-CODE | — | media-service, provisioning | — | 2026-11-06: A9-P3-33 закрыт без alembic — SAT-03 отдельно (роль uk_media_app без DDL, DDL только в media-migrate); делать при следующей работе с media |
 | `A10-HOST-06` | P3 | no-pr | owner-decision-2026-12-08 | AUD10-HOST | — | хост profk | — | решение 2026-12-08: sudo с паролем как на 105, ключ из /root убрать; окно на хосте вместе с A13-02 |
 | `A11-DEC-01` | P3 | deferred | owner-decision-2026-11-07 | AUD11-CODE | — | api, InfraSafe | — | CODE-11-03/04/07 — риск принят; остаток — ротация TELEMETRY_HMAC_SECRET при ближайшей перепрошивке контроллеров |
@@ -57,8 +58,8 @@
 | `A11-EXT-01` | P2 | actionable | audit11-2026-11-05 | AUD11-EXT | — | InfraSafe compose/edge/app | — | внешнее репо; HOST-11-02 env postgres, N-04 origin, мелочи edge (фаза 4) |
 | `A11-DNS-01` | P3 | no-pr | ext-2026-11-05 | AUD11-HOST | — | DNS | — | www → Wix без серта при HSTS includeSubDomains; fountain/mail висячие |
 | `A11-HOST-02` | P3 | no-pr | verified-host-2026-12-08 | AUD11-HOST | — | хост 105 | — | сужено 2026-12-08: карантина и висячих томов нет; остаток — решение по ~/pgsql и последнему файлу archive-adhoc |
-| `A12-P3-01` | P3 | actionable | verified-code-2026-12-08 | AUD12-CODE | — | api, bot, resource-accounting, media-service | — | низкие находки по коду пакетом: бюджеты ИИ, лимиты частоты, блокировка строки при модерации, окружение учёта ресурсов по умолчанию |
-| `A12-10` | P2 | actionable | audit12-2026-11-16 | AUD12-EXT | — | InfraSafe | — | внешнее репо: бессрочное хранение payload заявок UK в журнале интеграции |
+| `A12-P3-01` | P3 | actionable | verified-code-2026-12-08 | AUD12-CODE | — | api, bot, resource-accounting, media-service | — | 2026-12-16 закрыты: блокировка строки при модерации, лимиты xlsx-отчёта и смены роли, прод-окружение учёта ресурсов; остаток — бюджеты ИИ, возврат заблокированного по инвайту, непроверенные строки отчёта |
+| `A12-10` | P2 | actionable | code-2026-12-16 | AUD12-EXT | — | InfraSafe | — | наша часть сделана 2026-12-16 (request.created без текста/адреса/квартиры); остаток — срок хранения журнала у InfraSafe (письмо 2026-12-16) и поручение обработки |
 | `A12-16` | P2 | actionable | audit12-2026-11-16 | AUD12-EXT | — | InfraSafe | — | внешнее репо: администратор с известным паролем в dev-сиде |
 | `A12-P3-03` | P3 | actionable | audit12-2026-11-16 | AUD12-EXT | — | InfraSafe | — | внешнее репо: низкие находки пакетом |
 | `A12-P3-04` | P3 | actionable | audit13-2026-11-25 | AUD12-EXT | — | InfraSafe edge, DNS | — | периметр: версия в ответе, 429 без Retry-After, 200 на любой путь, префиксы мимо allowlist, почтовое имя без сертификата |
@@ -70,7 +71,7 @@
 | `A12-LEG-01` | P2 | no-pr | audit12-2026-11-16 | AUD12-PD | — | — | — | регистрация базы ПДн в Государственном реестре (уведомление через my.gov.uz) либо решение не регистрировать |
 | `A13-06` | P2 | deferred | owner-decision-2026-12-09 | AUD13-CODE | — | api, БД | — | механизм есть (PR #775, dbops.anonymize_deleted); решение 2026-12-09: уже удалённых пока не трогать (105: 3, profk: 9) |
 | `A13-08` | P3 | actionable | audit13-2026-11-25 | AUD13-CODE | — | compose, settings | — | секреты сервисам без разделения; мешает общая eager-валидация settings |
-| `A13-18` | P3 | actionable | audit13-2026-11-25 | AUD13-EXT | — | InfraSafe edge, api | — | внешнее репо (A13-18/19): X-Forwarded-For и телефоны в журнале доступа |
+| `A13-18` | P3 | actionable | code-2026-12-16 | AUD13-EXT | — | InfraSafe edge | — | наша часть сделана 2026-12-16 (номер колл-центра в теле POST); остаток InfraSafe — X-Forwarded-For и query в журнале доступа (письмо 2026-12-16) |
 | `A13-02` | P1 | no-pr | owner-decision-2026-12-08 | AUD13-HOST | — | хост profk | — | P1, решение 2026-12-08: личные ключи + sudo с паролем; окно на хосте с запасной сессией, sshd не трогать |
 | `A13-03` | P2 | no-pr | owner-decision-2026-12-08 | AUD13-HOST | — | хост 105 | — | решение 2026-12-08: проверить использование собственного ключа хоста и убрать запись |
 | `A13-05` | P3 | no-pr | audit13-2026-11-25 | AUD13-HOST | — | хосты, pg_hba двух экземпляров | — | остаток: запрет сетевого входа суперпользователя у БД InfraSafe и БД учёта ресурсов |

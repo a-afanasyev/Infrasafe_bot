@@ -27,9 +27,10 @@ export interface CallCenterBody {
   elevator_operational?: boolean | null
 }
 
-/** Поиск жителя по строке оператора — разовый запрос по кнопке, без кэша. */
+/** Поиск жителя по строке оператора — разовый запрос по кнопке, без кэша.
+ *  POST: номер звонящего не должен попадать в URL и журнал доступа (A13-18). */
 export function searchCallCenterResidents(q: string): Promise<CallCenterResident[]> {
-  return apiClient.get('/api/v2/callcenter/search-resident', { params: { q } }).then(r => r.data)
+  return apiClient.post('/api/v2/callcenter/search-resident', { q }).then(r => r.data)
 }
 
 /** Заявка от оператора колл-центра; новая карточка появляется на канбане. */
@@ -74,7 +75,7 @@ export function useCallCenterCapabilities(enabled: boolean) {
 /** Одобренные квартиры жителя — адрес в одно нажатие. `phone` — цифры номера
  *  звонящего: без них диспетчеру квартиры не отдаются. */
 export function callCenterResidentApartments(userId: number, phone: string): Promise<ResidentApartment[]> {
-  return apiClient.get(`/api/v2/callcenter/residents/${userId}/apartments`, { params: { phone } }).then(r => r.data)
+  return apiClient.post(`/api/v2/callcenter/residents/${userId}/apartments`, { phone }).then(r => r.data)
 }
 
 /** Номера квартир дома — узкий список без данных жильцов. */

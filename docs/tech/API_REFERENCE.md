@@ -79,12 +79,12 @@
 
 | Метод | Путь | RBAC | Назначение |
 |-------|------|------|-----------|
-| GET | `/search-resident` | `callcenter.use` | Поиск жителя. Диспетчер — только по номеру целиком (9 цифр, совпадение с конца); по имени и части номера — только с `residents.manage`. В ответе внутренний `id` (он же `user_id` при создании заявки), `telegram_id` не отдаётся. Удачный поиск пишется в журнал (`callcenter.resident_lookup`) |
+| POST | `/search-resident` | `callcenter.use` | Поиск жителя, тело `{q}` (номер не в URL — A13-18). Диспетчер — только по номеру целиком (9 цифр, совпадение с конца); по имени и части номера — только с `residents.manage`. В ответе внутренний `id` (он же `user_id` при создании заявки), `telegram_id` не отдаётся. Удачный поиск пишется в журнал (`callcenter.resident_lookup`) |
 | POST | `/requests` | `callcenter.use` | Создать заявку от лица жителя или от себя |
 | GET | `/capabilities` | `callcenter.use` | Включён ли ИИ на площадке |
 | POST | `/address-suggest` | `callcenter.use` | Адрес со слов звонящего → варианты справочника |
 | GET | `/buildings/{id}/apartments` | `callcenter.use` | Номера квартир дома (без данных жильцов) |
-| GET | `/residents/{id}/apartments` | `callcenter.use` | Квартиры найденного жителя. Без `residents.manage` — только с `?phone=<цифры номера звонящего>`, иначе 404 (A12-07) |
+| POST | `/residents/{id}/apartments` | `callcenter.use` | Квартиры найденного жителя. Без `residents.manage` — только с телом `{phone: <цифры номера звонящего>}`, иначе 404 (A12-07); номер не в URL (A13-18) |
 | POST | `/check` | `callcenter.use` | Проверка заявки перед отправкой: замечания-советы (ИИ читает описание) |
 
 `callcenter.use` — менеджер и диспетчер (роль `dispatcher`, экран `/twa/dispatch`).

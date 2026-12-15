@@ -52,10 +52,12 @@ const CC = '/api/v2/callcenter'
 const get = <T,>(url: string, params?: Record<string, string>): Promise<T> =>
   twaClient.get(url, params ? { params } : undefined).then((r) => r.data)
 
-export const searchResidents = (q: string) => get<ResidentMatch[]>(`${CC}/search-resident`, { q })
+// Номер звонящего — только в теле POST: строка запроса уходит в журнал доступа (A13-18).
+export const searchResidents = (q: string): Promise<ResidentMatch[]> =>
+  twaClient.post(`${CC}/search-resident`, { q }).then((r) => r.data)
 /** `phone` — цифры номера звонящего: без них диспетчеру квартиры не отдаются. */
-export const residentApartments = (userId: number, phone: string) =>
-  get<ResidentApartment[]>(`${CC}/residents/${userId}/apartments`, { phone })
+export const residentApartments = (userId: number, phone: string): Promise<ResidentApartment[]> =>
+  twaClient.post(`${CC}/residents/${userId}/apartments`, { phone }).then((r) => r.data)
 export const listYards = () => get<Yard[]>('/api/v2/addresses/yards')
 export const listBuildings = (yardId: number) => get<Building[]>(`/api/v2/addresses/yards/${yardId}/buildings`)
 export const listApartments = (buildingId: number) => get<ApartmentNumber[]>(`${CC}/buildings/${buildingId}/apartments`)

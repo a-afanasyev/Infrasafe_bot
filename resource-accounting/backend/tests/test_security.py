@@ -49,6 +49,16 @@ def test_config_development_is_lenient():
     Settings(environment="development").validate_for_environment()  # no raise
 
 
+def test_config_defaults_to_production(monkeypatch):
+    """A12-P3-01: без явного RESOURCE_ENVIRONMENT — прод-проверки. Раньше
+    дефолт был development, и прод держался только на значении в compose."""
+    monkeypatch.delenv("RESOURCE_ENVIRONMENT", raising=False)
+    cfg = Settings(_env_file=None)
+    assert cfg.environment == "production"
+    with pytest.raises(RuntimeError):
+        cfg.validate_for_environment()  # встроенные dev-секреты не пройдут
+
+
 # --- SEC-05: CSRF Origin-check ---
 def test_foreign_origin_rejected_on_mutation(admin):
     resp = admin.post(

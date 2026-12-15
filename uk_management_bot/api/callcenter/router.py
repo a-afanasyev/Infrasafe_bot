@@ -1,4 +1,4 @@
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from uk_management_bot.api.dependencies import get_db, require_action
@@ -15,6 +15,8 @@ from uk_management_bot.api.callcenter.schemas import (
     RequestCheckIssue,
     RequestCheckOut,
     CallerApartmentOut,
+    CallerPhoneBody,
+    ResidentSearchBody,
     ResidentSearchResult,
 )
 from uk_management_bot.api.rate_limit import limiter
@@ -44,18 +46,20 @@ def _address_option(o: dict) -> AddressOption:
     return AddressOption(type=o["type"], id=o["id"], yard_id=o.get("yard_id", o["id"]), label=o["label_full"])
 
 
-@router.get("/search-resident", response_model=list[ResidentSearchResult])
+@router.post("/search-resident", response_model=list[ResidentSearchResult])
 @limiter.limit(READ_LIMIT)
 async def search_resident(
     request: Request,
-    q: str = Query(..., min_length=2, max_length=64),
+    body: ResidentSearchBody,
     db: AsyncSession = Depends(get_db),
     user: User = Depends(require_action("callcenter.use")),
 ):
     """Поиск жителя для заявки по звонку.
 
     По имени ищет только тот, кто и так ведёт жителей (`residents.manage`);
-    остальным (диспетчер) — только по номеру телефона звонящего."""
+    остальным (диспетчер) — только по номеру телефона звонящего. POST, а не
+    GET: номер не должен попадать в строку запроса (A13-18)."""
+    q = body.q
     manages_residents = can(user, "residents.manage")
     if not manages_residents and not service.is_whole_number(q):
         raise HTTPException(status_code=422, detail="search by phone digits only")
@@ -208,12 +212,12 @@ async def list_building_apartments(
     return [ApartmentNumberOut(id=a.id, number=a.apartment_number) for a in apartments]
 
 
-@router.get("/residents/{user_id}/apartments", response_model=list[CallerApartmentOut])
+@router.post("/residents/{user_id}/apartments", response_model=list[CallerApartmentOut])
 @limiter.limit(READ_LIMIT)
 async def list_resident_apartments(
     request: Request,
     user_id: int,
-    phone: str = Query("", max_length=20, description="Цифры номера звонящего"),
+    body: CallerPhoneBody,
     db: AsyncSession = Depends(get_db),
     user: User = Depends(require_action("callcenter.use")),
 ):
@@ -226,7 +230,7 @@ async def list_resident_apartments(
     if target is None or target.status != "approved" or "applicant" not in get_user_roles(target):
         raise HTTPException(status_code=404, detail="resident not found")
     if not can(user, "residents.manage"):
-        known = service.is_callers_number(target.phone, phone)
+        known = service.is_callers_number(target.phone, body.phone)
         # Выдача квартир по номеру — тот же доступ к данным жителя, что и поиск;
         # промах (подбор номера к id) пишется тоже.
         await service.record_resident_lookup(

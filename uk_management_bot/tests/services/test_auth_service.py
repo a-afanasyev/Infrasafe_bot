@@ -44,6 +44,7 @@ def _make_db(user=None):
     db = MagicMock()
     q = MagicMock()
     q.filter.return_value.first.return_value = user
+    q.filter.return_value.populate_existing.return_value.with_for_update.return_value.first.return_value = user
     q.filter.return_value.all.return_value = [user] if user else []
     q.all.return_value = [user] if user else []
     db.query.return_value = q
@@ -92,6 +93,7 @@ class TestGetOrCreateUser:
         db = MagicMock()
         q = MagicMock()
         q.filter.return_value.first.return_value = None
+        q.filter.return_value.populate_existing.return_value.with_for_update.return_value.first.return_value = None
         db.query.return_value = q
 
         created = []
@@ -125,12 +127,15 @@ class TestApproveUser:
             if calls[0] == 1:
                 # user by id lookup
                 q.filter.return_value.first.return_value = target_user
+                q.filter.return_value.populate_existing.return_value.with_for_update.return_value.first.return_value = target_user
             elif calls[0] == 2:
                 # approver lookup
                 q.filter.return_value.first.return_value = approver_user or MagicMock()
+                q.filter.return_value.populate_existing.return_value.with_for_update.return_value.first.return_value = approver_user or MagicMock()
             else:
                 # additional lookups (target_user again for audit)
                 q.filter.return_value.first.return_value = target_user
+                q.filter.return_value.populate_existing.return_value.with_for_update.return_value.first.return_value = target_user
             return q
 
         db.query.side_effect = query_side_effect
@@ -211,6 +216,7 @@ class TestBlockUser:
             q = MagicMock()
             calls[0] += 1
             q.filter.return_value.first.return_value = target_user
+            q.filter.return_value.populate_existing.return_value.with_for_update.return_value.first.return_value = target_user
             return q
 
         db.query.side_effect = query_side_effect
@@ -266,6 +272,7 @@ class TestUnblockUser:
         def query_side_effect(model):
             q = MagicMock()
             q.filter.return_value.first.return_value = target_user
+            q.filter.return_value.populate_existing.return_value.with_for_update.return_value.first.return_value = target_user
             return q
 
         db.query.side_effect = query_side_effect
@@ -325,6 +332,7 @@ class TestAssignRole:
         def query_side_effect(model):
             q = MagicMock()
             q.filter.return_value.first.return_value = user
+            q.filter.return_value.populate_existing.return_value.with_for_update.return_value.first.return_value = user
             return q
 
         db.query.side_effect = query_side_effect
@@ -380,6 +388,7 @@ class TestRemoveRole:
         def query_side_effect(model):
             q = MagicMock()
             q.filter.return_value.first.return_value = user
+            q.filter.return_value.populate_existing.return_value.with_for_update.return_value.first.return_value = user
             return q
 
         db.query.side_effect = query_side_effect
@@ -562,6 +571,7 @@ class TestTrustVerificationInvariant:
         def query_side_effect(model):
             q = MagicMock()
             q.filter.return_value.first.return_value = user
+            q.filter.return_value.populate_existing.return_value.with_for_update.return_value.first.return_value = user
             return q
 
         db.query.side_effect = query_side_effect

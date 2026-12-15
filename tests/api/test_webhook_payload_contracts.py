@@ -37,9 +37,6 @@ def test_request_created_payload_full_shape():
         "category": "Электрика",
         "status": "Новая",
         "urgency": "Обычная",
-        "description": "lift broken",
-        "address": "ул. Тестовая, 1",
-        "apartment_id": None,
         "created_at": "2026-05-23T11:07:42+00:00",
     }
 
@@ -51,14 +48,16 @@ def test_request_created_payload_created_at_none_renders_empty_string():
     assert payload["created_at"] == ""
 
 
-def test_request_created_payload_keys_are_exactly_eight():
+def test_request_created_payload_keys_are_exactly_five():
     """Snapshot the key set. Adding a field to Request mustn't silently leak into
-    the wire payload without updating this test (and the InfraSafe contract)."""
+    the wire payload without updating this test (and the InfraSafe contract).
+
+    A12-10: текст заявки, адрес и квартира жителя InfraSafe не нужны (их
+    обработчик читает номер, статус, source_event_id) — а журнал интеграции
+    хранит payload целиком и бессрочно. Не отправляем."""
     payload = build_request_created_payload(_req())
-    assert set(payload.keys()) == {
-        "request_number", "category", "status", "urgency",
-        "description", "address", "apartment_id", "created_at",
-    }
+    assert set(payload.keys()) == {"request_number", "category", "status", "urgency", "created_at"}
+    assert "lift broken" not in str(payload) and "Тестовая" not in str(payload)
 
 
 def test_request_status_changed_payload_full_shape():
