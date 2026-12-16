@@ -17,7 +17,7 @@ import logging
 import math
 from dataclasses import dataclass
 from functools import lru_cache
-from typing import Mapping, Optional, Sequence
+from typing import Callable, Mapping, Optional, Sequence
 
 from uk_management_bot.config.settings import settings
 from uk_management_bot.services.llm.client import llm_json_sync
@@ -227,7 +227,8 @@ def parse_llm_triage(payload: Mapping[str, object], *, min_confidence: float,
 
 
 def llm_payload_sync(text: str, *, category: Optional[str], lang: str,
-                     open_same_address: Sequence[OpenRequest], instructions: str = "") -> Optional[dict]:
+                     open_same_address: Sequence[OpenRequest], instructions: str = "",
+                     retry_allowed: Optional[Callable[[], bool]] = None) -> Optional[dict]:
     """Сырой ответ модели; None = сбой вызова (таймаут, сеть, refusal, битый
     JSON) — именно это считает предохранитель. Никогда не бросает."""
     try:
@@ -239,6 +240,7 @@ def llm_payload_sync(text: str, *, category: Optional[str], lang: str,
             timeout=settings.AI_MANAGER_LLM_TIMEOUT,
             max_tokens=_MAX_TOKENS,
             effort=settings.AI_MANAGER_EFFORT,
+            retry_allowed=retry_allowed,
             tag="ai_manager",
         )
     except Exception as e:  # pragma: no cover — клиент не бросает; страховка

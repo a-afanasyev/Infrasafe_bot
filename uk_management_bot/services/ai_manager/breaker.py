@@ -41,6 +41,28 @@ def _get_client():
     return _client
 
 
+LLM_BUDGET_KEY = "ai:llm"
+LLM_BUDGET_WINDOW = 60
+
+
+def llm_allowed() -> bool:
+    """A12-P3-01: бюджет платных вызовов модели ИИ-менеджера (окно 60 с).
+
+    Тот же атомарный INCR + TTL, что у Group Intake и news-watch. Redis
+    недоступен → False: модель не зовём, работает rule-триаж (решение владельца
+    2026-12-17). Предохранитель при этом «закрыт» по-прежнему — это разные
+    вопросы: breaker про сбои модели, бюджет про расход.
+    """
+    from uk_management_bot.services.group_intake.pending import _LLM_INCR_LUA
+
+    try:
+        count = _get_client().eval(_LLM_INCR_LUA, 1, LLM_BUDGET_KEY, LLM_BUDGET_WINDOW)
+        return int(count) <= settings.AI_MANAGER_LLM_PER_MINUTE
+    except Exception as e:
+        logger.warning("ai_manager.llm_budget: redis unavailable (%s), model not called", type(e).__name__)
+        return False
+
+
 def is_open() -> bool:
     """Открыт ли предохранитель (LLM не вызывать). Redis недоступен → False."""
     try:

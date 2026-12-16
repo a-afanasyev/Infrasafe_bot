@@ -8,12 +8,13 @@ from __future__ import annotations
 from datetime import date, datetime, timedelta
 from typing import Any, Literal, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Path, Query, Response
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from uk_management_bot.api.dependencies import get_db, require_action
+from uk_management_bot.api.rate_limit import limiter
 from uk_management_bot.config.settings import settings
 from uk_management_bot.database.models.building import Building
 from uk_management_bot.database.models.cleaning import (
@@ -38,6 +39,8 @@ router = APIRouter(dependencies=[Depends(_require_enabled)])
 _read = require_action("cleaning.read")
 _manage = require_action("cleaning.manage")
 TaskId = Path(ge=1, le=DB_ID_MAX)
+# A12-P3-01: решения менеджера (приёмка, замена, жалобы) — под лимитом частоты.
+DECISION_RATE_LIMIT = "30/minute"
 
 _ERROR_STATUS = {"not_found": 404, "stale": 409, "bad_transition": 409, "bad_status": 409, "day_over": 409}
 
@@ -222,8 +225,9 @@ async def task_card(task_id: int = TaskId, db: AsyncSession = Depends(get_db), u
 
 
 @router.post("/tasks/{task_id}/decision", response_model=CleaningTaskRowOut)
-async def decide(body: CleaningDecisionIn, task_id: int = TaskId, db: AsyncSession = Depends(get_db),
-                 user: User = Depends(_manage)):
+@limiter.limit(DECISION_RATE_LIMIT)
+async def decide(request: Request, body: CleaningDecisionIn, task_id: int = TaskId,
+                 db: AsyncSession = Depends(get_db), user: User = Depends(_manage)):
     """Принять / отклонить / вернуть на досъёмку / открыть повторно. 409 ``stale`` — задание изменилось."""
     try:
         task = await control.decide(db, task_id, to=body.to, actor_id=user.id, version=body.version,
@@ -235,7 +239,8 @@ async def decide(body: CleaningDecisionIn, task_id: int = TaskId, db: AsyncSessi
 
 
 @router.put("/tasks/{task_id}/responsible", status_code=204)
-async def set_responsible(body: CleaningResponsibleIn, task_id: int = TaskId,
+@limiter.limit(DECISION_RATE_LIMIT)
+async def set_responsible(request: Request, body: CleaningResponsibleIn, task_id: int = TaskId,
                           db: AsyncSession = Depends(get_db), user: User = Depends(_manage)):
     """Срочная замена ответственного у одного задания (болезнь в день уборки)."""
     try:
@@ -274,7 +279,9 @@ async def list_complaints(date_from: Optional[date] = Query(None), date_to: Opti
 
 
 @router.post("/complaints/{complaint_id}/decision", response_model=CleaningComplaintOut)
-async def decide_complaint(body: CleaningComplaintDecisionIn, complaint_id: int = Path(ge=1, le=DB_ID_MAX),
+@limiter.limit(DECISION_RATE_LIMIT)
+async def decide_complaint(request: Request, body: CleaningComplaintDecisionIn,
+                           complaint_id: int = Path(ge=1, le=DB_ID_MAX),
                            db: AsyncSession = Depends(get_db), user: User = Depends(_manage)):
     row = await complaints.decide(db, complaint_id, outcome=body.outcome, actor_id=user.id)
     if row is None:

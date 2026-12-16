@@ -111,7 +111,10 @@ async def get_public_board(
     for status in PIPELINE_STATUSES:
         rows = await service.pipeline_rows(db, status=status, limit=PER_STATUS_LIMIT)
         active_requests.extend(
-            PublicBoardRequest(category=row.category, status=row.status, created_at=row.created_at)
+            # A12-P3-01: до минуты — табло показывает «N мин», а секунды
+            # помогали сопоставить анонимную строку с конкретной заявкой.
+            PublicBoardRequest(category=row.category, status=row.status,
+                               created_at=row.created_at.replace(second=0, microsecond=0))
             for row in rows
         )
 

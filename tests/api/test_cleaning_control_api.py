@@ -134,3 +134,26 @@ async def test_disabled_and_forbidden(client, task, resident_user, monkeypatch):
     monkeypatch.setattr(settings, "CLEANING_ENABLED", False)
     for path in ("/tasks", f"/tasks/{task.id}", "/complaints", "/timesheet", "/photos/1/file"):
         assert (await client.get(BASE + path)).status_code == 404, path
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("method, path_tpl, body", [
+    ("post", "/tasks/{id}/decision", {"to": "accepted", "version": 999999}),  # устаревшая версия → отказ внутри
+    ("put", "/tasks/{id}/responsible", {"user_id": 999999}),                  # нет такого — отказ внутри
+    ("post", "/complaints/999999/decision", {"outcome": "confirmed"}),        # нет жалобы → 404 внутри
+])
+async def test_manager_decisions_are_rate_limited(client, task, method, path_tpl, body):
+    """A12-P3-01: решения менеджера по уборке — под лимитом частоты (квоту
+    расходуют и отказы изнутри ручки: данные в тесте не меняются)."""
+    import time
+
+    from uk_management_bot.api.cleaning.router_control import DECISION_RATE_LIMIT
+
+    octet = (((time.monotonic_ns() >> 4) & 0xFF) + len(path_tpl)) % 250 + 2
+    headers = {"X-Real-IP": f"203.0.113.{octet}"}
+    path = BASE + path_tpl.format(id=task.id)
+    call = getattr(client, method)
+    for i in range(int(DECISION_RATE_LIMIT.split("/")[0])):
+        r = await call(path, json=body, headers=headers)
+        assert r.status_code != 429, f"вызов {i + 1} упёрся в лимит раньше срока"
+    assert (await call(path, json=body, headers=headers)).status_code == 429

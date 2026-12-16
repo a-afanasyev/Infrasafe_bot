@@ -5,7 +5,7 @@ page. The tests assert two things: it works without a session, and the
 payload stays anonymized (no request numbers, descriptions, addresses or
 user/executor identifiers leak).
 """
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 
 import pytest
 import pytest_asyncio
@@ -84,6 +84,23 @@ async def test_public_board_payload_is_anonymized(client, seeded_requests):
     raw = resp.text
     assert "260516-001" not in raw
     assert "d1" not in raw
+
+
+@pytest.mark.asyncio
+async def test_public_board_created_at_is_minute_precision(client, db_session: AsyncSession, manager_user):
+    """A12-P3-01: время создания — до минуты. Табло показывает «N мин», а
+    секунды помогали сопоставить анонимную строку с конкретной заявкой."""
+    db_session.add(RequestModel(
+        request_number="260516-091", user_id=manager_user.id, category="Сантехника",
+        description="d91", status="Новая",
+        created_at=datetime(2026, 5, 16, 9, 15, 37, 123456, tzinfo=timezone.utc)))
+    await db_session.commit()
+    rows = (await client.get("/api/v2/public/board")).json()["active_requests"]
+    assert rows, "ожидалась строка табло"
+    for row in rows:
+        created = datetime.fromisoformat(row["created_at"].replace("Z", "+00:00"))
+        assert (created.second, created.microsecond) == (0, 0), row["created_at"]
+        assert (created.hour, created.minute) == (9, 15), "минута сохраняется"
 
 
 @pytest.mark.asyncio

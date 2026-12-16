@@ -15,6 +15,7 @@
 | Деплой: `AI_MANAGER_ENABLED` (dark по умолчанию) | `config/settings.py` | API-схема не принимает `mode="ai"`, бот показывает «ИИ (скоро)», `ai_available=false` в `GET /api/v2/auto-manager-config`. Флаг без `ANTHROPIC_API_KEY` → warning и принудительное `false`, **не падение** |
 | Рантайм: `auto_manager_config.data.mode` = `rule \| ai` | бот («Автоменеджер» → кнопка режима), дашборд (карточка на «Сменах») | `dispatch` идёт прежним путём; пакет `services/ai_manager` не импортируется |
 | Вызов: деградация + предохранитель | `services/ai_manager/breaker.py` (Redis `ai:breaker:*`) | Любой сбой LLM / низкая уверенность → rule-путь; 3 сбоя подряд → 10 мин без LLM, одно уведомление менеджеру |
+| Бюджет вызовов | `breaker.llm_allowed()` (Redis `ai:llm`, окно 60 с) | Не больше `AI_MANAGER_LLM_PER_MINUTE` (30) вызовов модели в минуту на все процессы, повтор тратит тот же бюджет; исчерпан или Redis недоступен → rule-путь, сбоем предохранителя не считается (A12-P3-01, решение владельца 2026-12-17) |
 
 Состояние ИИ **не хранится** отдельно: решения — строки `audit_logs` (`ai_triage_applied`, `ai_triage_failed`), миграций нет.
 
@@ -60,7 +61,7 @@
 
 **Страница «Правила ИИ»** (`/dashboard/ai-manager`, право `auto_manager.configure`) редактирует всё перечисленное через тот же `GET/PUT /api/v2/auto-manager-config`. Модели API разделены: `AutoManagerConfigData` — тело PUT (только хранимые поля, лишние отбрасываются), `AutoManagerConfigOut` — ответ с read-only `ai_available`, `ai_status` (предохранитель: `open`, `open_ttl`, `failures`; `null` без флага или без Redis), `template_defaults`, `base_emergency_keywords`. `POST /api/v2/auto-manager-config/ai-breaker/reset` снимает предохранитель досрочно и пишет `audit_logs` `ai_breaker_reset` (`user_id`, `details.before`, `details.at`); Redis недоступен — 503.
 
-Env: `AI_MANAGER_MODEL=claude-sonnet-5-5`, `AI_MANAGER_EFFORT=low`, `AI_MANAGER_LLM_TIMEOUT=8`, общий `ANTHROPIC_API_KEY` с Group Intake (Doppler). Haiku 5.5 — переключение через `AI_MANAGER_MODEL`, промпт и схема те же.
+Env: `AI_MANAGER_MODEL=claude-sonnet-5-5`, `AI_MANAGER_EFFORT=low`, `AI_MANAGER_LLM_TIMEOUT=8`, `AI_MANAGER_LLM_PER_MINUTE=30`, `CALLCENTER_LLM_PER_MINUTE=30` (подсказка адреса и проверка заявки колл-центра, Redis `cc:llm`; исчерпан → форма без ИИ), общий `ANTHROPIC_API_KEY` с Group Intake (Doppler). Haiku 5.5 — переключение через `AI_MANAGER_MODEL`, промпт и схема те же.
 
 ## SLA-лестница (`services/ai_manager/sla.py`, без LLM)
 

@@ -8,6 +8,7 @@ import pytest
 import pytest_asyncio
 from sqlalchemy import select
 
+import uk_management_bot.api.callcenter.llm_budget as llm_budget
 import uk_management_bot.services.group_intake.classifier as classifier_mod
 from uk_management_bot.config.settings import settings
 from uk_management_bot.database.models.building import Building
@@ -35,10 +36,19 @@ def ai_on(monkeypatch):
     monkeypatch.setattr(settings, "AI_MANAGER_ENABLED", True)
 
 
+def _budget(monkeypatch, allowed: bool):
+    async def gate():
+        return allowed
+    monkeypatch.setattr(llm_budget, "callcenter_llm_allowed", gate)
+    return gate
+
+
 def _llm(monkeypatch, result: ClassificationResult):
-    async def fake(text, **_kw):
+    async def fake(text, **kw):
         fake.text = text
+        fake.kw = kw
         return result
+    _budget(monkeypatch, True)
     monkeypatch.setattr(classifier_mod, "classify_message", fake)
     return fake
 
@@ -86,6 +96,26 @@ async def test_without_ai_verdict_falls_back_to_house_numbers(client, monkeypatc
     data = r.json()
     assert data["ai_used"] is False and data["category"] is None
     assert [o["id"] for o in data["options"]] == [olmazor["b14"].id]
+
+
+@pytest.mark.asyncio
+async def test_exhausted_llm_budget_skips_model_and_uses_matcher(client, monkeypatch, ai_on, olmazor):
+    """A12-P3-01: общий бюджет вызовов модели колл-центра — исчерпан, модель не зовём."""
+    fake = _llm(monkeypatch, ClassificationResult(outcome=Outcome.REQUEST, category="repair"))
+    _budget(monkeypatch, False)
+    r = await client.post(URL, json={"address_text": "14g, 3 подъезд"})
+    assert r.status_code == 200, r.text
+    data = r.json()
+    assert data["ai_used"] is False and data["category"] is None
+    assert [o["id"] for o in data["options"]] == [olmazor["b14"].id]
+    assert not hasattr(fake, "text"), "при исчерпанном бюджете модель не вызывается"
+
+
+@pytest.mark.asyncio
+async def test_model_retry_spends_the_same_budget(client, monkeypatch, ai_on, olmazor):
+    fake = _llm(monkeypatch, ClassificationResult(outcome=Outcome.REQUEST, location_scope="building", address_hint="14g"))
+    await client.post(URL, json={"address_text": "14g"})
+    assert fake.kw.get("retry_allowed") is llm_budget.callcenter_llm_allowed
 
 
 @pytest.mark.asyncio
