@@ -393,7 +393,6 @@ ASSIGNMENT: dict[str, dict] = {
     # A11-CODE-02 закрыт 2026-11-10 (PR #721); маркер в документе проставлен 2026-12-08.
     "A11-HOST-02": A(pkg="AUD11-HOST", status="no-pr", method="verified-host-2026-12-08", services="хост 105", note="сужено 2026-12-08: карантина и висячих томов нет; остаток — решение по ~/pgsql и последнему файлу archive-adhoc"),
     # A11-EXT-01 закрыт 2026-12-16: ответ InfraSafe — env postgres, XFF, изоляция контейнеров сделаны; N-04 ведётся в ISR-03.
-    "A11-DNS-01": A(pkg="AUD11-HOST", status="no-pr", method="ext-2026-11-05", services="DNS", note="www → Wix без серта при HSTS includeSubDomains; fountain/mail висячие"),
     "A11-DEC-01": A(pkg="AUD11-CODE", status="deferred", method="owner-decision-2026-11-07", services="api, InfraSafe", note="CODE-11-03/04/07 — риск принят; остаток — ротация TELEMETRY_HMAC_SECRET при ближайшей перепрошивке контроллеров"),
     "A11-REV-01": A(pkg="AUD11-CODE", status="actionable", method="review-2026-11-07", services="media-service, api, access-api", note="ключи media-service со списком разрешённых категорий (кандидат из IDOR-ревью, в бэклог не попал)"),
     # Аудит #12 (2026-11-16, ПДн и безопасность). Закрыты: A12-04 (токены недействительны),
@@ -423,7 +422,6 @@ ASSIGNMENT: dict[str, dict] = {
     # A13-18 закрыт 2026-12-16: номер в теле POST (наша часть) + $remote_addr и журнал без query у InfraSafe (их ответ).
     # Ответ InfraSafe по интеграции 2026-12-08.
     # ISR-01 закрыт 2026-12-09: Retry-After читается и у 503 (общий _retry_after в webhook_sender).
-    "ISR-02": A(pkg="ISR", status="calendar", method="ext-2026-12-08", services="profk, InfraSafe", note="после ближайшего цикла сверки — 0 расхождений (InfraSafe убрал 49 номеров)"),
     "ISR-03": A(pkg="ISR", status="deferred", method="ext-2026-12-08", services="frontend, api, bot, edge", note="переезд на uk.<домен> с /uk/ (N-04 InfraSafe); ждём срок от InfraSafe"),
     "ACC-SEC-01": A(pkg="ACC-SEC", status="actionable", method="review-2026-12-16", services="accounting-api, api, uk_accounting, media-service", note="аудит безопасности сервиса учёта материалов: права ролей, IDOR, фото, удаление, разделение ролей БД"),
     # A10-INT-15 закрыт 2026-11-05: тест есть: test_registration_applicant.py::test_applicant_privileged_pending_rejected_403.
