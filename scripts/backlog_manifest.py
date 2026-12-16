@@ -392,23 +392,19 @@ ASSIGNMENT: dict[str, dict] = {
     # Аудит #11 (2026-11-05, площадка infrasafe.uz). A11-CODE-01 закрыт PR фазы 2.
     # A11-CODE-02 закрыт 2026-11-10 (PR #721); маркер в документе проставлен 2026-12-08.
     "A11-HOST-02": A(pkg="AUD11-HOST", status="no-pr", method="verified-host-2026-12-08", services="хост 105", note="сужено 2026-12-08: карантина и висячих томов нет; остаток — решение по ~/pgsql и последнему файлу archive-adhoc"),
-    "A11-EXT-01": A(pkg="AUD11-EXT", status="actionable", method="audit11-2026-11-05", services="InfraSafe compose/edge/app", note="внешнее репо; HOST-11-02 env postgres, N-04 origin, мелочи edge (фаза 4)"),
-    "A11-DNS-01": A(pkg="AUD11-HOST", status="no-pr", method="ext-2026-11-05", services="DNS", note="www → Wix без серта при HSTS includeSubDomains; fountain/mail висячие"),
     "A11-DEC-01": A(pkg="AUD11-CODE", status="deferred", method="owner-decision-2026-11-07", services="api, InfraSafe", note="CODE-11-03/04/07 — риск принят; остаток — ротация TELEMETRY_HMAC_SECRET при ближайшей перепрошивке контроллеров"),
     "A11-REV-01": A(pkg="AUD11-CODE", status="actionable", method="review-2026-11-07", services="media-service, api, access-api", note="ключи media-service со списком разрешённых категорий (кандидат из IDOR-ревью, в бэклог не попал)"),
     # Аудит #12 (2026-11-16, ПДн и безопасность). Закрыты: A12-04 (токены недействительны),
     # A12-06/07/08/11 (PR #749). A12-17 = HOST-11-02 в A11-EXT-01, отдельно не ведётся.
     "A12-02": A(pkg="AUD12-PD", status="deferred", method="owner-decision-2026-11-16", services="api, bot", note="понижен до P3: в ИИ-модель идёт только текст заявки с маскированными телефонами; остаток — назвать передачу в политике (A12-13)"),
     "A12-09": A(pkg="AUD12-PD", status="calendar", method="owner-decision-2026-12-08", services="api, bot, media-service, Redis", note="TTL диалогов 7 дней и очистка уведомлений (режим подсчёта) — сделано; остаток: события пропусков к 2027-06 (access-api), текст/фото заявок к 2031"),
-    "A12-10": A(pkg="AUD12-EXT", status="actionable", method="code-2026-12-16", services="InfraSafe", note="наша часть сделана 2026-12-16 (request.created без текста/адреса/квартиры); остаток — срок хранения журнала у InfraSafe (письмо 2026-12-16) и поручение обработки"),
+    "A12-10": A(pkg="AUD12-PD", status="no-pr", method="ext-2026-12-16", services="—", note="часть InfraSafe сделана 2026-12-16 (очистка integration_log 90 дней); остаток — поручение обработки ПДн между руководителями"),
     "A12-12": A(pkg="AUD12-PD", status="deferred", method="owner-decision-2026-12-09", services="хосты, задание бэкапа", note="решение 2026-12-09: локальные копии пока не шифровать (восстановление без ключа владельца; вариант — открытой держать последнюю копию 24 ч)"),
     "A12-13": A(pkg="AUD12-PD", status="no-pr", method="audit12-2026-11-16", services="—", note="документы по ПДн: политика, перечень баз, ответственный, регламент — владелец/юрист"),
     "A12-14": A(pkg="AUD12-PD", status="no-pr", method="code-2026-12-05", services="group-intake-bot", note="смягчено PR #754 (приём из одной темы, режим тега); остаток — закреп-уведомление при запуске в группе жителей"),
-    "A12-16": A(pkg="AUD12-EXT", status="actionable", method="audit12-2026-11-16", services="InfraSafe", note="внешнее репо: администратор с известным паролем в dev-сиде"),
     "A12-LEG-01": A(pkg="AUD12-PD", status="no-pr", method="audit12-2026-11-16", services="—", note="регистрация базы ПДн в Государственном реестре (уведомление через my.gov.uz) либо решение не регистрировать"),
     "A12-P3-01": A(pkg="AUD12-CODE", status="actionable", method="verified-code-2026-12-08", services="api, bot, resource-accounting, media-service", note="2026-12-16 закрыты: блокировка строки при модерации, лимиты xlsx-отчёта и смены роли, прод-окружение учёта ресурсов; остаток — бюджеты ИИ, возврат заблокированного по инвайту, непроверенные строки отчёта"),
-    "A12-P3-03": A(pkg="AUD12-EXT", status="actionable", method="audit12-2026-11-16", services="InfraSafe", note="внешнее репо: низкие находки пакетом"),
-    "A12-P3-04": A(pkg="AUD12-EXT", status="actionable", method="audit13-2026-11-25", services="InfraSafe edge, DNS", note="периметр: версия в ответе, 429 без Retry-After, 200 на любой путь, префиксы мимо allowlist, почтовое имя без сертификата"),
+    "A12-P3-04": A(pkg="AUD11-HOST", status="no-pr", method="verified-ext-2026-12-16", services="DNS profk", note="часть InfraSafe закрыта 2026-12-16 (сверено вживую); остаток — mail.profk.uz без TLS (DNS владельца)"),
     # Аудит #13 (2026-11-25, хосты и периметр). Закрыты: A13-01, A13-07; A13-05 — частично (остаток ведётся).
     "A13-02": A(pkg="AUD13-HOST", status="no-pr", method="owner-decision-2026-12-08", services="хост profk", note="P1, решение 2026-12-08: личные ключи + sudo с паролем; окно на хосте с запасной сессией, sshd не трогать"),
     "A13-03": A(pkg="AUD13-HOST", status="no-pr", method="owner-decision-2026-12-08", services="хост 105", note="решение 2026-12-08: проверить использование собственного ключа хоста и убрать запись"),
@@ -420,10 +416,8 @@ ASSIGNMENT: dict[str, dict] = {
     "A13-13": A(pkg="AUD13-HOST", status="no-pr", method="verified-host-2026-12-08", services="хосты", note="ожидающие обновления пакетов; auditd не запущен"),
     "A13-14": A(pkg="AUD13-HOST", status="no-pr", method="audit13-2026-11-25", services="хост 105", note="права на файлы секретов стороннего стека"),
     "A13-15": A(pkg="AUD13-HOST", status="decision", method="owner-decision-2026-12-08", services="прод-БД profk", note="решение 2026-12-08: сначала показать владельцу список тестовых учёток (роль, статус, заявки)"),
-    "A13-18": A(pkg="AUD13-EXT", status="actionable", method="code-2026-12-16", services="InfraSafe edge", note="наша часть сделана 2026-12-16 (номер колл-центра в теле POST); остаток InfraSafe — X-Forwarded-For и query в журнале доступа (письмо 2026-12-16)"),
     # Ответ InfraSafe по интеграции 2026-12-08.
     # ISR-01 закрыт 2026-12-09: Retry-After читается и у 503 (общий _retry_after в webhook_sender).
-    "ISR-02": A(pkg="ISR", status="calendar", method="ext-2026-12-08", services="profk, InfraSafe", note="после ближайшего цикла сверки — 0 расхождений (InfraSafe убрал 49 номеров)"),
     "ISR-03": A(pkg="ISR", status="deferred", method="ext-2026-12-08", services="frontend, api, bot, edge", note="переезд на uk.<домен> с /uk/ (N-04 InfraSafe); ждём срок от InfraSafe"),
     "ACC-SEC-01": A(pkg="ACC-SEC", status="actionable", method="review-2026-12-16", services="accounting-api, api, uk_accounting, media-service", note="аудит безопасности сервиса учёта материалов: права ролей, IDOR, фото, удаление, разделение ролей БД"),
     # A10-INT-15 закрыт 2026-11-05: тест есть: test_registration_applicant.py::test_applicant_privileged_pending_rejected_403.
