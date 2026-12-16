@@ -18,17 +18,17 @@
 
 ## Агрегаты
 
-- пунктов всего (с Priority): **659**
-- закрыто маркером: **633**
-- открыто маркером: **26**
+- пунктов всего (с Priority): **662**
+- закрыто маркером: **634**
+- открыто маркером: **28**
 
   - `actionable` — **4**
-  - `decision` — **2**
+  - `decision` — **4**
   - `calendar` — **1**
   - `no-pr` — **13**
   - `deferred` — **6**
 
-Из них actionable по приоритету: P2=1, P3=3.
+Из них actionable по приоритету: P3=4.
 
 Значения `status`:
 
@@ -50,7 +50,9 @@
 
 | ID | P | status | method | Пакет | PR | Сервисы | Прод-верификация | Примечание |
 |---|---|---|---|---|---|---|---|---|
-| `ACC-SEC-01` | P2 | actionable | review-2026-12-16 | ACC-SEC | — | accounting-api, api, uk_accounting, media-service | — | аудит безопасности сервиса учёта материалов: права ролей, IDOR, фото, удаление, разделение ролей БД |
+| `ACC-2` | P3 | decision | audit-acc-2026-12-17 | ACC-SEC | — | api | — | карточка заявки ролям учёта отдаёт description с телефонами; решение — маскировать или не отдавать |
+| `ACC-3` | P3 | actionable | audit-acc-2026-12-17 | ACC-SEC | — | api | — | 14 изменяющих ручек учёта без WRITE_RATE_LIMIT |
+| `ACC-4` | P3 | decision | audit-acc-2026-12-17 | ACC-SEC | — | accounting-api | — | общий сервисный токен + X-Actor-Id без проверки; принять или HMAC |
 | `A10-SAT-03` | P3 | deferred | owner-decision-2026-11-05 | AUD10-CODE | — | media-service, provisioning | — | 2026-11-06: A9-P3-33 закрыт без alembic — SAT-03 отдельно (роль uk_media_app без DDL, DDL только в media-migrate); делать при следующей работе с media |
 | `A10-HOST-06` | P3 | no-pr | owner-decision-2026-12-08 | AUD10-HOST | — | хост profk | — | решение 2026-12-08: sudo с паролем как на 105, ключ из /root убрать; окно на хосте вместе с A13-02 |
 | `A11-DEC-01` | P3 | deferred | owner-decision-2026-11-07 | AUD11-CODE | — | api, InfraSafe | — | CODE-11-03/04/07 — риск принят; остаток — ротация TELEMETRY_HMAC_SECRET при ближайшей перепрошивке контроллеров |

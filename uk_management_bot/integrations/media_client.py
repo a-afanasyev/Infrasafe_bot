@@ -293,6 +293,17 @@ class MediaServiceClient:
             logger.error(f"Failed to get media for request {request_number}: {e}")
             raise
 
+    async def get_media_meta(self, media_id: int) -> Optional[Dict[str, Any]]:
+        """Метаданные одного файла; None — файла нет (404, в т. ч. удалённый).
+
+        Сбой media-service — исключение: «не знаю» не равно «нет файла».
+        """
+        response = await get_with_retries(self.client, f"/media/{media_id}")
+        if response.status_code == 404:
+            return None
+        response.raise_for_status()
+        return response.json()
+
     async def download_media_file(self, media_id: int, *, preview: bool = False) -> Optional[tuple[bytes, str]]:
         """Байты файла и его content-type, либо None при любой HTTP-ошибке.
 
