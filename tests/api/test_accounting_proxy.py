@@ -49,6 +49,17 @@ def _service(monkeypatch, handler):
     return seen
 
 
+def _own_media(monkeypatch, uid: int) -> None:
+    """media-service: любой ID — своя загрузка учёта этого пользователя (ACC-SEC-01)."""
+    from uk_management_bot import integrations
+
+    class Media:
+        async def get_media_meta(self, media_id):
+            return {"uploaded_by_user_id": uid, "request_number": "rc-0123456789ab", "status": "active"}
+
+    monkeypatch.setattr(integrations, "get_media_client", lambda: Media())
+
+
 async def _act_as(db_session, roles: str, uid: int = 700) -> None:
     user = User(id=uid, telegram_id=90000 + uid, first_name="Анна", last_name="Ким",
                 roles=roles, active_role="executor", status="approved")
@@ -172,6 +183,7 @@ async def test_object_issue_rules_and_retry_key(client, live, db_session, monkey
     monkeypatch.setattr(settings, "ACCOUNTING_MODE", "live")
     seen = _service(monkeypatch, lambda request: httpx.Response(200, json={"issues": []}))
     await _act_as(db_session, '["engineer"]')
+    _own_media(monkeypatch, 700)
     body = {"object_kind": "general", "reason": "замена ламп в холле", "photo_media_ids": [3],
             "client_key": "00000000-0000-4000-8000-000000000001", "lines": [{"material_id": 5, "qty": "2"}]}
     for _ in range(2):
@@ -359,6 +371,7 @@ async def test_low_stock_from_any_posting_goes_to_purchasers(client, live, db_se
     scheduled = []
     monkeypatch.setattr(low_stock, "schedule", scheduled.append)
     await _act_as(db_session, '["engineer"]', uid=710)
+    _own_media(monkeypatch, 710)
     r = await client.post("/api/v2/accounting/issues/object", json={
         "object_kind": "general", "reason": "щиток", "photo_media_ids": [1],
         "lines": [{"material_id": 5, "qty": "1"}]})
