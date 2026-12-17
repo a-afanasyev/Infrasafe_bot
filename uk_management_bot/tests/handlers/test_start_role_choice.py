@@ -330,6 +330,7 @@ class TestReceiveToken:
         ("error", False),
         ("already_registered", True),
         ("registration_pending", True),
+        ("blocked", True),
     ])
     async def test_verdict_policy(self, verdict, should_clear):
         from uk_management_bot.handlers import start_role_choice

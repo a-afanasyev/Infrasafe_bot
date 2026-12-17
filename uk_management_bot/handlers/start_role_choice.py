@@ -158,8 +158,8 @@ async def receive_invite_token(message: Message, state: FSMContext, language: st
         message, state, token, language=language, staff_only=True, _db=_db
     )
 
-    if verdict in ("already_registered", "registration_pending", "applicant_token"):
-        # Повтор не поможет: аккаунт уже заведён, либо код не даёт роль сотрудника.
+    if verdict in ("already_registered", "registration_pending", "blocked", "applicant_token"):
+        # Повтор не поможет: аккаунт уже заведён или заблокирован, либо код не даёт роль сотрудника.
         await state.clear()
         if verdict == "applicant_token":
             await send_onboarding_screen(message, message.from_user, language, _db=_db)

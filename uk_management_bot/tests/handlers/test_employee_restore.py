@@ -131,7 +131,11 @@ def test_approve_still_admits_invited_manager(db):
 @pytest.mark.parametrize("roles, status, expected", [
     (["manager"], "blocked", "already_registered"),
     (["manager"], "deleted", "already_registered"),
-    (["executor"], "blocked", "ok"),  # прежнее поведение для непривилегированных
+    # A12-P3-01: заблокированного инвайт в очередь одобрения не возвращает —
+    # вернуть можно только разблокировкой. Удалённый — прежний путь.
+    (["executor"], "blocked", "blocked"),
+    (["applicant"], "blocked", "blocked"),
+    (["executor"], "deleted", "ok"),
 ])
 def test_invite_does_not_launder_blocked_manager_into_pending(db, monkeypatch, roles, status, expected):
     """Инвайт переводит в `pending`, а из `pending` одобрение разрешено: без этого

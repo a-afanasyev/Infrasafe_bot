@@ -45,7 +45,7 @@ router = Router()
 
 def _load_join_gate(db, token: str, telegram_id: int):
     """-> ('invalid', текст ошибки) | ('already_registered', None)
-       | ('registration_pending', None) | ('ok', invite_data).
+       | ('registration_pending', None) | ('blocked', None) | ('ok', invite_data).
 
     ``validate_invite`` здесь БЕЗ ``mark_used_by`` — только чтение, nonce
     гасится позже, в ``_apply_registration``.
@@ -89,7 +89,12 @@ def _load_join_gate(db, token: str, telegram_id: int):
         elif is_privileged_target(existing_user):
             logger.warning(f"Инвайт отклонён: привилегированный пользователь {telegram_id} в статусе {existing_user.status}")
             return ("already_registered", None)
-        # Для других статусов (blocked и т.д.) разрешаем повторную регистрацию
+        # A12-P3-01: заблокированного и без привилегий инвайт тоже не возвращает
+        # в `pending` — снять блокировку можно только разблокировкой.
+        elif existing_user.status == "blocked":
+            logger.info(f"Инвайт отклонён: пользователь {telegram_id} заблокирован")
+            return ("blocked", None)
+        # Для других статусов (deleted и т.д.) разрешаем повторную регистрацию
         else:
             logger.info(f"Пользователь {telegram_id} имеет статус {existing_user.status}, разрешаем повторную регистрацию")
 
@@ -165,7 +170,7 @@ async def start_invite_registration(message: Message, state: FSMContext, token: 
     """Проверить инвайт-токен и запустить анкету. -> (вердикт, роль|None).
 
     Вердикты: ok | applicant_token | rate_limited | invalid | already_registered |
-    registration_pending | error. Роль возвращается при ``ok`` и ``applicant_token``.
+    registration_pending | blocked | error. Роль возвращается при ``ok`` и ``applicant_token``.
 
     ``staff_only`` — для ветки «Я сотрудник»: приглашение с ролью «Заявитель»
     (она есть в клавиатуре выдачи инвайтов) роли сотрудника не даёт, анкету по
@@ -217,6 +222,10 @@ async def start_invite_registration(message: Message, state: FSMContext, token: 
                 get_text("auth.registration_pending", language=lang)
             )
             return "registration_pending", None
+
+        if verdict == "blocked":
+            await message.answer(get_text("auth.blocked", language=lang))
+            return "blocked", None
 
         invite_data = payload
 
