@@ -90,6 +90,7 @@ def quiet(monkeypatch):
     """Breaker закрыт, Telegram — спаи."""
     calls = {"failure": 0, "success": 0, "manager": [], "clarify": []}
     monkeypatch.setattr(breaker, "is_open", lambda: False)
+    monkeypatch.setattr(breaker, "llm_allowed", lambda: True)
     monkeypatch.setattr(breaker, "record_failure", lambda: calls.__setitem__("failure", calls["failure"] + 1) or False)
     monkeypatch.setattr(breaker, "record_success", lambda: calls.__setitem__("success", calls["success"] + 1))
     monkeypatch.setattr(apply, "_notify_manager",
@@ -103,9 +104,9 @@ def quiet(monkeypatch):
 def _llm(monkeypatch, payload):
     captured = {}
 
-    def fake(text, *, category, lang, open_same_address, instructions=""):
+    def fake(text, *, category, lang, open_same_address, instructions="", **kw):
         captured.update(text=text, category=category, lang=lang, open=open_same_address,
-                        instructions=instructions)
+                        instructions=instructions, kw=kw)
         return payload
 
     monkeypatch.setattr(triage, "llm_payload_sync", fake)
@@ -221,6 +222,24 @@ def test_breaker_open_skips_llm_but_keeps_emergency(SF, monkeypatch, quiet):
     assert _req(SF).urgency == "critical"
 
 
+def test_exhausted_llm_budget_skips_model_keeps_emergency_and_is_not_a_failure(SF, monkeypatch, quiet):
+    """A12-P3-01: бюджет вызовов модели исчерпан → только правила; breaker не трогаем."""
+    _seed(SF, description="подвал затопило")
+    monkeypatch.setattr(breaker, "llm_allowed", lambda: False)
+    called = _llm(monkeypatch, _payload(urgency="high"))
+    apply_triage_sync(NUM, AI_CFG, SF)
+    assert called == {}
+    assert _req(SF).urgency == "critical"
+    assert quiet["failure"] == 0 and quiet["success"] == 0
+
+
+def test_model_retry_spends_the_same_budget(SF, monkeypatch, quiet):
+    _seed(SF)
+    called = _llm(monkeypatch, _payload())
+    apply_triage_sync(NUM, AI_CFG, SF)
+    assert called["kw"].get("retry_allowed") is breaker.llm_allowed
+
+
 def test_breaker_trip_notifies_manager_once(SF, monkeypatch, quiet):
     _seed(SF)
     _llm(monkeypatch, None)
@@ -272,6 +291,7 @@ def test_failure_writes_failed_marker_and_retry_applies(SF, monkeypatch):
     monkeypatch.setattr(triage, "llm_payload_sync",
                         lambda text, **kw: _payload(category="electricity"))
     monkeypatch.setattr(breaker, "is_open", lambda: False)
+    monkeypatch.setattr(breaker, "llm_allowed", lambda: True)
     monkeypatch.setattr(breaker, "record_success", lambda: None)
     out = apply_triage_sync(NUM, AI_CFG, SF)
     assert out.category == "electricity"

@@ -205,6 +205,11 @@ async def persist_call_center_request(
         acceptance_mode=acceptance_mode or ACCEPTANCE_MODE_RESIDENT,
     )
     db.add(req)
+    # Outbox в той же транзакции, как у остальных путей создания
+    # (`api/requests/service.py`, бот): раньше InfraSafe узнавал о заявке
+    # колл-центра только из сверки.
+    from uk_management_bot.services.webhook_payloads import emit_request_created
+    await emit_request_created(db, req, source="call_center")
     await db.commit()
     await db.refresh(req)
     # A9-P2-7: refresh открыл читающую транзакцию — закрыть до диспетча (как
@@ -252,10 +257,19 @@ async def suggest_address(db: AsyncSession, address_text: str,
     номерами домов из текста. ИИ не ответил / не счёл заявкой — матчер идёт по
     самому тексту (номера домов), так что варианты бывают и без ИИ.
     """
-    from uk_management_bot.services.group_intake.classifier import Outcome, classify_message
+    from uk_management_bot.api.callcenter import llm_budget
+    from uk_management_bot.services.group_intake.classifier import (
+        ClassificationResult,
+        Outcome,
+        classify_message,
+    )
 
     message = f"{description}\nАдрес: {address_text}" if description else f"Адрес: {address_text}"  # html-raw: текст для модели, не HTML-сообщение
-    result = await classify_message(message)
+    # A12-P3-01: бюджет исчерпан → без ИИ, матчер идёт по самому тексту.
+    if await llm_budget.callcenter_llm_allowed():
+        result = await classify_message(message, retry_allowed=llm_budget.callcenter_llm_allowed)
+    else:
+        result = ClassificationResult(outcome=Outcome.PROCESSING_ERROR)
     ai_used = result.outcome is Outcome.REQUEST
     scope = result.location_scope if ai_used else "unknown"
     hint = result.address_hint if ai_used else None

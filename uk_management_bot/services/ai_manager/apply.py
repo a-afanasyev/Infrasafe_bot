@@ -127,9 +127,14 @@ def _hints(ctx: _Context, ai_cfg: dict, session_factory) -> TriageHints:
     if breaker.is_open():
         logger.info("ai_manager: breaker open — %s only rule-triage", ctx.request_number)
         return TriageHints(emergency=emergency, llm=None)
+    # A12-P3-01: бюджет вызовов модели исчерпан (или Redis недоступен) — только
+    # правила; это не сбой модели, предохранитель не трогаем.
+    if not breaker.llm_allowed():
+        logger.info("ai_manager: llm budget spent — %s only rule-triage", ctx.request_number)
+        return TriageHints(emergency=emergency, llm=None)
     payload = triage.llm_payload_sync(
         ctx.text, category=ctx.category, lang=ctx.lang, open_same_address=ctx.open_same_address,
-        instructions=ai_cfg.get("triage_instructions", ""),
+        instructions=ai_cfg.get("triage_instructions", ""), retry_allowed=breaker.llm_allowed,
     )
     if payload is None:
         if breaker.record_failure():

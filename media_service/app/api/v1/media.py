@@ -760,17 +760,30 @@ def _media_response_sync(media_id: int) -> Optional[MediaFileResponse]:
 
     with SessionLocal() as db:
         row = db.query(MediaFile).filter(MediaFile.id == media_id).first()
-        return MediaFileResponse.model_validate(row) if row is not None else None
+        # A12-P3-01: удалённый файл — «нет файла» и для метаданных, как для байтов.
+        # deleting/archiving/archived видимы: по ним access-api ведёт retention.
+        if row is None or row.status == "deleted":
+            return None
+        return MediaFileResponse.model_validate(row)
 
 
-def _telegram_lookup_sync(telegram_file_id: str) -> Optional[MediaTelegramLookupResponse]:
-    """A9-P2-12: DB-ветка поиска по telegram_file_id — sync-юнит (через run_sync)."""
+# A12-P3-01: строка есть, но удалена — 404 без фолбэка в Telegram API (иначе
+# удалённый файл «находился» бы там вместе с путём к файлу).
+_DELETED = object()
+
+
+def _telegram_lookup_sync(telegram_file_id: str):
+    """A9-P2-12: DB-ветка поиска по telegram_file_id — sync-юнит (через run_sync).
+
+    -> ответ | None (в БД нет — фолбэк в Telegram) | _DELETED (удалён — 404)."""
     from app.models.media import MediaFile
 
     with SessionLocal() as db:
         row = db.query(MediaFile).filter(MediaFile.telegram_file_id == telegram_file_id).first()
         if row is None:
             return None
+        if row.status == "deleted":
+            return _DELETED
         return MediaTelegramLookupResponse(
             source="database",
             telegram_file_id=row.telegram_file_id,
@@ -801,6 +814,8 @@ async def get_media_by_telegram_file_id(
     """
     try:
         found = await run_sync(_telegram_lookup_sync, telegram_file_id)
+        if found is _DELETED:
+            raise HTTPException(status_code=404, detail="Медиа-файл не найден")
         if found is not None:
             return found
 

@@ -50,6 +50,8 @@ from uk_management_bot.utils.business_time import business_today
 
 ATTACHMENT_MAX_BYTES = 8 * 1024 * 1024
 ATTACHMENT_TYPES = {"image/jpeg": "jpg", "image/png": "png"}
+# Псевдономер загрузок учёта в media-service (`/attachments`): фото накладной и списания.
+ATTACHMENT_PREFIX = "rc"
 WRITE_RATE_LIMIT = "60/minute"
 PathId = Annotated[int, Path(gt=0, lt=2**31)]
 OBJECT_ISSUE_NS = uuid.UUID("0b8e6a3d-51f2-4c9e-8a17-3e5d2c1b9f40")
@@ -268,13 +270,39 @@ async def _upload_image(file: UploadFile, user: User, prefix: str) -> int:
     return media_id
 
 
+async def _require_own_attachments(media_ids: list[int], user: User) -> None:
+    """ACC-SEC-01: фото списания и скан прихода — только свои загрузки учёта.
+
+    Без этой сверки правило «без фото — только с правом задним числом» и
+    «приход без накладной нельзя» обходились выдуманным ID (аудит 2026-12-17).
+    Файл обязан существовать и не быть удалённым, быть загрузкой `/attachments`
+    (`rc-…`) и принадлежать этому пользователю. media-service недоступен — 503.
+    """
+    if not media_ids:
+        return
+    from uk_management_bot.integrations import get_media_client
+
+    client = get_media_client()
+    if client is None:
+        raise HTTPException(status_code=503, detail="media_unavailable")
+    for media_id in dict.fromkeys(media_ids):
+        try:
+            meta = await client.get_media_meta(media_id)
+        except Exception:  # noqa: BLE001 — сеть/отказ media-service = недоступен
+            raise HTTPException(status_code=503, detail="media_unavailable") from None
+        if (not meta or meta.get("status") != "active"
+                or not str(meta.get("request_number") or "").startswith(f"{ATTACHMENT_PREFIX}-")
+                or meta.get("uploaded_by_user_id") != user.id):
+            raise HTTPException(status_code=422, detail="attachment_not_found")
+
+
 @router.post("/attachments")
 @limiter.limit(WRITE_RATE_LIMIT)
 async def upload_attachment(request: Request, file: UploadFile = File(...),
                             user: User = Depends(require_action("accounting.receipts.post"))):
     """Фото накладной."""
     _require_live()
-    return {"media_id": await _upload_image(file, user, "rc")}
+    return {"media_id": await _upload_image(file, user, ATTACHMENT_PREFIX)}
 
 
 @router.post("/receipts")
@@ -282,6 +310,7 @@ async def upload_attachment(request: Request, file: UploadFile = File(...),
 async def post_receipt(request: Request, body: ReceiptIn, background: BackgroundTasks,
                        user: User = Depends(require_action("accounting.receipts.post"))):
     _require_live()
+    await _require_own_attachments(body.attachment_media_ids, user)
     result = await service_request("POST", "/receipts", user, json=body.model_dump(mode="json"))
     if body.purchase_id:  # D5: мастерам заявок, чья потребность в этой закупке
         background.add_task(_notify_arrived, body.purchase_id, {line.material_id for line in body.lines}, user)
@@ -372,6 +401,7 @@ async def post_object_issue(request: Request, body: ObjectIssueIn,
         raise HTTPException(status_code=422, detail="op_date_in_future")
     if (op_date < business_today() or not body.photo_media_ids) and not can(user, "accounting.issues.backdate"):
         raise HTTPException(status_code=403, detail="backdate_not_allowed")
+    await _require_own_attachments(body.photo_media_ids, user)
     # Ключ формы клиента — в пространстве пользователя: чужой ключ не подставить.
     key = (uuid.uuid5(OBJECT_ISSUE_NS, f"{user.id}:{body.client_key}") if body.client_key else uuid.uuid4())
     command = {
