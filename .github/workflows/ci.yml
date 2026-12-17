@@ -265,7 +265,7 @@ jobs:
       # A9-P2-21: нужен ТОЛЬКО дрейф-гейту test_schema_drift_pg.py (юниты идут
       # на sqlite из conftest). postgres:15 — как uk-postgres, где живёт uk_media.
       postgres:
-        image: postgres:15-alpine
+        image: mirror.gcr.io/library/postgres:15-alpine
         env:
           POSTGRES_DB: uk_media
           POSTGRES_USER: media
@@ -321,7 +321,7 @@ jobs:
     services:
       # Нужен ТОЛЬКО шагу drift-gate ниже: юнит-тесты сервиса идут на sqlite.
       postgres:
-        image: postgres:16-alpine
+        image: mirror.gcr.io/library/postgres:16-alpine
         env:
           POSTGRES_DB: resource_accounting
           POSTGRES_USER: resource
@@ -475,7 +475,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:16-alpine
+        image: mirror.gcr.io/library/postgres:16-alpine
         env:
           POSTGRES_DB: payment_control
           POSTGRES_USER: payment_owner
@@ -520,7 +520,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:15-alpine
+        image: mirror.gcr.io/library/postgres:15-alpine
         env:
           POSTGRES_DB: uk_accounting
           POSTGRES_USER: accounting_owner
@@ -564,7 +564,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:15-alpine
+        image: mirror.gcr.io/library/postgres:15-alpine
         env:
           POSTGRES_DB: uk_management
           POSTGRES_USER: uk_bot
@@ -577,7 +577,7 @@ jobs:
           --health-timeout 5s
           --health-retries 5
       redis:
-        image: redis:7-alpine
+        image: mirror.gcr.io/library/redis:7-alpine
         ports:
           - "6379:6379"
         options: >-
@@ -681,7 +681,7 @@ jobs:
     # поэтому набор обязан гоняться против реального postgres.
     services:
       postgres:
-        image: postgres:15-alpine
+        image: mirror.gcr.io/library/postgres:15-alpine
         env:
           POSTGRES_DB: uk_management
           POSTGRES_USER: uk_bot
@@ -694,7 +694,7 @@ jobs:
           --health-timeout 5s
           --health-retries 5
       redis:
-        image: redis:7-alpine
+        image: mirror.gcr.io/library/redis:7-alpine
         ports:
           - "6379:6379"
         options: >-
@@ -764,7 +764,7 @@ jobs:
     # провизионит АДМИН ДО upgrade (мигратор её создать не может — и не должен).
     services:
       postgres:
-        image: postgres:15-alpine
+        image: mirror.gcr.io/library/postgres:15-alpine
         env:
           POSTGRES_DB: uk_management
           POSTGRES_USER: postgres
@@ -879,7 +879,7 @@ jobs:
     # DML только через group-роли (uk_app_rw/access_app_rw), без ownership.
     services:
       postgres:
-        image: postgres:15-alpine
+        image: mirror.gcr.io/library/postgres:15-alpine
         env:
           POSTGRES_DB: uk_management
           POSTGRES_USER: postgres
@@ -1387,7 +1387,14 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
+      # Docker Hub отдаёт раннерам 429/«authentication required» на анонимные
+      # pull (2026-12-16) — BuildKit и FROM-образы тянем с зеркала Google.
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+        with:
+          driver-opts: image=mirror.gcr.io/moby/buildkit:buildx-stable-1
+          buildkitd-config-inline: |
+            [registry."docker.io"]
+              mirrors = ["mirror.gcr.io"]
 
       # platforms: linux/amd64 у каждой сборки — явно: оба прод-хоста x86_64, и
       # образ другой архитектуры (смена раннера/дефолта buildx) упал бы только
@@ -1697,6 +1704,8 @@ jobs:
         uk-frontend-profk uk-frontend-infrasafe uk-payment-control uk-news-watcher
     steps:
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+        with:
+          driver-opts: image=mirror.gcr.io/moby/buildkit:buildx-stable-1
 
       - name: Login to GHCR
         uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
@@ -1789,6 +1798,16 @@ jobs:
     # на чистом раннере без единого реального секрета.
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      # compose-файл (он же прод) зовёт образы Docker Hub по digest — зеркало
+      # подключаем демону раннера, а не правкой compose.
+      - name: Docker Hub mirror for the runner daemon
+        run: |
+          f=/etc/docker/daemon.json
+          { [ -s "$f" ] && sudo cat "$f" || echo '{}'; } \
+            | jq '.["registry-mirrors"] = ["https://mirror.gcr.io"]' > /tmp/daemon.json
+          sudo mv /tmp/daemon.json "$f"
+          sudo systemctl restart docker
 
       - name: README steps 0–1 with example env
         run: |
