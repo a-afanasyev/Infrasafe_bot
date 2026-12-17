@@ -105,12 +105,15 @@ async def list_categories(user: User = Depends(require_action("accounting.panel"
 
 
 @router.post("/categories")
-async def create_category(body: CategoryIn, user: User = Depends(require_action("accounting.catalog.manage"))):
+@limiter.limit(WRITE_RATE_LIMIT)
+async def create_category(request: Request, body: CategoryIn,
+                          user: User = Depends(require_action("accounting.catalog.manage"))):
     return await service_request("POST", "/categories", user, json=body.model_dump(mode="json"))
 
 
 @router.put("/categories/{row_id}")
-async def update_category(body: CategoryIn, row_id: PathId,
+@limiter.limit(WRITE_RATE_LIMIT)
+async def update_category(request: Request, body: CategoryIn, row_id: PathId,
                           user: User = Depends(require_action("accounting.catalog.manage"))):
     return await service_request("PUT", f"/categories/{row_id}", user,
                                  json=body.model_dump(mode="json", exclude_unset=True))
@@ -122,12 +125,15 @@ async def list_materials(user: User = Depends(require_action("accounting.panel")
 
 
 @router.post("/materials")
-async def create_material(body: MaterialIn, user: User = Depends(require_action("accounting.catalog.manage"))):
+@limiter.limit(WRITE_RATE_LIMIT)
+async def create_material(request: Request, body: MaterialIn,
+                          user: User = Depends(require_action("accounting.catalog.manage"))):
     return await service_request("POST", "/materials", user, json=body.model_dump(mode="json"))
 
 
 @router.put("/materials/{row_id}")
-async def update_material(body: MaterialIn, row_id: PathId,
+@limiter.limit(WRITE_RATE_LIMIT)
+async def update_material(request: Request, body: MaterialIn, row_id: PathId,
                           user: User = Depends(require_action("accounting.catalog.manage"))):
     return await service_request("PUT", f"/materials/{row_id}", user,
                                  json=body.model_dump(mode="json", exclude_unset=True))
@@ -189,12 +195,15 @@ async def list_suppliers(user: User = Depends(require_action("accounting.panel")
 
 
 @router.post("/suppliers")
-async def create_supplier(body: SupplierIn, user: User = Depends(require_action("accounting.catalog.manage"))):
+@limiter.limit(WRITE_RATE_LIMIT)
+async def create_supplier(request: Request, body: SupplierIn,
+                          user: User = Depends(require_action("accounting.catalog.manage"))):
     return await service_request("POST", "/suppliers", user, json=body.model_dump(mode="json"))
 
 
 @router.put("/suppliers/{row_id}")
-async def update_supplier(body: SupplierIn, row_id: PathId,
+@limiter.limit(WRITE_RATE_LIMIT)
+async def update_supplier(request: Request, body: SupplierIn, row_id: PathId,
                           user: User = Depends(require_action("accounting.catalog.manage"))):
     return await service_request("PUT", f"/suppliers/{row_id}", user,
                                  json=body.model_dump(mode="json", exclude_unset=True))
@@ -318,7 +327,8 @@ async def _notify_arrived(purchase_id: int, material_ids: set[int], user: User) 
 
 
 @router.post("/receipts/{doc_id}/reverse")
-async def reverse_receipt(body: ReasonIn, doc_id: PathId,
+@limiter.limit(WRITE_RATE_LIMIT)
+async def reverse_receipt(request: Request, body: ReasonIn, doc_id: PathId,
                           user: User = Depends(require_action("accounting.issues.reverse"))):
     _require_live()
     return await service_request("POST", f"/receipts/{doc_id}/reverse", user, json=body.model_dump())
@@ -327,14 +337,16 @@ async def reverse_receipt(body: ReasonIn, doc_id: PathId,
 # Перенос даты прихода (решение владельца 2026-12-12): бухгалтер материалов и суперадмин;
 # правила учёта (открытые месяцы, не позже первой выдачи) проверяет сервис.
 @router.post("/receipts/{doc_id}/redate")
-async def redate_receipt(body: RedateIn, doc_id: PathId,
+@limiter.limit(WRITE_RATE_LIMIT)
+async def redate_receipt(request: Request, body: RedateIn, doc_id: PathId,
                          user: User = Depends(require_action("accounting.receipts.redate"))):
     _require_live()
     return await service_request("POST", f"/receipts/{doc_id}/redate", user, json=body.model_dump(mode="json"))
 
 
 @router.post("/issues/{issue_id}/reverse")
-async def reverse_issue(body: ReasonIn, issue_id: PathId,
+@limiter.limit(WRITE_RATE_LIMIT)
+async def reverse_issue(request: Request, body: ReasonIn, issue_id: PathId,
                         user: User = Depends(require_action("accounting.issues.reverse"))):
     _require_live()
     return await service_request("POST", f"/issues/{issue_id}/reverse", user, json=body.model_dump())
@@ -346,29 +358,34 @@ _delete = require_action("accounting.records.delete")
 
 
 @router.post("/issues/{issue_id}/delete")
-async def delete_issue(body: ReasonIn, issue_id: PathId, user: User = Depends(_delete)):
+@limiter.limit(WRITE_RATE_LIMIT)
+async def delete_issue(request: Request, body: ReasonIn, issue_id: PathId, user: User = Depends(_delete)):
     _require_live()
     return await service_request("POST", f"/issues/{issue_id}/delete", user, json=body.model_dump())
 
 
 @router.post("/receipts/{doc_id}/delete")
-async def delete_receipt(body: ReasonIn, doc_id: PathId, user: User = Depends(_delete)):
+@limiter.limit(WRITE_RATE_LIMIT)
+async def delete_receipt(request: Request, body: ReasonIn, doc_id: PathId, user: User = Depends(_delete)):
     _require_live()
     return await service_request("POST", f"/receipts/{doc_id}/delete", user, json=body.model_dump())
 
 
 @router.delete("/materials/{row_id}")
-async def delete_material(row_id: PathId, user: User = Depends(_delete)):
+@limiter.limit(WRITE_RATE_LIMIT)
+async def delete_material(request: Request, row_id: PathId, user: User = Depends(_delete)):
     return await service_request("DELETE", f"/materials/{row_id}", user)
 
 
 @router.delete("/categories/{row_id}")
-async def delete_category(row_id: PathId, user: User = Depends(_delete)):
+@limiter.limit(WRITE_RATE_LIMIT)
+async def delete_category(request: Request, row_id: PathId, user: User = Depends(_delete)):
     return await service_request("DELETE", f"/categories/{row_id}", user)
 
 
 @router.delete("/suppliers/{row_id}")
-async def delete_supplier(row_id: PathId, user: User = Depends(_delete)):
+@limiter.limit(WRITE_RATE_LIMIT)
+async def delete_supplier(request: Request, row_id: PathId, user: User = Depends(_delete)):
     return await service_request("DELETE", f"/suppliers/{row_id}", user)
 
 
