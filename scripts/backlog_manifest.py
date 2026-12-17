@@ -405,7 +405,7 @@ ASSIGNMENT: dict[str, dict] = {
     "A12-14": A(pkg="AUD12-PD", status="no-pr", method="code-2026-12-05", services="group-intake-bot", note="смягчено PR #754 (приём из одной темы, режим тега); остаток — закреп-уведомление при запуске в группе жителей"),
     # A12-16 закрыт 2026-12-16: ответ InfraSafe — боевой сид без администратора, тестовый только на 127.0.0.1.
     "A12-LEG-01": A(pkg="AUD12-PD", status="no-pr", method="audit12-2026-11-16", services="—", note="регистрация базы ПДн в Государственном реестре (уведомление через my.gov.uz) либо решение не регистрировать"),
-    "A12-P3-01": A(pkg="AUD12-CODE", status="actionable", method="code-2026-12-17", services="bot", note="остаток одна строка: заблокированный непривилегированный по инвайту возвращается в очередь одобрения (handlers/auth.py)"),
+    # A12-P3-01 закрыт 2026-12-18: последняя строка — заблокированному инвайт отвечает отказом (вердикт blocked).
     # A12-P3-03 закрыт 2026-12-16: ответ InfraSafe — время входа, блокировка по адресу, DOMPurify 3.5.0, лимит /health, no-new-privileges, trash/, HSTS без preload.
     "A12-P3-04": A(pkg="AUD12-EXT", status="no-pr", method="ext-2026-12-16", services="DNS", note="периметр закрыт InfraSafe (служебные ручки access/news-watch → 404, проверено снаружи 2026-12-16); остаток — почтовое имя profk без сертификата (владелец, DNS)"),
     # Аудит #13 (2026-11-25, хосты и периметр). Закрыты: A13-01, A13-07; A13-05 — частично (остаток ведётся).
@@ -424,7 +424,7 @@ ASSIGNMENT: dict[str, dict] = {
     # ISR-01 закрыт 2026-12-09: Retry-After читается и у 503 (общий _retry_after в webhook_sender).
     "ISR-03": A(pkg="ISR", status="deferred", method="ext-2026-12-08", services="frontend, api, bot, edge", note="переезд на uk.<домен> с /uk/ (N-04 InfraSafe); ждём срок от InfraSafe"),
     "ACC-2": A(pkg="ACC-SEC", status="decision", method="audit-acc-2026-12-17", services="api", note="карточка заявки ролям учёта отдаёт description с телефонами; решение — маскировать или не отдавать"),
-    "ACC-3": A(pkg="ACC-SEC", status="actionable", method="audit-acc-2026-12-17", services="api", note="14 изменяющих ручек учёта без WRITE_RATE_LIMIT"),
+    # ACC-3 закрыт 2026-12-18: все изменяющие ручки учёта под WRITE_RATE_LIMIT, гейт test_accounting_rate_limits.
     "ACC-4": A(pkg="ACC-SEC", status="decision", method="audit-acc-2026-12-17", services="accounting-api", note="общий сервисный токен + X-Actor-Id без проверки; принять или HMAC"),
     # A10-INT-15 закрыт 2026-11-05: тест есть: test_registration_applicant.py::test_applicant_privileged_pending_rejected_403.
     # A9-P3-32 закрыт 2026-09-23 (PR #621).
