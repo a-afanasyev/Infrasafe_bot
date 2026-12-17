@@ -7,6 +7,7 @@
 import pytest
 import pytest_asyncio
 
+import uk_management_bot.api.callcenter.llm_budget as llm_budget
 import uk_management_bot.services.group_intake.classifier as classifier_mod
 from uk_management_bot.api.dependencies import get_current_user
 from uk_management_bot.api.main import app
@@ -68,6 +69,10 @@ def _llm(monkeypatch, **fields):
         fake.text = text
         return result
 
+    async def budget_ok():
+        return True
+
+    monkeypatch.setattr(llm_budget, "callcenter_llm_allowed", budget_ok)
     monkeypatch.setattr(classifier_mod, "classify_message", fake)
     return fake
 
@@ -87,6 +92,31 @@ async def test_dispatcher_creates_request_and_reads_directory(dispatcher, olmazo
         **_body(olmazor), "caller_name": "Aziz", "caller_phone": "+998901112233", "acceptance_mode": "manager"})
     assert r.status_code == 201, r.text
     assert r.json()["address_type"] == "building"
+
+
+@pytest.mark.asyncio
+async def test_call_center_request_is_announced_to_infrasafe(dispatcher, db_session, olmazor, monkeypatch):
+    """Заявка из колл-центра ставит request.created в outbox — как все остальные
+    пути создания (`api/requests/service.py`, бот); раньше путь колл-центра
+    коммитил заявку без события, и InfraSafe узнавал о ней только из сверки."""
+    from sqlalchemy import select
+
+    from uk_management_bot.database.models.webhook_outbox import WebhookOutbox
+
+    monkeypatch.setattr(settings, "INFRASAFE_WEBHOOK_ENABLED", True)
+    r = await dispatcher.post("/api/v2/callcenter/requests", json={
+        **_body(olmazor), "caller_name": "Aziz", "caller_phone": "+998901112233", "acceptance_mode": "manager"})
+    assert r.status_code == 201, r.text
+    number = r.json()["request_number"]
+    db_session.expire_all()
+    rows = (await db_session.execute(
+        select(WebhookOutbox).where(WebhookOutbox.event == "request.created"))).scalars().all()
+    mine = [row for row in rows if row.payload["request"]["request_number"] == number]
+    assert len(mine) == 1
+    # A12-10: форма провода стабильна (ключи есть), но текст, адрес и квартира пустые.
+    wire = mine[0].payload["request"]
+    assert (wire["description"], wire["address"], wire["apartment_id"]) == ("", "", None)
+    assert "течёт труба" not in str(mine[0].payload)
 
 
 @pytest.mark.asyncio
@@ -135,6 +165,21 @@ async def test_resident_apartments_for_one_tap_address(dispatcher, olmazor, resi
 async def test_check_is_off_without_ai(dispatcher, olmazor, monkeypatch):
     monkeypatch.setattr(settings, "AI_MANAGER_ENABLED", False)
     assert (await dispatcher.post(CHECK, json=_body(olmazor))).status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_check_skips_model_when_llm_budget_is_exhausted(dispatcher, olmazor, ai_on, monkeypatch):
+    """A12-P3-01: бюджет вызовов модели исчерпан → проверка без ИИ, не ошибка."""
+    fake = _llm(monkeypatch, category="electricity")
+
+    async def budget_spent():
+        return False
+
+    monkeypatch.setattr(llm_budget, "callcenter_llm_allowed", budget_spent)
+    r = await dispatcher.post(CHECK, json=_body(olmazor))
+    assert r.status_code == 200, r.text
+    assert r.json() == {"ai_used": False, "issues": []}
+    assert not hasattr(fake, "text")
 
 
 @pytest.mark.asyncio

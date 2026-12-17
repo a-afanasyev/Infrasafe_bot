@@ -34,9 +34,13 @@ class RequestCheck:
 
 async def check_request(db: AsyncSession, *, description: str, category: str, urgency: str,
                         level: str, address_id: int) -> RequestCheck:
+    from uk_management_bot.api.callcenter import llm_budget
     from uk_management_bot.services.group_intake.classifier import Outcome, classify_message
 
-    result = await classify_message(description)
+    # A12-P3-01: общий бюджет вызовов модели исчерпан → проверка без ИИ.
+    if not await llm_budget.callcenter_llm_allowed():
+        return RequestCheck(ai_used=False)
+    result = await classify_message(description, retry_allowed=llm_budget.callcenter_llm_allowed)
     if result.outcome is Outcome.PROCESSING_ERROR:
         return RequestCheck(ai_used=False)
     if result.outcome is Outcome.NOT_REQUEST:

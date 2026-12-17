@@ -26,6 +26,30 @@ from .shared import ADMIN_CREATE_INVITE_TEXTS
 
 logger = logging.getLogger(__name__)
 
+# Инвайт на эти роли виден суперадминам (как в дашборде — manager_grant.PRIVILEGED_ROLE).
+_SUPERADMIN_NOTIFY_ROLES = frozenset({"manager"})
+
+
+async def _notify_superadmins_manager_invite(callback: CallbackQuery, expiry_hours: int) -> None:
+    """A12-P3-01: инвайт на роль manager из бота виден суперадминам сразу — как в
+    дашборде (`api/shifts/service/manager_grant.py`). Токен не пересылаем.
+    Best-effort: сбой отправки не отменяет уже выпущенный инвайт."""
+    import html
+
+    from uk_management_bot.config.settings import settings
+
+    actor = callback.from_user
+    text = (
+        "⚠️ Через бота выпущен инвайт на роль manager\n"
+        f"Кто выпустил: {html.escape(actor.full_name or '')} (tg {actor.id})\n"
+        f"Срок: {int(expiry_hours)} ч"
+    )
+    for admin_id in settings.ADMIN_USER_IDS or []:
+        try:
+            await callback.bot.send_message(admin_id, text)
+        except Exception as exc:  # noqa: BLE001 — уведомление не должно ломать выпуск инвайта
+            logger.error("Не удалось уведомить суперадмина %s об инвайте manager: %s", admin_id, type(exc).__name__)
+
 
 # ===== ОБРАБОТЧИКИ СОЗДАНИЯ ПРИГЛАШЕНИЙ =====
 
@@ -203,7 +227,9 @@ async def handle_invite_confirmation(callback: CallbackQuery, state: FSMContext,
             hours=expiry_hours
         )
         invite_link = f"https://t.me/{settings.BOT_USERNAME}"
-        
+        if role in _SUPERADMIN_NOTIFY_ROLES:
+            await _notify_superadmins_manager_invite(callback, expiry_hours)
+
         # Формируем текст с токеном
         role_name = get_text(f"roles.{role}", language=lang)
         expiry_text = {

@@ -434,6 +434,10 @@ class Settings:
         )
         # A11-CODE-02: глобальный бюджет LLM-вызовов news-watch (все воркеры API), в минуту.
         self.NEWS_WATCH_LLM_PER_MINUTE = int(os.getenv("NEWS_WATCH_LLM_PER_MINUTE", "20"))
+        # A12-P3-01: общий бюджет вызовов модели колл-центра (подсказка адреса + проверка).
+        self.CALLCENTER_LLM_PER_MINUTE = int(os.getenv("CALLCENTER_LLM_PER_MINUTE", "30"))
+        # A12-P3-01: бюджет вызовов модели ИИ-менеджера (триаж заявок).
+        self.AI_MANAGER_LLM_PER_MINUTE = int(os.getenv("AI_MANAGER_LLM_PER_MINUTE", "30"))
         # Окно DM менеджерам о новостях на одобрение (флуд источника ≠ шторм уведомлений).
         self.NEWS_WATCH_NOTIFY_PER_MINUTE = int(os.getenv("NEWS_WATCH_NOTIFY_PER_MINUTE", "5"))
 

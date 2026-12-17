@@ -41,6 +41,13 @@ class FakeRedis:
     def get(self, key):
         return self.store.get(key)
 
+    def eval(self, script, numkeys, key, window):
+        """Двойник _LLM_INCR_LUA: INCR + TTL, если его нет."""
+        count = self.incr(key)
+        if self.ttl(key) < 0:
+            self.expire(key, int(window))
+        return count
+
     def delete(self, *keys):
         for key in keys:
             self.store.pop(key, None)
@@ -119,3 +126,19 @@ def test_reset_clears_everything(fake):
 def test_status_and_reset_when_redis_down(monkeypatch):
     monkeypatch.setattr(breaker, "_get_client", lambda: BrokenRedis())
     assert breaker.status() is None and breaker.reset() is False
+
+
+# ── A12-P3-01: бюджет вызовов модели ИИ-менеджера ─────────────────────
+
+def test_llm_budget_allows_up_to_limit_per_window(fake, monkeypatch):
+    from uk_management_bot.config.settings import settings
+
+    monkeypatch.setattr(settings, "AI_MANAGER_LLM_PER_MINUTE", 2)
+    assert [breaker.llm_allowed() for _ in range(3)] == [True, True, False]
+    assert fake.ttl("ai:llm") == 60  # окно всегда со сроком
+
+
+def test_llm_budget_redis_down_means_no_model_call(monkeypatch):
+    """Решение владельца 2026-12-17: Redis недоступен → модель не зовём (fail-closed)."""
+    monkeypatch.setattr(breaker, "_get_client", lambda: BrokenRedis())
+    assert breaker.llm_allowed() is False

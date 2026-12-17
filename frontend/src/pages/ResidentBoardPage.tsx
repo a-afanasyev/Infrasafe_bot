@@ -185,12 +185,13 @@ export default function ResidentBoardPage({ configOverride }: ResidentBoardPageP
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                     {colReqs.length === 0 ? (
                       <div style={{ textAlign: 'center', padding: '14px 4px', color: '#cbd5e1', fontSize: '0.85rem' }}>{'—'}</div>
-                    ) : colReqs.map((req) => {
+                    ) : colReqs.map((req, i) => {
                       const catIcon = CATEGORY_ICONS[req.category] ?? '\u{1F4CB}'
                       return (
-                        // FE-037: PublicBoardRequest is anonymized (no id/number),
-                        // so the most stable key available is created_at + category.
-                        <div key={`${req.created_at}-${req.category}`} className="rb-req-row" style={{ padding: '10px 12px', borderRadius: 8, border: '1px solid rgba(0,0,0,0.06)', borderLeft: `3px solid ${step.color}`, transition: 'background 0.15s', cursor: 'default' }}>
+                        // FE-037: PublicBoardRequest is anonymized (no id/number).
+                        // created_at is minute-precision (A12-P3-01), so two
+                        // same-category requests can collide — index disambiguates.
+                        <div key={`${req.created_at}-${req.category}-${i}`} className="rb-req-row" style={{ padding: '10px 12px', borderRadius: 8, border: '1px solid rgba(0,0,0,0.06)', borderLeft: `3px solid ${step.color}`, transition: 'background 0.15s', cursor: 'default' }}>
                           <div style={{ fontSize: '0.84rem', fontWeight: 600, color: '#1a1a1a', lineHeight: 1.3 }}>{catIcon} {tCategory(req.category, t)}</div>
                           <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: '0.72rem', color: '#9ca3af', marginTop: 4 }}>{elapsed(req.created_at, now)}</div>
                         </div>
