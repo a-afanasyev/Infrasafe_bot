@@ -423,7 +423,9 @@ ASSIGNMENT: dict[str, dict] = {
     # Ответ InfraSafe по интеграции 2026-12-08.
     # ISR-01 закрыт 2026-12-09: Retry-After читается и у 503 (общий _retry_after в webhook_sender).
     "ISR-03": A(pkg="ISR", status="deferred", method="ext-2026-12-08", services="frontend, api, bot, edge", note="переезд на uk.<домен> с /uk/ (N-04 InfraSafe); ждём срок от InfraSafe"),
-    "ACC-SEC-01": A(pkg="ACC-SEC", status="actionable", method="review-2026-12-16", services="accounting-api, api, uk_accounting, media-service", note="аудит безопасности сервиса учёта материалов: права ролей, IDOR, фото, удаление, разделение ролей БД"),
+    "ACC-2": A(pkg="ACC-SEC", status="decision", method="audit-acc-2026-12-17", services="api", note="карточка заявки ролям учёта отдаёт description с телефонами; решение — маскировать или не отдавать"),
+    "ACC-3": A(pkg="ACC-SEC", status="actionable", method="audit-acc-2026-12-17", services="api", note="14 изменяющих ручек учёта без WRITE_RATE_LIMIT"),
+    "ACC-4": A(pkg="ACC-SEC", status="decision", method="audit-acc-2026-12-17", services="accounting-api", note="общий сервисный токен + X-Actor-Id без проверки; принять или HMAC"),
     # A10-INT-15 закрыт 2026-11-05: тест есть: test_registration_applicant.py::test_applicant_privileged_pending_rejected_403.
     # A9-P3-32 закрыт 2026-09-23 (PR #621).
     # A9-P3-31 закрыт 2026-09-23 (PR #626).

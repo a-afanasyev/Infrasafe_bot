@@ -705,6 +705,9 @@ async def test_receipt_by_purchase_tells_executor_materials_arrived(client, worl
     await _act_as(db_session, EXECUTOR_ID)
     assert (await _add(client, {"material_id": 5, "qty": "10", "kind": "need"})).status_code == 201
     await _act_as(db_session, 7202)
+    from tests.api.test_accounting_proxy import _own_media
+
+    _own_media(monkeypatch, 7202)  # ACC-SEC-01: скан накладной — своя загрузка учёта
     r = await client.post("/api/v2/accounting/receipts", json={
         "purchase_id": 9, "doc_date": "2026-12-10", "attachment_media_ids": [1],
         "lines": [{"material_id": 5, "qty": "10", "amount": "100"}]})
