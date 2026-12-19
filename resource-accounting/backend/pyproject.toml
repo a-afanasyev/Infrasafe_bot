@@ -27,7 +27,7 @@ dev = [
     "ruff>=0.5",
     # A9-P3-24: mypy-шаг CI-джобы resource-tests (ratchet на число ошибок);
     # пин как у бота (ci.yml, джоба mypy) — счёт зависит от версии mypy.
-    "mypy==1.7.1",
+    "mypy==2.4.1",
 ]
 
 [tool.setuptools.packages.find]
