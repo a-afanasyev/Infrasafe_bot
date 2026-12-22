@@ -222,19 +222,26 @@ jobs:
       # Any NEW vuln in any package fails this job. Bumpable CVEs
       # (cryptography/python-multipart/starlette) were closed in the REG-03
       # dep-bump, so they must NOT reappear here.
+      # GHSA-rr9w-vmjp-9cg9 (pillow <= 13.0.0, medium, 2026-12-22): падение в
+      # ImageMath, исправленной версии ещё нет. ImageMath мы не вызываем — это и
+      # держит шаг ниже. Убрать все четыре --ignore-vuln и этот шаг, как только
+      # выйдет pillow с исправлением. Решение владельца от 2026-12-22 (PR #811).
+      - name: ImageMath is not used (условие исключения GHSA-rr9w-vmjp-9cg9)
+        run: |
+          ! grep -rn --include='*.py' 'ImageMath' .
       - name: Audit runtime dependencies
         run: |
-          pip-audit -r requirements.txt
+          pip-audit -r requirements.txt --ignore-vuln GHSA-rr9w-vmjp-9cg9
 
       # AUD5-PRAC-2: media_service — второй живой прод-сервис со своим
       # requirements.txt, который не сканировал никто. Его пин python-multipart
       # 0.0.20 нёс 6 CVE ровно в парсере загрузок, то есть на горячем пути
       # сервиса; корневой файл бампнули ещё в REG-03, этот остался позади именно
       # потому, что был вне гейта.
-      # Без --ignore-vuln: python-jose (и с ним ecdsa) удалён и здесь, и в корневом
+      # python-jose (и с ним ecdsa) удалён и здесь, и в корневом
       # файле — сервис его нигде не импортирует.
       - name: Audit media_service dependencies
-        run: pip-audit -r media_service/requirements.txt
+        run: pip-audit -r media_service/requirements.txt --ignore-vuln GHSA-rr9w-vmjp-9cg9
 
       # AUD7-ENG-04: payment_control — живой прод-сервис profk (overlay
       # docker-compose.payments.yml) со своим requirements.txt, который до
@@ -248,7 +255,7 @@ jobs:
       # AUD7-ENG-03: resource-api жил на pyproject без lock — аудировать было
       # нечего; теперь hash-locked requirements.txt (uv pip compile pyproject.toml).
       - name: Audit resource-accounting dependencies
-        run: pip-audit -r resource-accounting/backend/requirements.txt
+        run: pip-audit -r resource-accounting/backend/requirements.txt --ignore-vuln GHSA-rr9w-vmjp-9cg9
 
       # news_watcher — юзербот мониторинга отключений (отдельный образ за
       # профилем news-watch): свой hash-lock requirements.txt (uv pip compile).
@@ -426,7 +433,7 @@ jobs:
         run: pip install pip-audit==2.9.0
 
       - name: Audit installed dependencies
-        run: pip-audit
+        run: pip-audit --ignore-vuln GHSA-rr9w-vmjp-9cg9
 
       # AUD7-COR-03: единственные тесты, которым нужен настоящий PostgreSQL —
       # FOR UPDATE на sqlite не компилируется. Ставим ПОСЛЕДНИМ: фикстура
