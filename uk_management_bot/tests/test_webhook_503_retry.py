@@ -281,3 +281,20 @@ def test_partner_limits_and_event_time():
     assert payload["timestamp"] == "2026-12-22T10:15:30.123Z"
     building = payload["building"]
     assert (len(building["name"]), len(building["address"]), len(building["town"])) == (100, 300, 100)
+
+
+@pytest.mark.asyncio
+async def test_backlog_is_sent_below_partner_rate_limit(
+    sqlite_session_factory, webhook_settings, monkeypatch,
+):
+    """Лимит InfraSafe — 60/мин; ожидание в очереди попыток не расходует."""
+    async def fake_post(self, url, **kwargs):  # noqa: ARG001
+        return _FakeResponse(status_code=200)
+
+    monkeypatch.setattr(httpx.AsyncClient, "post", fake_post)
+    ids = [await _seed_pending_record(sqlite_session_factory) for _ in range(20)]
+    await webhook_sender.process_outbox()
+    records = [await _fetch(sqlite_session_factory, i) for i in ids]
+    sent = sum(r.status == "sent" for r in records)
+    assert 0 < sent * 2 * 7 < 60  # два воркера, до 7 циклов в минутном окне
+    assert all(r.attempts == 0 for r in records)

@@ -136,6 +136,7 @@ async def test_slow_receiver_does_not_block_second_worker(pg_factory, monkeypatc
 
     monkeypatch.setattr(webhook_sender, "send_webhook", fake_send)
     monkeypatch.setattr(webhook_sender.settings, "INFRASAFE_OUTBOX_CLAIM_BATCH", 5)
+    monkeypatch.setattr(webhook_sender, "_MAX_PER_CYCLE", 50)
     monkeypatch.setattr(webhook_sender.settings, "INFRASAFE_OUTBOX_CONCURRENCY", 1)
 
     await _seed(pg_factory, 10)
@@ -178,6 +179,7 @@ async def test_two_workers_drain_disjoint_slices(pg_factory, monkeypatch):
 
     monkeypatch.setattr(webhook_sender, "send_webhook", fake_send)
     monkeypatch.setattr(webhook_sender.settings, "INFRASAFE_OUTBOX_CLAIM_BATCH", 5)
+    monkeypatch.setattr(webhook_sender, "_MAX_PER_CYCLE", 50)
 
     await _seed(pg_factory, 30)
 

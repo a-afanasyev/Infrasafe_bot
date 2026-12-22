@@ -25,6 +25,12 @@ logger = logging.getLogger(__name__)
 # минут (контракт 2026-12-22), а её перезапуск может длиться дольше минуты.
 _BACKOFF_DELAYS = [2, 4, 8, 30, 60]
 
+# InfraSafe принимает не больше 60 вебхуков в минуту с площадки (сверх — 429, а он
+# расходует попытки). Цикл раз в 10 с в каждом из двух воркеров uvicorn: в любую
+# минуту попадает не больше 7 циклов × 2 × 4 = 56.
+# ponytail: лимит на процесс; при другом --workers или периоде цикла пересчитать.
+_MAX_PER_CYCLE = 4
+
 # Предел building.name / building.town на стороне InfraSafe: длиннее — ответ 400.
 _PARTNER_NAME_MAX = 100
 
@@ -446,11 +452,9 @@ async def process_outbox() -> None:
         return
 
     max_retries = settings.INFRASAFE_WEBHOOK_MAX_RETRIES
-    batch_size = settings.INFRASAFE_OUTBOX_CLAIM_BATCH
+    batch_size = min(max(1, settings.INFRASAFE_OUTBOX_CLAIM_BATCH), _MAX_PER_CYCLE)
     lease = timedelta(seconds=settings.INFRASAFE_OUTBOX_LEASE_SECONDS)
-    # Паритет пропускной способности со старым LIMIT 50: до 5 claim-батчей
-    # за цикл, каждый — собственный короткий лок.
-    max_batches = max(1, 50 // max(batch_size, 1))
+    max_batches = _MAX_PER_CYCLE // batch_size
 
     total = {"claimed": 0, "sent": 0, "failed": 0, "retried": 0, "stale": 0}
 
