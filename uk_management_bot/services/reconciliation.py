@@ -7,6 +7,7 @@ inventory and re-enqueue anything that appears to be missing in InfraSafe.
 import hashlib
 import logging
 import uuid
+from datetime import datetime, timezone
 
 from sqlalchemy import func, select, text
 
@@ -78,6 +79,7 @@ async def reconcile_buildings() -> dict:
 
         try:
             # 1. UK side: all active buildings (with coords for the replay payload).
+            snapshot_at = datetime.now(timezone.utc)  # до чтения: см. EventIdentity
             uk_stmt = (
                 select(
                     Building.id,
@@ -156,7 +158,7 @@ async def reconcile_buildings() -> dict:
                         "latitude": row.gps_latitude,
                         "longitude": row.gps_longitude,
                     },
-                    EventIdentity(repair_run_id=repair_run_id),
+                    EventIdentity(repair_run_id=repair_run_id, snapshot_at=snapshot_at),
                 )
                 enqueued += 1
 
@@ -226,6 +228,7 @@ async def reconcile_requests() -> dict:
             #    that so the diff is symmetric.
             # is_returned/manager_confirmed нужны для проекции наружу
             # (канон-«Возвращена» → InfraSafe видит «Исполнено» до PR7).
+            snapshot_at = datetime.now(timezone.utc)  # до чтения: см. EventIdentity
             uk_stmt = select(
                 Request.request_number, Request.status,
                 Request.is_returned, Request.manager_confirmed,
@@ -296,6 +299,7 @@ async def reconcile_requests() -> dict:
                 await emit_request_reconcile(
                     db, rn, projected, source="reconcile",
                     repair_run_id=repair_run_id, building_external_id=external_id,
+                    snapshot_at=snapshot_at,
                 )
                 enqueued += 1
 

@@ -45,6 +45,7 @@ async def _outbox_env(db_session_factory, monkeypatch):
     monkeypatch.setattr(webhook_sender.settings, "INFRASAFE_WEBHOOK_URL", "http://infrasafe.test")
     monkeypatch.setattr(webhook_sender.settings, "INFRASAFE_WEBHOOK_SECRET", "test-secret")
     monkeypatch.setattr(webhook_sender.settings, "INFRASAFE_USE_NEXT_SECRET", False)
+    monkeypatch.setattr(webhook_sender.settings, "INFRASAFE_WEBHOOK_MAX_RETRIES", 3)
 
     mock_send = AsyncMock(return_value=(True, "", False, 0))
     monkeypatch.setattr(webhook_sender, "send_webhook", mock_send)

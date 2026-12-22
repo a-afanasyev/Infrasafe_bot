@@ -20,7 +20,13 @@ from uk_management_bot.database.models.webhook_outbox import WebhookOutbox
 
 logger = logging.getLogger(__name__)
 
-_BACKOFF_DELAYS = [2, 4, 8]  # seconds
+# Паузы между попытками, сек. Вместе с INFRASAFE_WEBHOOK_MAX_RETRIES=31 дают окно
+# около 30 минут: оборвавшееся событие InfraSafe принимает заново лишь через 10
+# минут (контракт 2026-12-22), а её перезапуск может длиться дольше минуты.
+_BACKOFF_DELAYS = [2, 4, 8, 30, 60]
+
+# Предел building.name / building.town на стороне InfraSafe: длиннее — ответ 400.
+_PARTNER_NAME_MAX = 100
 
 # ARCH-010: namespace UUIDv5 заморожен НАВСЕГДА и одинаков на всех окружениях
 # (profk/infrasafe/dev/тесты) — ротация сменила бы все будущие event_id и
@@ -49,6 +55,9 @@ class EventIdentity:
     reconcile-ремонта (осознанный opt-out дедупа, §4 спеки)."""
     version: int | None = None
     repair_run_id: str | None = None
+    # Момент, на который сняты данные (сверка): уходит в timestamp события вместо
+    # времени сборки, чтобы снимок не выглядел новее изменения, сделанного после него.
+    snapshot_at: datetime | None = None
 
 
 def _deterministic_event_id(
@@ -98,6 +107,25 @@ def _deterministic_event_id(
     return str(uuid.uuid5(NS_ARCH010, name))
 
 
+def _event_timestamp(identity: "EventIdentity | None" = None) -> str:
+    """Время события: ISO 8601, UTC, миллисекунды. По нему InfraSafe отбрасывает
+    запоздавшие события, поэтому двух изменений за секунду мало различать до секунды."""
+    at = (identity.snapshot_at if identity else None) or datetime.now(timezone.utc)
+    return at.strftime("%Y-%m-%dT%H:%M:%S.") + f"{at.microsecond // 1000:03d}Z"
+
+
+def _delivery_key(claim: dict) -> tuple:
+    """Ключ очереди: события одной заявки или одного здания уходят по порядку."""
+    payload = claim["payload"] if isinstance(claim["payload"], dict) else {}
+    number = (payload.get("request") or {}).get("request_number")
+    if number:
+        return ("request", number)
+    building_id = (payload.get("building") or {}).get("id")
+    if building_id is not None:
+        return ("building", building_id)
+    return ("id", claim["id"])
+
+
 def sign_payload(body: str, secret: str) -> str:
     """Return HMAC-SHA256 signature header: t=<unix>,v1=<hex>."""
     timestamp = str(int(time.time()))
@@ -121,12 +149,12 @@ def build_building_payload(
     payload = {
         "event_id": _deterministic_event_id(event, data["id"], identity),
         "event": event,
-        "timestamp": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "timestamp": _event_timestamp(identity),
         "building": {
             "id": data["id"],
-            "name": data["address"],
+            "name": data["address"][:_PARTNER_NAME_MAX],  # полный адрес — в address
             "address": data["address"],
-            "town": data.get("yard_name", ""),
+            "town": (data.get("yard_name") or "")[:_PARTNER_NAME_MAX],
             "latitude": data.get("latitude"),
             "longitude": data.get("longitude"),
         },
@@ -145,7 +173,7 @@ def build_request_payload(
     payload = {
         "event_id": _deterministic_event_id(event, data["request_number"], identity),
         "event": event,
-        "timestamp": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "timestamp": _event_timestamp(identity),
         "request": {
             "request_number": data["request_number"],
         },
@@ -209,7 +237,7 @@ def _build_outbox_record(
         payload = {
             "event_id": str(uuid.uuid4()),
             "event": event,
-            "timestamp": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "timestamp": _event_timestamp(),
             "data": data,
         }
 
@@ -366,7 +394,7 @@ def _claimable_stmt(now: datetime, lease_cutoff: datetime, batch: int):
                 ),
             ),
         )
-        .order_by(WebhookOutbox.created_at)
+        .order_by(WebhookOutbox.created_at, WebhookOutbox.id)
         .limit(batch)
         .with_for_update(skip_locked=True)
     )
@@ -471,15 +499,14 @@ async def process_outbox() -> None:
                     f"{base_url}{claim['endpoint']}", claim["payload"], secret, client
                 )
 
-        # События одной заявки — строго по очереди (created_at), иначе
-        # «создано» и «в работе» эскалации обгоняют друг друга у партнёра.
-        # Разные заявки — параллельно, как раньше.
-        # ponytail: порядок только внутри батча; упавшее раньше событие уйдёт
-        # ретраем позже следующего — партнёр это переживает (идемпотентен).
+        # События одной заявки или одного здания — строго по очереди (created_at),
+        # иначе «создано» и «в работе» эскалации обгоняют друг друга у партнёра.
+        # Остальные — параллельно.
+        # ponytail: порядок только внутри батча одного процесса; ретрай и второй
+        # воркер могут его нарушить — партнёр отбрасывает запоздавшее по timestamp.
         groups: dict = {}
         for c in claims:
-            number = c["payload"].get("request_number") if isinstance(c["payload"], dict) else None
-            groups.setdefault(("request", number) if number else ("id", c["id"]), []).append(c)
+            groups.setdefault(_delivery_key(c), []).append(c)
         outcomes: dict = {}
 
         async def _deliver_in_order(group: list[dict], client: httpx.AsyncClient) -> None:

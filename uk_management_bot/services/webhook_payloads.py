@@ -7,6 +7,7 @@ emit-log with `source ∈ {api, bot}`; the wire payload stays unchanged
 so existing InfraSafe verifier keeps working.
 """
 import logging
+from datetime import datetime
 
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session
@@ -96,12 +97,13 @@ def build_request_reconcile_payload(
 async def emit_request_reconcile(
     db: AsyncSession, request_number: str, status: str, source: str,
     *, repair_run_id: str, building_external_id: str | None = None,
+    snapshot_at: datetime | None = None,
 ) -> None:
     """Enqueue request.reconcile — repair-only, always carries a repair_run_id
     nonce (see EventIdentity/_REPAIR_ONLY_EVENTS in webhook_sender.py)."""
     await queue_webhook(db, "request.reconcile", REQUEST_WEBHOOK_ENDPOINT,
                         build_request_reconcile_payload(request_number, status, building_external_id),
-                        EventIdentity(repair_run_id=repair_run_id))
+                        EventIdentity(repair_run_id=repair_run_id, snapshot_at=snapshot_at))
     logger.info("webhook_emitted event=request.reconcile request_number=%s status=%s source=%s",
                 request_number, status, source)
 
