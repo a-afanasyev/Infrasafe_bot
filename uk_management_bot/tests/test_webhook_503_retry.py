@@ -298,3 +298,49 @@ async def test_backlog_is_sent_below_partner_rate_limit(
     sent = sum(r.status == "sent" for r in records)
     assert 0 < sent * 2 * 7 < 60  # два воркера, до 7 циклов в минутном окне
     assert all(r.attempts == 0 for r in records)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("header, attempts, low, high", [
+    ("30", 10, 55, 65),        # короче нашей паузы — не сокращает окно
+    ("120", 0, 115, 125),      # длиннее — соблюдается
+    ("9" * 12, 0, 3500, 3605),  # абсурдный — ограничен часом
+])
+async def test_retry_after_only_extends_backoff(
+    sqlite_session_factory, webhook_settings, monkeypatch, header, attempts, low, high,
+):
+    from datetime import datetime, timezone
+
+    monkeypatch.setattr(settings, "INFRASAFE_WEBHOOK_MAX_RETRIES", 31)
+
+    async def fake_post(self, url, **kwargs):  # noqa: ARG001
+        return _FakeResponse(status_code=503, headers={"Retry-After": header})
+
+    monkeypatch.setattr(httpx.AsyncClient, "post", fake_post)
+    rec_id = await _seed_pending_record(sqlite_session_factory)
+    async with sqlite_session_factory() as db:
+        (await db.get(WebhookOutbox, rec_id)).attempts = attempts
+        await db.commit()
+    await webhook_sender.process_outbox()
+    rec = await _fetch(sqlite_session_factory, rec_id)
+    assert rec.status == "pending"
+    delay = (rec.retry_after.replace(tzinfo=timezone.utc) - datetime.now(timezone.utc)).total_seconds()
+    assert low <= delay <= high
+
+
+@pytest.mark.asyncio
+async def test_stuck_retries_do_not_block_new_event(
+    sqlite_session_factory, webhook_settings, monkeypatch,
+):
+    async def fake_post(self, url, **kwargs):  # noqa: ARG001
+        return _FakeResponse(status_code=200)
+
+    monkeypatch.setattr(httpx.AsyncClient, "post", fake_post)
+    stuck = [await _seed_pending_record(sqlite_session_factory) for _ in range(20)]
+    async with sqlite_session_factory() as db:
+        for rec_id in stuck:
+            (await db.get(WebhookOutbox, rec_id)).attempts = 1
+        await db.commit()
+    fresh = await _seed_pending_record(sqlite_session_factory)
+    await webhook_sender.process_outbox()
+    assert (await _fetch(sqlite_session_factory, fresh)).status == "sent"

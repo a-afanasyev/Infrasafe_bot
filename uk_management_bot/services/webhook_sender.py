@@ -25,6 +25,10 @@ logger = logging.getLogger(__name__)
 # минут (контракт 2026-12-22), а её перезапуск может длиться дольше минуты.
 _BACKOFF_DELAYS = [2, 4, 8, 30, 60]
 
+# Потолок Retry-After: абсурдное значение партнёра не должно ни отложить событие
+# на годы, ни уронить финализацию пачки переполнением timedelta.
+_RETRY_AFTER_MAX = 3600
+
 # InfraSafe принимает не больше 60 вебхуков в минуту с площадки (сверх — 429, а он
 # расходует попытки). Цикл раз в 10 с в каждом из двух воркеров uvicorn: в любую
 # минуту попадает не больше 7 циклов × 2 × 4 = 56.
@@ -400,7 +404,9 @@ def _claimable_stmt(now: datetime, lease_cutoff: datetime, batch: int):
                 ),
             ),
         )
-        .order_by(WebhookOutbox.created_at, WebhookOutbox.id)
+        # Сначала те, кого пробовали меньше: иначе при _MAX_PER_CYCLE полсотни
+        # застрявших повторов занимают все места и держат новые события.
+        .order_by(WebhookOutbox.attempts, WebhookOutbox.created_at, WebhookOutbox.id)
         .limit(batch)
         .with_for_update(skip_locked=True)
     )
@@ -470,7 +476,8 @@ async def process_outbox() -> None:
             )).scalars().all()
             if not records:
                 break
-            for r in records:
+            # Внутри пачки — по времени создания: порядок событий одной сущности.
+            for r in sorted(records, key=lambda rec: (rec.created_at, rec.id)):
                 if r.status == "in_flight":
                     logger.warning(
                         "process_outbox: reclaiming stale in_flight "
@@ -581,10 +588,10 @@ async def process_outbox() -> None:
                     values["status"] = "failed"
                 else:
                     values["status"] = "pending"
-                    if retry_after_seconds > 0:
-                        delay = retry_after_seconds
-                    else:
-                        delay = _BACKOFF_DELAYS[min(new_attempts - 1, len(_BACKOFF_DELAYS) - 1)]
+                    # Retry-After только удлиняет паузу: короткий (InfraSafe шлёт и 30)
+                    # иначе сжёг бы попытки вдвое быстрее обещанных 30 минут.
+                    backoff = _BACKOFF_DELAYS[min(new_attempts - 1, len(_BACKOFF_DELAYS) - 1)]
+                    delay = max(min(retry_after_seconds, _RETRY_AFTER_MAX), backoff)
                     values["retry_after"] = datetime.now(timezone.utc) + timedelta(seconds=delay)
 
                 applied = await _finalize(db, claim["id"], claim["token"], values)
