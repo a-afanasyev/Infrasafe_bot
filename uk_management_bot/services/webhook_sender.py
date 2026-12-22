@@ -20,7 +20,23 @@ from uk_management_bot.database.models.webhook_outbox import WebhookOutbox
 
 logger = logging.getLogger(__name__)
 
-_BACKOFF_DELAYS = [2, 4, 8]  # seconds
+# Паузы между попытками, сек. Вместе с INFRASAFE_WEBHOOK_MAX_RETRIES=31 дают окно
+# около 30 минут: оборвавшееся событие InfraSafe принимает заново лишь через 10
+# минут (контракт 2026-12-22), а её перезапуск может длиться дольше минуты.
+_BACKOFF_DELAYS = [2, 4, 8, 30, 60]
+
+# Потолок Retry-After: абсурдное значение партнёра не должно ни отложить событие
+# на годы, ни уронить финализацию пачки переполнением timedelta.
+_RETRY_AFTER_MAX = 3600
+
+# InfraSafe принимает не больше 60 вебхуков в минуту с площадки (сверх — 429, а он
+# расходует попытки). Цикл раз в 10 с в каждом из двух воркеров uvicorn: в любую
+# минуту попадает не больше 7 циклов × 2 × 4 = 56.
+# ponytail: лимит на процесс; при другом --workers или периоде цикла пересчитать.
+_MAX_PER_CYCLE = 4
+
+# Предел building.name / building.town на стороне InfraSafe: длиннее — ответ 400.
+_PARTNER_NAME_MAX = 100
 
 # ARCH-010: namespace UUIDv5 заморожен НАВСЕГДА и одинаков на всех окружениях
 # (profk/infrasafe/dev/тесты) — ротация сменила бы все будущие event_id и
@@ -49,6 +65,9 @@ class EventIdentity:
     reconcile-ремонта (осознанный opt-out дедупа, §4 спеки)."""
     version: int | None = None
     repair_run_id: str | None = None
+    # Момент, на который сняты данные (сверка): уходит в timestamp события вместо
+    # времени сборки, чтобы снимок не выглядел новее изменения, сделанного после него.
+    snapshot_at: datetime | None = None
 
 
 def _deterministic_event_id(
@@ -98,6 +117,25 @@ def _deterministic_event_id(
     return str(uuid.uuid5(NS_ARCH010, name))
 
 
+def _event_timestamp(identity: "EventIdentity | None" = None) -> str:
+    """Время события: ISO 8601, UTC, миллисекунды. По нему InfraSafe отбрасывает
+    запоздавшие события, поэтому двух изменений за секунду мало различать до секунды."""
+    at = (identity.snapshot_at if identity else None) or datetime.now(timezone.utc)
+    return at.strftime("%Y-%m-%dT%H:%M:%S.") + f"{at.microsecond // 1000:03d}Z"
+
+
+def _delivery_key(claim: dict) -> tuple:
+    """Ключ очереди: события одной заявки или одного здания уходят по порядку."""
+    payload = claim["payload"] if isinstance(claim["payload"], dict) else {}
+    number = (payload.get("request") or {}).get("request_number")
+    if number:
+        return ("request", number)
+    building_id = (payload.get("building") or {}).get("id")
+    if building_id is not None:
+        return ("building", building_id)
+    return ("id", claim["id"])
+
+
 def sign_payload(body: str, secret: str) -> str:
     """Return HMAC-SHA256 signature header: t=<unix>,v1=<hex>."""
     timestamp = str(int(time.time()))
@@ -121,12 +159,12 @@ def build_building_payload(
     payload = {
         "event_id": _deterministic_event_id(event, data["id"], identity),
         "event": event,
-        "timestamp": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "timestamp": _event_timestamp(identity),
         "building": {
             "id": data["id"],
-            "name": data["address"],
+            "name": data["address"][:_PARTNER_NAME_MAX],  # полный адрес — в address
             "address": data["address"],
-            "town": data.get("yard_name", ""),
+            "town": (data.get("yard_name") or "")[:_PARTNER_NAME_MAX],
             "latitude": data.get("latitude"),
             "longitude": data.get("longitude"),
         },
@@ -145,7 +183,7 @@ def build_request_payload(
     payload = {
         "event_id": _deterministic_event_id(event, data["request_number"], identity),
         "event": event,
-        "timestamp": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "timestamp": _event_timestamp(identity),
         "request": {
             "request_number": data["request_number"],
         },
@@ -209,7 +247,7 @@ def _build_outbox_record(
         payload = {
             "event_id": str(uuid.uuid4()),
             "event": event,
-            "timestamp": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "timestamp": _event_timestamp(),
             "data": data,
         }
 
@@ -366,7 +404,9 @@ def _claimable_stmt(now: datetime, lease_cutoff: datetime, batch: int):
                 ),
             ),
         )
-        .order_by(WebhookOutbox.created_at)
+        # Сначала те, кого пробовали меньше: иначе при _MAX_PER_CYCLE полсотни
+        # застрявших повторов занимают все места и держат новые события.
+        .order_by(WebhookOutbox.attempts, WebhookOutbox.created_at, WebhookOutbox.id)
         .limit(batch)
         .with_for_update(skip_locked=True)
     )
@@ -418,11 +458,9 @@ async def process_outbox() -> None:
         return
 
     max_retries = settings.INFRASAFE_WEBHOOK_MAX_RETRIES
-    batch_size = settings.INFRASAFE_OUTBOX_CLAIM_BATCH
+    batch_size = min(max(1, settings.INFRASAFE_OUTBOX_CLAIM_BATCH), _MAX_PER_CYCLE)
     lease = timedelta(seconds=settings.INFRASAFE_OUTBOX_LEASE_SECONDS)
-    # Паритет пропускной способности со старым LIMIT 50: до 5 claim-батчей
-    # за цикл, каждый — собственный короткий лок.
-    max_batches = max(1, 50 // max(batch_size, 1))
+    max_batches = _MAX_PER_CYCLE // batch_size
 
     total = {"claimed": 0, "sent": 0, "failed": 0, "retried": 0, "stale": 0}
 
@@ -438,7 +476,8 @@ async def process_outbox() -> None:
             )).scalars().all()
             if not records:
                 break
-            for r in records:
+            # Внутри пачки — по времени создания: порядок событий одной сущности.
+            for r in sorted(records, key=lambda rec: (rec.created_at, rec.id)):
                 if r.status == "in_flight":
                     logger.warning(
                         "process_outbox: reclaiming stale in_flight "
@@ -471,15 +510,14 @@ async def process_outbox() -> None:
                     f"{base_url}{claim['endpoint']}", claim["payload"], secret, client
                 )
 
-        # События одной заявки — строго по очереди (created_at), иначе
-        # «создано» и «в работе» эскалации обгоняют друг друга у партнёра.
-        # Разные заявки — параллельно, как раньше.
-        # ponytail: порядок только внутри батча; упавшее раньше событие уйдёт
-        # ретраем позже следующего — партнёр это переживает (идемпотентен).
+        # События одной заявки или одного здания — строго по очереди (created_at),
+        # иначе «создано» и «в работе» эскалации обгоняют друг друга у партнёра.
+        # Остальные — параллельно.
+        # ponytail: порядок только внутри батча одного процесса; ретрай и второй
+        # воркер могут его нарушить — партнёр отбрасывает запоздавшее по timestamp.
         groups: dict = {}
         for c in claims:
-            number = c["payload"].get("request_number") if isinstance(c["payload"], dict) else None
-            groups.setdefault(("request", number) if number else ("id", c["id"]), []).append(c)
+            groups.setdefault(_delivery_key(c), []).append(c)
         outcomes: dict = {}
 
         async def _deliver_in_order(group: list[dict], client: httpx.AsyncClient) -> None:
@@ -550,10 +588,10 @@ async def process_outbox() -> None:
                     values["status"] = "failed"
                 else:
                     values["status"] = "pending"
-                    if retry_after_seconds > 0:
-                        delay = retry_after_seconds
-                    else:
-                        delay = _BACKOFF_DELAYS[min(new_attempts - 1, len(_BACKOFF_DELAYS) - 1)]
+                    # Retry-After только удлиняет паузу: короткий (InfraSafe шлёт и 30)
+                    # иначе сжёг бы попытки вдвое быстрее обещанных 30 минут.
+                    backoff = _BACKOFF_DELAYS[min(new_attempts - 1, len(_BACKOFF_DELAYS) - 1)]
+                    delay = max(min(retry_after_seconds, _RETRY_AFTER_MAX), backoff)
                     values["retry_after"] = datetime.now(timezone.utc) + timedelta(seconds=delay)
 
                 applied = await _finalize(db, claim["id"], claim["token"], values)

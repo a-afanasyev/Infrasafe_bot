@@ -31,7 +31,7 @@ Prometheus-гейджи (`/metrics`):
 | Метрика | Значение | Алерт |
 |---|---|---|
 | `uk_outbox_pending` | необработанные `pending` | рост без спада → воркер встал |
-| `uk_outbox_oldest_pending_age_seconds` | возраст старейшего `pending` | > 300s → доставка отстаёт |
+| `uk_outbox_oldest_pending_age_seconds` | возраст старейшего `pending` | > 3600s → доставка отстаёт (до 30 минут — штатные повторы) |
 | `uk_outbox_failed_last_24h` | `failed` за 24ч | > 0 → разобрать причину |
 | `uk_outbox_stuck_in_flight` | `in_flight` старше lease | стабильно > 0 → crash-loop воркера (PR-5) |
 

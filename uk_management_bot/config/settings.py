@@ -344,7 +344,7 @@ class Settings:
         self.INFRASAFE_WEBHOOK_SECRET_NEXT = os.getenv("INFRASAFE_WEBHOOK_SECRET_NEXT", "")
         self.INFRASAFE_USE_NEXT_SECRET = os.getenv("INFRASAFE_USE_NEXT_SECRET", "false").lower() == "true"
         self.INFRASAFE_WEBHOOK_TIMEOUT = int(os.getenv("INFRASAFE_WEBHOOK_TIMEOUT", "10"))
-        self.INFRASAFE_WEBHOOK_MAX_RETRIES = int(os.getenv("INFRASAFE_WEBHOOK_MAX_RETRIES", "3"))
+        self.INFRASAFE_WEBHOOK_MAX_RETRIES = int(os.getenv("INFRASAFE_WEBHOOK_MAX_RETRIES", "31"))
         # PR-5 claim/lease-доставка outbox. Инвариант: LEASE >= BATCH × TIMEOUT × 2.
         self.INFRASAFE_OUTBOX_CLAIM_BATCH = int(os.getenv("INFRASAFE_OUTBOX_CLAIM_BATCH", "10"))
         self.INFRASAFE_OUTBOX_CONCURRENCY = int(os.getenv("INFRASAFE_OUTBOX_CONCURRENCY", "5"))
