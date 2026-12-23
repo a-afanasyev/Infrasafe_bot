@@ -37,6 +37,8 @@ logger = logging.getLogger(__name__)
 _MIGRATED_COLUMNS = {
     "publication_locked": "0001_publication_lock.sql",
     "uploaded_by_telegram_id": "0002_uploaded_by_telegram_id.sql",
+    "content_sha256": "0003_content_sha256.sql",
+    "content_phash": "0004_content_phash.sql",
 }
 
 

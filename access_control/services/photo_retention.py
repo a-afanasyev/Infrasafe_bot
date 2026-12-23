@@ -81,7 +81,7 @@ class ExpiredPhotoRow:
         return tuple(ref for ref in (self.plate_ref, self.overview_ref) if ref)
 
 
-def _media_id(ref: str | None) -> int | None:
+def media_id_of(ref: str | None) -> int | None:
     """``media://<int>`` → id; иное (NULL, сырой URL, мусор) → None."""
     if not ref or not ref.startswith(_MEDIA_PREFIX):
         return None
@@ -219,14 +219,14 @@ def retention_pass(
             db, older_than_days=older_than_days, now=now, limit=limit, after_pk=after_pk
         )
         media_refs = sorted(
-            {ref for row in rows for ref in row.refs if _media_id(ref) is not None}
+            {ref for row in rows for ref in row.refs if media_id_of(ref) is not None}
         )
         shared = refs_used_elsewhere(db, media_refs, [row.event_pk for row in rows])
         db.rollback()
     if not rows:
         return RetentionPass(cleared=0, pending=0, last_pk=0)
 
-    to_retire = [_media_id(ref) for ref in media_refs if ref not in shared]
+    to_retire = [media_id_of(ref) for ref in media_refs if ref not in shared]
     outcomes = (
         asyncio.run(retire_media_files(to_retire, client or get_access_media_client()))
         if to_retire
@@ -236,9 +236,9 @@ def retention_pass(
         ref
         for row in rows
         for ref in row.refs
-        if _media_id(ref) is None  # legacy сырой URL: удалять негде
+        if media_id_of(ref) is None  # legacy сырой URL: удалять негде
         or ref in shared  # файл нужен другому событию — у этого только ссылка
-        or outcomes.get(_media_id(ref)) in _CLEARABLE
+        or outcomes.get(media_id_of(ref)) in _CLEARABLE
     }
     with session_factory() as db:
         cleared = clear_photo_refs(db, rows, clearable)

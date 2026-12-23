@@ -18,6 +18,7 @@ from app.models import Meter, ReportingPeriod, normalize_meter_number
 from app.models.readings import MISSING_REASONS
 from app.schemas.readings import ReadingIn
 from app.services.readings import (
+    baseline_value,
     compute_consumption,
     get_previous_accepted_bulk,
     upsert_reading,
@@ -50,11 +51,17 @@ class ImportRow:
 
 
 def _rows_from_csv(content: bytes) -> list[dict]:
-    text = content.decode("utf-8-sig")
+    try:
+        text = content.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        text = content.decode("cp1251")  # Excel на русской Windows; UnicodeDecodeError — тоже ValueError
     sample = text[:2048]
     delimiter = ";" if sample.count(";") > sample.count(",") else ","
     reader = csv.DictReader(io.StringIO(text), delimiter=delimiter)
-    return [{(k or "").strip().lower(): (v or "").strip() for k, v in row.items()} for row in reader]
+    # Лишние колонки DictReader складывает списком под ключ None — отбрасываем.
+    return [
+        {k.strip().lower(): (v or "").strip() for k, v in row.items() if k is not None} for row in reader
+    ]
 
 
 # AUD8-SEC-04: cap 5 МБ на сжатый файл не ограничивает распакованный размер —
@@ -111,6 +118,7 @@ def _rows_from_xlsx(content: bytes) -> list[dict]:
 # CSV на 5 МБ ≈ 100k строк уходил в `IN (...)` на 100k номеров и в commit_token
 # на мегабайты, который затем разбирался повторно на commit.
 MAX_IMPORT_ROWS = 10_000
+MAX_READING = Decimal(10) ** 14  # предел колонки readings.value NUMERIC(18, 4)
 
 
 def parse_file(filename: str, content: bytes) -> list[dict]:
@@ -120,7 +128,10 @@ def parse_file(filename: str, content: bytes) -> list[dict]:
         except ValueError as exc:
             raise bad_request(str(exc))
     elif filename.lower().endswith(".csv"):
-        raw = _rows_from_csv(content)
+        try:
+            raw = _rows_from_csv(content)
+        except (ValueError, csv.Error):
+            raise bad_request("Не удалось прочитать CSV: сохраните файл в кодировке UTF-8")
     else:
         raise bad_request("Поддерживаются только файлы .csv и .xlsx")
     if len(raw) > MAX_IMPORT_ROWS:
@@ -206,8 +217,11 @@ def build_preview(db: Session, tenant_id, month: str, raw_rows: list[dict]) -> l
                 )
         else:
             try:
-                row.parsed_value = Decimal(row.reading_value.replace(",", "."))
-                if row.parsed_value < 0:
+                value = Decimal(row.reading_value.replace(",", "."))
+                if not value.is_finite() or value >= MAX_READING:
+                    raise InvalidOperation
+                row.parsed_value = value
+                if value < 0:
                     row.errors.append("Показание не может быть отрицательным")
             except (InvalidOperation, AttributeError):
                 row.errors.append(f"Не удалось разобрать показание «{row.reading_value}»")
@@ -219,7 +233,7 @@ def build_preview(db: Session, tenant_id, month: str, raw_rows: list[dict]) -> l
 
         if meter is not None and row.parsed_value is not None:
             prev = previous_by_meter.get(meter.id)
-            row.previous_value = prev.value if prev else None
+            row.previous_value = baseline_value(meter, prev)
             if row.previous_value is not None and row.parsed_value < row.previous_value:
                 row.errors.append(
                     f"Показание {row.parsed_value} меньше предыдущего {row.previous_value}"

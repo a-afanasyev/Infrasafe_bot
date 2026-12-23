@@ -1,4 +1,4 @@
-from tests.conftest import make_meter, make_object
+from tests.conftest import make_meter, make_object, make_period
 
 
 def test_meter_create_and_unique_active_number(admin):
@@ -86,6 +86,7 @@ def test_correct_number_keeps_audit(admin):
 def test_replace_meter(admin):
     obj = make_object(admin, "Корпус 3")
     old = make_meter(admin, "EL-OLD-1", obj["id"])
+    make_period(admin, "2026-07")
 
     resp = admin.post(f"/v1/meters/{old['id']}/replace", json={
         "removed_at": "2026-07-01",

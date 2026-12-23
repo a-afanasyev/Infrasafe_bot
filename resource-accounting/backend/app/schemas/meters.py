@@ -40,6 +40,7 @@ class MeterCreate(BaseModel):
     serial_number: str | None = Field(default=None, max_length=100)
     coefficient: Decimal = Field(default=Decimal("1"), gt=0)
     max_digits: int | None = Field(default=None, ge=1, le=18)
+    initial_reading: Decimal | None = Field(default=None, ge=0, max_digits=18, decimal_places=4)
     installed_at: date | None = None
     photo_file_id: str | None = None
     note: str | None = None
@@ -57,6 +58,7 @@ class MeterUpdate(BaseModel):
     serial_number: str | None = None
     coefficient: Decimal | None = Field(default=None, gt=0)
     max_digits: int | None = Field(default=None, ge=1, le=18)
+    initial_reading: Decimal | None = Field(default=None, ge=0, max_digits=18, decimal_places=4)
     installed_at: date | None = None
     photo_file_id: str | None = None
     note: str | None = None
@@ -81,6 +83,7 @@ class MeterOut(ORMModel):
     serial_number: str | None
     coefficient: Decimal
     max_digits: int | None
+    initial_reading: Decimal | None
     installed_at: date | None
     removed_at: date | None
     replaces_meter_id: uuid.UUID | None
@@ -99,6 +102,6 @@ class CorrectNumberIn(BaseModel):
 
 class ReplaceMeterIn(BaseModel):
     removed_at: date
-    final_reading: Decimal | None = Field(default=None, ge=0)
+    final_reading: Decimal | None = Field(default=None, ge=0, max_digits=18, decimal_places=4)
     new_meter: MeterCreate
     reason: str = Field(min_length=3)

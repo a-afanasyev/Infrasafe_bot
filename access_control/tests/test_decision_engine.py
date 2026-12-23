@@ -66,6 +66,21 @@ def test_active_taxi_pass_allowed(pg_db, pilot) -> None:
     assert res.matched_pass_id == pid
 
 
+def test_future_taxi_pass_does_not_hide_current(pg_db, pilot) -> None:
+    """A15-P3-04: пропуск на завтра, созданный позже, не закрывает въезд по действующему."""
+    now = utcnow()
+    current = seed_taxi_pass(pg_db, pilot, normalized="01T150TT")
+    seed_taxi_pass(
+        pg_db,
+        pilot,
+        normalized="01T150TT",
+        valid_from=now + dt.timedelta(days=1),
+        valid_until=now + dt.timedelta(days=2),
+    )
+    res = decide(pg_db, _input(pilot, "01T150TT"))
+    assert (res.decision, res.matched_pass_id) == ("allow", current)
+
+
 def test_expired_taxi_pass_denied(pg_db, pilot) -> None:
     past = utcnow() - dt.timedelta(hours=2)
     seed_taxi_pass(

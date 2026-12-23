@@ -50,3 +50,8 @@ export function formatDate(iso: string | null | undefined, locale = 'ru-RU'): st
   if (Number.isNaN(d.getTime())) return iso;
   return d.toLocaleDateString(locale);
 }
+
+/** Поле ввода числа → значение для API: пусто → null, запятая → точка. */
+export function decimalOrNull(value: string): string | null {
+  return value.trim().replace(',', '.') || null;
+}

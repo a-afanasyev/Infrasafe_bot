@@ -3,7 +3,7 @@
 import uuid
 
 from fastapi import APIRouter, Depends, Request
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.core.audit import write_audit
@@ -40,6 +40,7 @@ from app.services.period_validation import summarize_period
 from app.services.readings import (
     EDITABLE_PERIOD_STATUSES,
     apply_correction,
+    baseline_value,
     get_previous_accepted_bulk,
     upsert_reading,
 )
@@ -126,7 +127,12 @@ def worksheet(
     user: User = Depends(require_roles(*WORKSHEET_READ_ROLES)),
 ):
     period = get_period_or_404(db, user, month)
-    stmt = select(Meter).where(Meter.tenant_id == user.tenant_id, Meter.status == "active")
+    # A15-17: снятый в этом месяце прибор остаётся в ведомости со своим последним расходом.
+    read_here = select(Reading.meter_id).where(Reading.reporting_period_id == period.id)
+    stmt = select(Meter).where(
+        Meter.tenant_id == user.tenant_id,
+        or_(Meter.status == "active", (Meter.status == "decommissioned") & Meter.id.in_(read_here)),
+    )
     if resource_type:
         stmt = stmt.where(Meter.resource_type == resource_type)
     if object_id:
@@ -167,7 +173,8 @@ def worksheet(
                 ],
                 provider_name=meter.provider.name if meter.provider else None,
                 coefficient=meter.coefficient,
-                previous_value=prev.value if prev else None,
+                meter_status=meter.status,
+                previous_value=baseline_value(meter, prev),
                 previous_read_at=prev.read_at if prev else None,
                 reading=ReadingOut.model_validate(reading) if reading else None,
             )
@@ -305,7 +312,16 @@ def close_period(
     db: Session = Depends(get_db),
     user: User = Depends(require_roles(*REVIEWER_ROLES)),
 ):
-    period = _transition(db, request, user, lock_period(db, user.tenant_id, month), "closed")
+    period = lock_period(db, user.tenant_id, month)
+    # A15-P3-04: корректировка после подтверждения могла перевести показание в error.
+    # Проверяем только ошибки: счётчики, заведённые после подтверждения, закрытию не мешают.
+    summary = summarize_period(db, user.tenant_id, period)
+    if period.status == "submitted" and summary.errors:
+        raise conflict(
+            "Период нельзя закрыть: есть показания с ошибками, исправьте их корректировкой",
+            details=[d for d in summary.blocking_details() if d["status"] == "error"],
+        )
+    period = _transition(db, request, user, period, "closed")
     return {"data": PeriodOut.model_validate(period).model_dump(mode="json")}
 
 

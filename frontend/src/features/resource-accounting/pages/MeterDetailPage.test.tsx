@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { http, HttpResponse } from 'msw';
 import { I18nextProvider } from 'react-i18next';
-import { MemoryRouter, Route, Routes } from 'react-router';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { server } from '../../../test/msw/server';
 import { testI18n } from '../../../test/test-utils';
@@ -35,6 +35,10 @@ const ANALYTICS: MeterAnalytics = {
   stats: { avg_3m: 12.5, avg_6m: null, avg_12m: 11, change_abs: 5, change_pct: 50, year_over_year: { previous_year: 9, current: 15, change_pct: 66.7 } },
 };
 
+function Where() {
+  return <span data-testid="where">{useLocation().pathname}</span>;
+}
+
 function renderPage(role: Role = 'resource_admin') {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   return render(
@@ -43,7 +47,7 @@ function renderPage(role: Role = 'resource_admin') {
       <MemoryRouter initialEntries={['/meters/m1']}>
         <ResourceAuthProvider value={{ role, displayName: 'Тест' }}>
           <Routes>
-            <Route path="/meters/:id" element={<MeterDetailPage />} />
+            <Route path="/meters/:id" element={<><Where /><MeterDetailPage /></>} />
             <Route path="/meters" element={<div>РЕЕСТР</div>} />
           </Routes>
         </ResourceAuthProvider>
@@ -162,7 +166,7 @@ describe('MeterDetailPage — действия', () => {
     server.use(
       http.post(`${BASE}/v1/meters/:id/replace`, async ({ request }) => {
         posts.push((await request.json()) as Record<string, unknown>);
-        return HttpResponse.json({ data: { ...METER, id: 'm2', meter_number: 'M-002' } }, { status: 201 });
+        return HttpResponse.json({ data: { old: METER, new: { ...METER, id: 'm2', meter_number: 'M-002' } } });
       }),
     );
     renderPage();
@@ -180,9 +184,13 @@ describe('MeterDetailPage — действия', () => {
 
     await user.type(screen.getByLabelText('Дата снятия *'), '2026-09-18');
     await user.type(screen.getByLabelText('Причина замены *'), 'Поверка');
+    await user.type(screen.getByLabelText('Конечное показание'), '130,5');
+    await user.type(screen.getByLabelText('Начальное показание'), '7');
     await submitReplace();
     await waitFor(() => expect(posts).toHaveLength(1));
-    expect(posts[0]).toMatchObject({ removed_at: '2026-09-18', reason: 'Поверка' });
+    expect(posts[0]).toMatchObject({ removed_at: '2026-09-18', reason: 'Поверка', final_reading: '130.5' });
+    expect(posts[0].new_meter).toMatchObject({ initial_reading: '7' });
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent(/\/m2$/));
     expect((posts[0].new_meter as Record<string, unknown>).meter_number).toBe('M-002');
   });
 });

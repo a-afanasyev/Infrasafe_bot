@@ -79,6 +79,11 @@ def get_previous_accepted_bulk(
     return {r.meter_id: r for r in readings}
 
 
+def baseline_value(meter: Meter, previous: Reading | None) -> Decimal | None:
+    """База расхода: предыдущее принятое показание, а до первого — начальное (A15-20)."""
+    return previous.value if previous else meter.initial_reading
+
+
 def compute_consumption(
     previous: Decimal | None, current: Decimal, coefficient: Decimal, kind: str, max_digits: int | None
 ) -> Decimal:
@@ -168,10 +173,11 @@ def evaluate_value(
         if not (first - timedelta(days=15) <= read_at <= last + timedelta(days=15)):
             errors.append("Дата снятия вне допустимого окна периода")
 
-    if previous_value is not None and value < previous_value and kind == "normal":
+    # A15-P3-04: корректировка ниже базы давала отрицательный расход со статусом ok.
+    if previous_value is not None and value < previous_value and kind in ("normal", "correction"):
         errors.append(
             f"Показание {value} меньше предыдущего {previous_value}; "
-            "укажите причину: rollover, replacement или correction"
+            "укажите причину: rollover или replacement"
         )
 
     if errors:
@@ -192,7 +198,7 @@ def validate_and_fill(db: Session, meter: Meter, period: ReportingPeriod, data: 
     reading.photo_file_id = data.photo_file_id
 
     prev = get_previous_accepted(db, meter.id, period.month)
-    reading.previous_value = prev.value if prev else None
+    reading.previous_value = baseline_value(meter, prev)
 
     if data.value is None:
         if not data.missing_reason:
@@ -290,7 +296,7 @@ def recompute_forward(db: Session, meter: Meter, from_month: str) -> int:
         # бралась из старого месяца (150 вместо 50). Flush на каждом шаге.
         db.flush()
         prev = get_previous_accepted(db, meter.id, period.month)
-        reading.previous_value = prev.value if prev else None
+        reading.previous_value = baseline_value(meter, prev)
         # COR-03: recompute status/anomaly too, not just the number — a new base
         # can turn a previously-ok reading into a decrease/anomaly and vice versa.
         consumption, status, message = evaluate_value(
@@ -326,7 +332,7 @@ def apply_correction(
     reading.value = new_value
     reading.kind = kind
     prev = get_previous_accepted(db, meter.id, period.month)
-    reading.previous_value = prev.value if prev else None
+    reading.previous_value = baseline_value(meter, prev)
     # COR-01: run the correction through the same validation as direct input —
     # an over-capacity or anomalous correction must not be silently accepted as ok.
     consumption, status, message = evaluate_value(

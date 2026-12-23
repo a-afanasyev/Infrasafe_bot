@@ -227,6 +227,31 @@ def test_uploads_happen_without_row_lock(pg_db, pilot) -> None:
     assert refs["overview_photo_url"] == "media://101"
 
 
+def test_reupload_deletes_replaced_photo(pg_db, pilot) -> None:
+    """A15-P3-04: заменённый кадр удаляется сразу — очистка по сроку его не увидит."""
+    _seed_camera_event(
+        pg_db, pilot, event_id="ev-again", plate="01RE000",
+        plate_photo_url="media://55", overview_photo_url="media://56",
+    )
+    # Кадр 57 нужен ещё одному событию — его трогать нельзя.
+    for event_id in ("ev-shared-1", "ev-shared-2"):
+        _seed_camera_event(
+            pg_db, pilot, event_id=event_id, plate="01RE001", plate_photo_url="media://57"
+        )
+    pg_db.commit()
+    fake = FakeMediaClient()
+    client = TestClient(_app_with_media(fake))
+    for event_id in ("ev-again", "ev-shared-1"):
+        resp = _signed_multipart_post(
+            client,
+            pilot.controller_uid,
+            _photos_path(pilot.controller_uid, event_id),
+            files={"plate": ("p.jpg", b"P", "image/jpeg")},
+        )
+        assert resp.status_code == 200, resp.text
+    assert fake.deleted == [55]
+
+
 class _FailSecondUploadMedia(FakeMediaClient):
     async def upload_access_photo(self, kind, ref, file_data, filename, **kw):
         if kind == "overview":

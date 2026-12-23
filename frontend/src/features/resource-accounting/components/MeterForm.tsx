@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { api } from '../api/client';
+import { decimalOrNull, formatNumber } from '../utils/format';
 import type {
   Meter,
   MeterCreatePayload,
@@ -50,6 +51,9 @@ export function MeterForm({
   const [serialNumber, setSerialNumber] = useState(initial?.serial_number ?? '');
   const [coefficient, setCoefficient] = useState(initial?.coefficient ?? '1');
   const [maxDigits, setMaxDigits] = useState(initial?.max_digits?.toString() ?? '');
+  const [initialReading, setInitialReading] = useState(
+    initial?.initial_reading != null ? formatNumber(initial.initial_reading) : '',
+  );
   const [note, setNote] = useState(initial?.note ?? '');
   const [consumers, setConsumers] = useState<ConsumerDraft[]>(
     (initial?.consumers ?? []).map((c) => ({
@@ -90,6 +94,7 @@ export function MeterForm({
       serial_number: serialNumber.trim() || null,
       coefficient: coefficient || '1',
       max_digits: maxDigits ? Number(maxDigits) : null,
+      initial_reading: decimalOrNull(initialReading),
       note: note.trim() || null,
       consumers: consumers
         .filter((c) => c.object_id)
@@ -187,6 +192,14 @@ export function MeterForm({
             inputMode="numeric"
             value={maxDigits}
             onChange={(e) => setMaxDigits(e.target.value.replace(/\D/g, ''))}
+          />
+        </label>
+        <label className="field">
+          <span>{t('resourceAccounting.meterForm.initialReading')}</span>
+          <input
+            inputMode="decimal"
+            value={initialReading}
+            onChange={(e) => setInitialReading(e.target.value)}
           />
         </label>
       </div>

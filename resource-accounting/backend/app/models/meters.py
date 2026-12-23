@@ -62,6 +62,8 @@ class Meter(Base, UUIDPk, Timestamped):
     serial_number: Mapped[str | None] = mapped_column(String(100))
     coefficient: Mapped[Decimal] = mapped_column(Numeric(12, 4), nullable=False, default=Decimal("1"))
     max_digits: Mapped[int | None] = mapped_column(Integer)
+    # База первого расхода (A15-20); None — первое показание считается от нуля.
+    initial_reading: Mapped[Decimal | None] = mapped_column(Numeric(18, 4))
     installed_at: Mapped[date | None] = mapped_column(Date)
     removed_at: Mapped[date | None] = mapped_column(Date)
     replaces_meter_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("meters.id"))
