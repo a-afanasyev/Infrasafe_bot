@@ -311,7 +311,7 @@ Downgrade: `drop_index` + `drop_table`.
     INFRASAFE_WEBHOOK_URL = os.getenv("INFRASAFE_WEBHOOK_URL", "")
     INFRASAFE_WEBHOOK_SECRET = os.getenv("INFRASAFE_WEBHOOK_SECRET", "")
     INFRASAFE_WEBHOOK_TIMEOUT = int(os.getenv("INFRASAFE_WEBHOOK_TIMEOUT", "10"))
-    INFRASAFE_WEBHOOK_MAX_RETRIES = int(os.getenv("INFRASAFE_WEBHOOK_MAX_RETRIES", "3"))
+    INFRASAFE_WEBHOOK_MAX_RETRIES = int(os.getenv("INFRASAFE_WEBHOOK_MAX_RETRIES", "31"))
 ```
 
 **Файл:** `docker-compose.yml` — секция `api.environment` (после `PYTHONUNBUFFERED=1`):
@@ -390,7 +390,7 @@ await db.commit()         # commits both atomically
 **`process_outbox()`** — polling каждые 10 секунд:
 - Выбирает до 50 pending записей где `retry_after IS NULL OR retry_after <= now()`
 - Использует **один `httpx.AsyncClient`** на весь batch (не создаёт per-request)
-- Exponential backoff: 2s, 4s, 8s (через поле `retry_after` в outbox)
+- Паузы: 2, 4, 8, 30, далее по 60 с — окно ~30 минут (через поле `retry_after` в outbox)
 - HTTP 429: `retry_after = now + Retry-After` (заголовок) или `now + 60s`
 
 ### 4.5. Wiring в роутере
@@ -474,7 +474,7 @@ def generate_external_id(uk_building_id: int) -> str:
 
 | Ситуация | Поведение |
 |----------|-----------|
-| InfraSafe недоступен | Retry с exponential backoff (2s, 4s, 8s), макс. 3 попытки |
+| InfraSafe недоступен | Повторы с паузами 2, 4, 8, 30, далее по 60 с, макс. 31 попытка (~30 минут) |
 | HTTP 400 (валидация) | **Permanent failure** — не повторять, логировать |
 | HTTP 401 (подпись) | **Permanent failure** — не повторять, проверить секрет |
 | HTTP 429 (rate limit) | Retry через `Retry-After` заголовок (или 60 секунд) |
@@ -603,7 +603,7 @@ docker exec infrasafe-postgres-1 psql -U postgres -d infrasafe -c \
 | `INFRASAFE_WEBHOOK_URL` | Required | `http://host.docker.internal:3000` | Base URL InfraSafe API |
 | `INFRASAFE_WEBHOOK_SECRET` | Required | `<shared-secret>` | HMAC secret (= `UK_WEBHOOK_SECRET` InfraSafe) |
 | `INFRASAFE_WEBHOOK_TIMEOUT` | Optional | `10` | HTTP timeout (секунды) |
-| `INFRASAFE_WEBHOOK_MAX_RETRIES` | Optional | `3` | Макс. кол-во retry |
+| `INFRASAFE_WEBHOOK_MAX_RETRIES` | Optional | `31` | Макс. кол-во retry |
 
 ### InfraSafe (добавить)
 

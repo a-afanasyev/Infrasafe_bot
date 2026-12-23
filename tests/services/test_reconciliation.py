@@ -493,3 +493,38 @@ async def test_requests_replay_capped_at_replay_cap(_wired_requests):
     assert result["missing"] == 60
     assert result["enqueued"] == reconciliation.REPLAY_CAP == 50
     assert mock_emit.call_count == 50
+
+
+# --- Время снимка: timestamp ремонта — момент ДО чтения данных (контракт 2026-12-22) ---
+
+def _record_read_time(monkeypatch, rows, extra_rows=None):
+    from datetime import datetime, timezone
+    read_at = []
+
+    class _Session(_FakeSession):
+        async def execute(self, *args, **kwargs):
+            read_at.append(datetime.now(timezone.utc))
+            return await super().execute(*args, **kwargs)
+
+    monkeypatch.setattr(reconciliation, "AsyncSessionLocal", lambda: _Session(True, rows, extra_rows))
+    return read_at
+
+
+@pytest.mark.asyncio
+async def test_building_repair_carries_time_before_read(_wired, monkeypatch):
+    _, mock_fetch, mock_queue = _wired
+    mock_fetch.return_value = set()
+    read_at = _record_read_time(monkeypatch, [_building_row(1)])
+    await reconciliation.reconcile_buildings()
+    assert mock_queue.await_args.args[4].snapshot_at <= read_at[0]
+
+
+@pytest.mark.asyncio
+async def test_request_repair_carries_time_before_read(_wired_requests, monkeypatch):
+    _, mock_fetch, mock_emit = _wired_requests
+    mock_fetch.return_value = set()
+    read_at = _record_read_time(
+        monkeypatch, [_request_row("261222-001")], [_bld_row("261222-001", 1)],
+    )
+    await reconciliation.reconcile_requests()
+    assert mock_emit.await_args.kwargs["snapshot_at"] <= read_at[0]
