@@ -365,6 +365,7 @@
     "user": "Foydalanuvchi",
     "profile": "Profil",
     "logout": "Chiqish",
+    "logoutFailed": "Chiqib bo'lmadi. Aloqani tekshirib, qayta urinib ko'ring.",
     "refresh": "Sahifani yangilash",
     "tryAgain": "Qayta urinish",
     "goHome": "Bosh sahifaga",
@@ -3618,7 +3619,11 @@
         "wasteSend": "Qoldiqni suratga olish",
         "wasteSent": "Qoldiq tekshiruvga yuborildi",
         "wasteFailed": "Qoldiqni yuborib bo'lmadi",
-        "wasteState": { "waste_pending": "qoldiq, tekshiruvda", "waste_posted": "qoldiq, hisobdan chiqarildi", "rejected": "qoldiq, rad etildi" },
+        "wasteState": {
+          "waste_pending": "qoldiq, tekshiruvda",
+          "waste_posted": "qoldiq, hisobdan chiqarildi",
+          "rejected": "qoldiq, rad etildi"
+        },
         "posted": "hisobdan chiqarildi",
         "free": "bo'sh {{qty}} {{unit}}",
         "hint": "«Tayyor» bosilganda ombordan hisobdan chiqariladi. Material ro'yxatda bo'lmasa — «ma'lumotnomada yo'q».",
@@ -4935,12 +4940,12 @@
     "tabs": {
       "documents": "Hujjatlar",
       "labels": "Yorliqlar",
-    "inventory": "Inventarizatsiya",
-    "forms": "Bosma shakllar",
+      "inventory": "Inventarizatsiya",
+      "forms": "Bosma shakllar",
       "reports": "Hisobotlar",
       "ledger": "Buxgalteriya",
-    "purchases": "Xaridlar",
-    "waste": "Qoldiqlar",
+      "purchases": "Xaridlar",
+      "waste": "Qoldiqlar",
       "stock": "Ombor",
       "catalog": "Ma'lumotnoma",
       "receipt": "Kirim",
@@ -5108,7 +5113,8 @@
         "storekeeper": "Omborchi",
         "engineer": "Muhandis",
         "commission": "Komissiya a’zosi"
-      }
+      },
+      "inRequests": "Arizalarda"
     },
     "ledger": {
       "from": "Dan",
@@ -5213,8 +5219,8 @@
       "need": "sotib olish kerak"
     },
     "lineState": {
-    "waste_pending": "qoldiq, tekshiruvda",
-    "waste_posted": "qoldiq, hisobdan chiqarildi",
+      "waste_pending": "qoldiq, tekshiruvda",
+      "waste_posted": "qoldiq, hisobdan chiqarildi",
       "draft": "qoralama",
       "posting": "hisobdan chiqarilmoqda",
       "posted": "hisobdan chiqarildi",
@@ -5247,7 +5253,8 @@
         "duplicate_photo": "Bu surat tizimga allaqachon yuklangan — yangi surat oling",
         "media_unavailable": "Suratlar ombori vaqtincha ishlamayapti — keyinroq urinib ko‘ring",
         "attachment_too_large": "Fayl 8 MB dan katta",
-        "unsupported_attachment_type": "JPEG yoki PNG surat kerak"
+        "unsupported_attachment_type": "JPEG yoki PNG surat kerak",
+        "unresolved_lines": "Avval «Tahlil» navbatini yoping: tahlil qilinmagan materiallar bor, aks holda ular ikki marta hisobdan chiqariladi"
       }
     },
     "removeLine": "Qatorni olib tashlash",

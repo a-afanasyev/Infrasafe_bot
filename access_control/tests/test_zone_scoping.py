@@ -17,11 +17,12 @@ import json
 import types
 import uuid
 
+import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import text
 
 from access_control.app.main import create_app
-from access_control.services.resident import _resolve_zone_id
+from access_control.services.resident import ZoneNotResolved, _resolve_zone_id
 from access_control.tests.conftest import PilotFixture, seed_user, utcnow
 from uk_management_bot.api.dependencies import get_current_user
 
@@ -269,4 +270,6 @@ def test_resolve_zone_id_picks_first_when_multiple(pg_db, pilot: PilotFixture) -
 
 
 def test_resolve_zone_id_explicit_priority(pg_db, pilot: PilotFixture) -> None:
-    assert _resolve_zone_id(pg_db, pilot.apartment_id, 777) == 777
+    """Явная зона — только из обслуживающих квартиру (A15-10)."""
+    with pytest.raises(ZoneNotResolved):
+        _resolve_zone_id(pg_db, pilot.apartment_id, 777)

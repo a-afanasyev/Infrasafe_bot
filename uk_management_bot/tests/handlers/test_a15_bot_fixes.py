@@ -141,4 +141,5 @@ async def main():
 asyncio.run(main())
 """
     out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=60)
-    assert out.stdout.split()[-2:] == ["10s", "10s"], out.stderr[-500:]
+    # DEBUG пишет в stdout и сами запросы — считаем только строки ответа.
+    assert out.stdout.splitlines().count("10s") == 2, out.stderr[-500:]

@@ -1,5 +1,8 @@
 import { create } from 'zustand'
 import { persist, createJSONStorage } from 'zustand/middleware'
+import { isAxiosError } from 'axios'
+import { toast } from 'sonner'
+import i18n from '../i18n'
 import { apiClient, publicClient, refreshSessionQuietly } from '../api/client'
 import { resetSessionCache } from '../api/queryClient'
 
@@ -36,7 +39,8 @@ interface AuthState {
   hydrating: boolean
   bootstrap: () => Promise<void>
   login: (access_token?: string) => Promise<void>
-  logout: () => Promise<void>
+  /** false — сервер не завершил сессию: cookie живы, пользователь остаётся в системе. */
+  logout: () => Promise<boolean>
 }
 
 type SetUser = (patch: Partial<AuthState>) => void
@@ -125,13 +129,23 @@ export const useAuthStore = create<AuthState>()(
       },
       logout: async () => {
         // Server clears uk_access / uk_refresh cookies; no body needed.
-        await apiClient.post('/api/v2/auth/logout').catch(() => {})
+        // Сбой нельзя показать как выход: cookie живы, и обновление страницы вернуло бы
+        // сессию следующему за этим компьютером. 401 — сессии уже нет, это выход.
+        try {
+          await publicClient.post('/api/v2/auth/logout')
+        } catch (error: unknown) {
+          if (!isAxiosError(error) || error.response?.status !== 401) {
+            toast.error(i18n.t('common.logoutFailed'))
+            return false
+          }
+        }
         // A9-P2-29: set и clear идут синхронно подряд, до ближайшего рендера.
         // clear() не будит смонтированные observer'ы (удаление из кэша их не
         // рефетчит), а следующий рендер с isAuthenticated=false размонтирует
         // защищённые страницы раньше, чем они успели бы запросить данные снова.
         set({ user: null, isAuthenticated: false })
         resetSessionCache()
+        return true
       },
     }),
     {

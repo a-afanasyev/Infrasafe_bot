@@ -65,14 +65,6 @@ async def webhook_client(db_session_factory):
     app.dependency_overrides.clear()
 
 
-@pytest.fixture(autouse=True)
-def _stub_replay(monkeypatch):
-    """Redis is unavailable in tests — stub the handler's fast-guard."""
-    async def _no_replay(event_id: str) -> bool:
-        return False
-    monkeypatch.setattr("uk_management_bot.services.inbound_alert.is_replay", _no_replay)
-
-
 # ── 401 — signature failures ─────────────────────────────────────────
 
 @pytest.mark.asyncio

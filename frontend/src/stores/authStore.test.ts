@@ -133,10 +133,20 @@ describe('authStore — изоляция кэша QueryClient между пол�
     expect(useAuthStore.getState().isAuthenticated).toBe(false)
   })
 
-  it('logout чистит кэш и при ошибке серверного вызова', async () => {
+  // A15-P3-06: cookie живы — «выход» был бы видимостью, F5 вернул бы сессию.
+  it('сбой сервера: выхода нет, пользователь видит ошибку и остаётся в системе', async () => {
     server.use(http.post('*/api/v2/auth/logout', () => new HttpResponse(null, { status: 500 })))
     queryClient.setQueryData(['residents'], [{ id: 2 }])
-    await useAuthStore.getState().logout()
+    useAuthStore.setState({ user: { id: 1, roles: ['manager'] }, isAuthenticated: true, hydrating: false })
+    expect(await useAuthStore.getState().logout()).toBe(false)
+    expect(useAuthStore.getState().isAuthenticated).toBe(true)
+    expect(queryClient.getQueryCache().getAll()).toHaveLength(1)
+  })
+
+  it('401 при выходе — сессии уже нет: выходим и чистим кэш', async () => {
+    server.use(http.post('*/api/v2/auth/logout', () => new HttpResponse(null, { status: 401 })))
+    queryClient.setQueryData(['residents'], [{ id: 2 }])
+    expect(await useAuthStore.getState().logout()).toBe(true)
     expect(queryClient.getQueryCache().getAll()).toHaveLength(0)
   })
 

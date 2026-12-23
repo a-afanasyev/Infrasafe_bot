@@ -51,7 +51,8 @@ DELETION_REASON = "Обезличен (ПДн удалены)"
 #: с обезличиваемым пользователем (актор, его Telegram ID или цель действия).
 PII_DETAIL_KEYS = frozenset({
     "telegram_id", "target_telegram_id", "username", "first_name", "last_name",
-    "full_name", "name", "phone", "email", "old_phone", "new_phone",
+    "full_name", "old_full_name", "new_full_name", "name", "phone", "email",
+    "old_phone", "new_phone",
 })
 #: Ключи `details`, по которым строка журнала указывает на пользователя-цель.
 TARGET_KEYS = ("target_user_id", "user_id", "resident_id")
@@ -87,32 +88,56 @@ def is_resident_only(user: User) -> bool:
     return set(roles) <= {"applicant"}
 
 
+def _decoded(details: object) -> object:
+    """`details`, записанные через `json.dumps`, читаются из JSON-колонки строкой."""
+    if not isinstance(details, str):
+        return details
+    try:
+        return json.loads(details)
+    except ValueError:
+        return details
+
+
+def _without_pii(value: object) -> object:
+    if isinstance(value, dict):
+        return {k: _without_pii(v) for k, v in value.items() if k not in PII_DETAIL_KEYS}
+    if isinstance(value, list):
+        return [_without_pii(v) for v in value]
+    return value
+
+
 def _scrub_details(details: object) -> tuple[object, bool]:
-    if not isinstance(details, dict):
+    """(details без ПДн в исходном виде — строка остаётся строкой, изменилось ли)."""
+    decoded = _decoded(details)
+    cleaned = _without_pii(decoded)
+    if cleaned == decoded:
         return details, False
-    cleaned = {k: v for k, v in details.items() if k not in PII_DETAIL_KEYS}
-    return cleaned, len(cleaned) != len(details)
+    return (json.dumps(cleaned, ensure_ascii=False) if isinstance(details, str) else cleaned), True
 
 
 def _targets_user(details: object, user_id: int) -> bool:
+    details = _decoded(details)
     if not isinstance(details, dict):
         return False
     return any(str(details.get(k)) == str(user_id) for k in TARGET_KEYS if k in details)
 
 
 def _target_patterns(user_id: int) -> list[str]:
-    """LIKE-шаблоны «ключ цели = user_id» в тексте JSON (json.dumps / jsonb: `"k": v`).
+    """LIKE-шаблоны «ключ цели = user_id» в тексте JSON (json.dumps / jsonb: `"k": v`;
+    у строковых `details` кавычка экранирована: `\\"k\\": v`).
 
     Без привязки к ключу `%28%` для маленьких id захватил бы почти весь журнал.
     Точное совпадение всё равно проверяет `_targets_user`.
     """
-    return [f'%"{key}": {user_id}{end}%' for key in TARGET_KEYS for end in (",", "}")]
+    return [f'%{key}{quote}: {user_id}{end}%'
+            for key in TARGET_KEYS for quote in ('"', '\\"') for end in (",", "}")]
 
 
 async def _scrub_audit(db: AsyncSession, user_id: int, telegram_id: Optional[int]) -> int:
     details_text = cast(AuditLog.details, String)
     conds = [AuditLog.user_id == user_id,
-             *(details_text.like(p) for p in _target_patterns(user_id))]
+             # escape: обратная косая в шаблоне — буквальная (в PostgreSQL она экранирует).
+             *(details_text.like(p, escape="!") for p in _target_patterns(user_id))]
     if telegram_id is not None:
         conds.append(AuditLog.telegram_user_id == telegram_id)
     rows = (await db.execute(select(AuditLog).where(or_(*conds)))).scalars().all()
@@ -129,6 +154,11 @@ async def _scrub_audit(db: AsyncSession, user_id: int, telegram_id: Optional[int
             row.telegram_user_id = None
             touched += 1
     return touched
+
+
+async def rescrub_audit(db: AsyncSession, user_id: int) -> int:
+    """Дочистить журнал уже обезличенного (A15-08): строки без Telegram ID, по внутреннему id."""
+    return await _scrub_audit(db, user_id, None)
 
 
 async def anonymize_user(
