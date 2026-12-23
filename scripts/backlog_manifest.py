@@ -416,7 +416,7 @@ ASSIGNMENT: dict[str, dict] = {
     "A13-08": A(pkg="AUD13-CODE", status="actionable", method="verified-2026-12-22", services="compose, settings", note="секреты сервисам без разделения; мешает общая eager-валидация settings"),
     "A13-09": A(pkg="AUD13-HOST", status="no-pr", method="verified-2026-12-22", services="хосты", note="остаток: копии authorized_keys (profk 1, 105 4) и старые файлы секретов на 105"),
     "A13-12": A(pkg="AUD13-HOST", status="no-pr", method="verified-2026-12-22", services="хосты, стек наблюдения", note="устаревшие образы наблюдения; версии PostgreSQL площадок расходятся"),
-    "A13-13": A(pkg="AUD13-HOST", status="no-pr", method="verified-2026-12-22", services="хосты", note="обновления ждут (profk 7, 105 9), оба хоста просят перезагрузку; auditd не запущен"),
+    "A13-13": A(pkg="AUD13-HOST", status="no-pr", method="verified-2026-12-24", services="хосты", note="profk перезагружен, 105 ждёт перезагрузки владельцем; Docker не обновлён (profk 7 пакетов, 105 9); auditd не запущен"),
     "A13-14": A(pkg="AUD13-HOST", status="no-pr", method="verified-2026-12-22", services="хост 105", note="права на файлы секретов стороннего стека"),
     "A13-15": A(pkg="AUD13-HOST", status="decision", method="owner-decision-2026-12-08", services="прод-БД profk", note="учётка остаётся (решение 2026-12-22); остаток — решение по телефонам в описаниях заявок"),
     # A13-18 закрыт 2026-12-16: номер в теле POST (наша часть) + $remote_addr и журнал без query у InfraSafe (их ответ).
@@ -427,32 +427,9 @@ ASSIGNMENT: dict[str, dict] = {
     # ACC-3 закрыт 2026-12-18: все изменяющие ручки учёта под WRITE_RATE_LIMIT, гейт test_accounting_rate_limits.
     # ACC-4 закрыт 2026-12-22: принятый риск: сервис доступен только из внутренней сети.
     # Аудит #15 (2026-12-22): 19 P2 поштучно, 26 P3 — шестью пакетами, вопросы владельцу — A15-DEC-01.
-    "A15-01": A(pkg="AUD15-BOT", status="actionable", method="audit15-2026-12-22", services="bot", note="Бот: кнопка меню принимается за введённый текст и отменяет заявку"),
-    "A15-02": A(pkg="AUD15-BOT", status="actionable", method="audit15-2026-12-22", services="bot", note="Бот: отмена и «Выполнена» менеджером не уведомляют жителя"),
-    "A15-03": A(pkg="AUD15-BOT", status="actionable", method="audit15-2026-12-22", services="bot", note="Бот: старая кнопка «Завершить» закрывает заявку фотографиями другой заявки"),
-    "A15-04": A(pkg="AUD15-BOT", status="actionable", method="audit15-2026-12-22", services="bot, api", note="Бот: возможна взаимоблокировка event loop между sync- и async-раннером"),
-    "A15-05": A(pkg="AUD15-AI", status="actionable", method="verified-2026-12-22", services="bot, api", note="ИИ-менеджер: аварийная заявка застревает в «Уточнении» без исполнителя и сигнала менеджеру"),
-    "A15-06": A(pkg="AUD15-AI", status="actionable", method="verified-2026-12-22", services="bot, api", note="ИИ-менеджер: словарь аварий срабатывает на обычных словах"),
-    "A15-07": A(pkg="AUD15-NEWS", status="actionable", method="verified-2026-12-22", services="api", note="время без зоны считается UTC, год угадывает модель: на проде неверны все 8 новостей с временем, 2 разосланы"),
-    "A15-08": A(pkg="AUD15-SEC", status="actionable", method="verified-2026-12-22", services="api, bot, БД", note="Обезличивание не очищает часть журнала аудита (хвост A12-03)"),
-    "A15-09": A(pkg="AUD15-SEC", status="actionable", method="verified-2026-12-22", services="api", note="Вебхук InfraSafe (приём): повтор после временной ошибки UK отклоняется как дубль"),
-    "A15-10": A(pkg="AUD15-SEC", status="actionable", method="verified-2026-12-22", services="access-api", note="пропуска жителя: зона, срок, въезды без потолка; шлагбаумов на проде нет — закрыть до ввода первого"),
-    "A15-11": A(pkg="AUD15-ACC", status="actionable", method="verified-2026-12-22", services="api, accounting-api", note="Учёт: инвентаризация повторно списывает обрезки и неразобранные позиции"),
-    "A15-12": A(pkg="AUD15-ACC", status="actionable", method="audit15-2026-12-22", services="frontend", note="Учёт: печатная сличительная ведомость расходится с проведённой"),
-    "A15-13": A(pkg="AUD15-ACC", status="actionable", method="audit15-2026-12-22", services="frontend", note="Учёт: «На утверждение» отправляет закупку без несохранённых правок"),
-    "A15-14": A(pkg="AUD15-ACC", status="actionable", method="audit15-2026-12-22", services="frontend", note="Учёт: ошибка загрузки показывается как «пусто»"),
-    "A15-15": A(pkg="AUD15-CLEAN", status="actionable", method="audit15-2026-12-22", services="api, frontend", note="Уборка: «Вернуть на досъёмку» завершается первым же кадром"),
-    "A15-16": A(pkg="AUD15-CLEAN", status="actionable", method="audit15-2026-12-22", services="api", note="Уборка: заблокированная или уволенная уборщица остаётся ответственной"),
-    "A15-17": A(pkg="AUD15-RES", status="actionable", method="verified-2026-12-22", services="resource-api, frontend", note="Ресурсоучёт: при замене счётчика теряется конечное показание"),
-    "A15-20": A(pkg="AUD15-RES", status="actionable", method="owner-decision-2026-12-22", services="resource-api, frontend", note="начальное показание при постановке счётчика; делать вместе с A15-17"),
-    "A15-18": A(pkg="AUD15-OPS", status="actionable", method="audit15-2026-12-22", services="scripts/deploy-host.sh", note="deploy-host.sh: после упавшей сборки следующая выкатка применяет миграции без дампа"),
     # A15-19 закрыт 2026-12-22 (PR #811): исключение GHSA-rr9w-vmjp-9cg9 в CI; снятие — строкой в A15-P3-05.
-    "A15-P3-01": A(pkg="AUD15-ACC", status="actionable", method="audit15-2026-12-22", services="accounting-api, api, frontend", note="Учёт материалов: низкие находки аудита #15: строк — 4"),
-    "A15-P3-02": A(pkg="AUD15-BOT", status="actionable", method="audit15-2026-12-22", services="bot, api", note="Бот и смены: низкие находки аудита #15: строк — 6"),
-    "A15-P3-03": A(pkg="AUD15-NEWS", status="actionable", method="audit15-2026-12-22", services="bot, api, news-watcher, frontend", note="Аналитика, новости, уборка: низкие находки аудита #15: строк — 6"),
-    "A15-P3-04": A(pkg="AUD15-RES", status="actionable", method="audit15-2026-12-22", services="access-api, resource-api, media-service, frontend", note="Сателлиты: низкие находки аудита #15: строк — 7"),
-    "A15-P3-05": A(pkg="AUD15-OPS", status="actionable", method="audit15-2026-12-22", services="scripts/deploy-host.sh, api, ci", note="Выкатка, фоновые задачи, CI: низкие находки аудита #15: строк — 4"),
-    "A15-P3-06": A(pkg="AUD15-SEC", status="actionable", method="audit15-2026-12-22", services="frontend", note="Неудачный выход из дашборда выглядит успешным: строк — 1"),
+    # A15-01…18, 20, P3-01…04, P3-06 закрыты 2026-12-24 (PR #812).
+    "A15-P3-05": A(pkg="AUD15-OPS", status="actionable", method="verified-2026-12-24", services="ci", note="снять исключение GHSA-rr9w-vmjp-9cg9, когда выйдет исправленный Pillow"),
     # A15-DEC-01 закрыт 2026-12-22: все три решения записаны.
     # A10-INT-15 закрыт 2026-11-05: тест есть: test_registration_applicant.py::test_applicant_privileged_pending_rejected_403.
     # A9-P3-32 закрыт 2026-09-23 (PR #621).
