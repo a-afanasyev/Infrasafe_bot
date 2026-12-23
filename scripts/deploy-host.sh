@@ -47,6 +47,9 @@ SERVER_PATHS='^(uk_management_bot|alembic|access_control|media_service|resource-
 # Сервис учёта материалов («Материалы v2»): выкатывается, только если менялся он сам.
 ACCOUNTING_PATHS='^(accounting_service/|docker-compose\.accounting\.yml$)'
 
+# Сервисы вне сценария: их каталоги меняются в main, а выкатываются отдельным шагом SKILL.
+MANUAL_PATHS='^(media_service|resource-accounting|payment_control|news_watcher)/'
+
 cd "$DIR"
 step() { echo; echo "=== $(date -u +%H:%M:%S) $*"; }
 stop() { echo "STOP: $*"; exit 3; }
@@ -101,13 +104,35 @@ if [ -n "$NEW_MIGRATIONS" ]; then
   command -v age >/dev/null || stop "не установлен age"
 fi
 ENV_BEFORE="$(api_env_names)"
+MANUAL="$(grep -oE "$MANUAL_PATHS" <<< "$CHANGED" | tr -d / | sort -u | tr '\n' ' ' || true)"
 ACCOUNTING_CHANGED=0
 if [ "$FRONTEND_ONLY" = 0 ] && grep -qE "$ACCOUNTING_PATHS" <<< "$CHANGED"; then ACCOUNTING_CHANGED=1; fi
 LABEL="pre-${PREV:0:8}"
 echo "ok: main @ ${PREV:0:8} → ${TARGET:0:8}; схема $DB_VER; файлов: $(echo "$CHANGED" | grep -c .)"
 echo "миграций: $(echo "$NEW_MIGRATIONS" | grep -c . || true); режим: $([ "$FRONTEND_ONLY" = 1 ] && echo frontend || echo полный)"
 if [ "$ACCOUNTING_CHANGED" = 1 ]; then echo "сервис учёта: сборка + accounting-migrate"; fi
+if [ -n "$MANUAL" ]; then echo "ВНИМАНИЕ: менялись, но сценарий их НЕ выкатывает: $MANUAL"; fi
 if [ "$CHECK" = 1 ]; then echo "CHECK_OK"; exit 0; fi
+
+# Сбой до первой миграции: чекаут возвращается на прежний коммит. Иначе HEAD уже новый, и
+# следующая выкатка не увидит миграций между PREV и HEAD — применит их без флага и дампа.
+# Незашифрованный дамп не переживает сценарий при любом исходе.
+CHECKOUT_MOVED=0
+TMP_DUMP=""
+on_exit() {
+  local rc=$?
+  if [ -n "$TMP_DUMP" ]; then rm -f "$TMP_DUMP"; fi
+  if [ "$rc" != 0 ] && [ "$CHECKOUT_MOVED" = 1 ]; then
+    if git reset -q --keep "$PREV"; then
+      echo "СБОЙ до миграций: чекаут возвращён на ${PREV:0:8}, контейнеры не менялись"
+    else
+      echo "СБОЙ до миграций: чекаут НЕ возвращён — вручную: git reset --keep ${PREV:0:8}"
+    fi
+  fi
+  exit "$rc"
+}
+trap on_exit EXIT
+trap 'exit 130' INT TERM HUP
 
 if [ -n "$NEW_MIGRATIONS" ]; then
   step "дамп $DUMP_DBS перед миграцией (age, права 600)"
@@ -115,12 +140,15 @@ if [ -n "$NEW_MIGRATIONS" ]; then
   mkdir -p "$BACKUPS"
   for dump_db in $DUMP_DBS; do
     BASE="$BACKUPS/${dump_db}_${LABEL}_${DB_VER}_$(date -u +%Y%m%dT%H%M%SZ).dump"
+    TMP_DUMP="$BASE.tmp"
     docker exec uk-postgres pg_dump -U uk_admin -Fc "$dump_db" > "$BASE.tmp"
     docker exec -i uk-postgres pg_restore -l < "$BASE.tmp" > /dev/null || stop "дамп $dump_db не читается pg_restore"
     age -r "$AGE_RECIPIENT" -o "$BASE.age" "$BASE.tmp"
     rm -f "$BASE.tmp"
+    TMP_DUMP=""
     echo "дамп: $BASE.age ($(du -h "$BASE.age" | cut -f1))"
   done
+  umask 022  # иначе новые файлы чекаута и образов получили бы права 600
 fi
 step "удаление дампов старше $RETAIN_DAYS дней"
 find "$BACKUPS" -maxdepth 1 -type f -mtime +"$RETAIN_DAYS" -print -delete 2>/dev/null || true
@@ -145,19 +173,22 @@ for c in uk-management-api uk-access-api uk-management-bot uk-frontend uk-group-
 done
 
 step "чекаут → ${TARGET:0:8}"
+CHECKOUT_MOVED=1
 git merge -q --ff-only "$TARGET"
 git log --oneline -1
 
 step "сборка: $BUILD"
 dc build -q $BUILD
+if [ "$ACCOUNTING_CHANGED" = 1 ]; then dc build -q accounting-api accounting-migrate; fi
+if [ "$GROUP_INTAKE" = 1 ]; then dc --profile group-intake build -q group-intake-bot; fi
+CHECKOUT_MOVED=0  # дальше меняются схема и контейнеры: откат — по печатаемой процедуре
 if [ "$FRONTEND_ONLY" = 0 ]; then
   step "migrate"
   dc run --rm --no-deps --name uk-migrate migrate 2>&1 | tail -3
 fi
 if [ "$ACCOUNTING_CHANGED" = 1 ]; then
   # Сервис учёта — до api: api проксирует в него, новая схема нужна раньше клиента.
-  step "сервис учёта: сборка, accounting-migrate, up"
-  dc build -q accounting-api accounting-migrate
+  step "сервис учёта: accounting-migrate, up"
   dc run --rm --no-deps accounting-migrate 2>&1 | tail -3
   dc up -d --no-deps --wait --wait-timeout 120 accounting-api
 fi
@@ -167,7 +198,6 @@ for svc in $SERVICES; do
 done
 if [ "$GROUP_INTAKE" = 1 ]; then
   step "group-intake-bot"
-  dc --profile group-intake build -q group-intake-bot
   dc --profile group-intake up -d --no-deps --wait --wait-timeout 120 group-intake-bot
 fi
 
@@ -178,6 +208,8 @@ echo "схема: $DB_VER → $NEW_VER"
 # Пропавшая переменная api = overlay выпал из набора (платежи, учёт); значения не печатаем.
 LOST_ENV="$(comm -23 <(echo "$ENV_BEFORE") <(api_env_names))"
 [ -z "$LOST_ENV" ] || echo "ВНИМАНИЕ: у api пропали переменные: $(echo $LOST_ENV)"
+
+if [ -n "$MANUAL" ]; then echo "ОСТАЛОСЬ ВРУЧНУЮ (шаги SKILL): $MANUAL"; fi
 
 step "процедура отката (сама не выполняется)"
 echo "  export DEPLOY_UID=\$(id -u) DEPLOY_GID=\$(id -g)"
