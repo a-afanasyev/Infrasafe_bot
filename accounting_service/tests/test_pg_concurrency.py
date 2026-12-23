@@ -113,6 +113,15 @@ def test_reversal_against_posting(client, material):
     assert stock_of(client, material) == ("0" if post.status_code == 200 else "1.000")
 
 
+def test_parallel_deletes_return_stock_once(client, material):
+    """A15-20: два удаления одной выдачи — остаток возвращается один раз."""
+    for _ in range(5):
+        issue_id = client.post("/v1/issues/post", json=body(material)).json()["issues"][0]["issue_id"]
+        call = (f"/v1/issues/{issue_id}/delete", {"json": {"reason": "ошибка ввода"}})
+        assert sorted(r.status_code for r in race(client, call, call)) == [200, 404]
+        assert stock_of(client, material) == "1.000"
+
+
 def test_inventory_start_against_posting(client, material):
     """3.3: списание либо успело до блокировки (и ведомость его видит), либо отказано."""
     start, post = race(client, ("/v1/inventories", {"json": {}}), body(material))

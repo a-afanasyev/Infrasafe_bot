@@ -1,22 +1,22 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import LoadingSpinner from '../../components/shared/LoadingSpinner'
 import EmptyState from '../../components/shared/EmptyState'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { fetchFileAsDataUrl } from '../../api/fileDataUrl'
 import {
-  ACCOUNTING_BASE, fmtNumber, isDecimal, normalizeDecimal, useAccountingWrite, useWasteQueue,
+  ACCOUNTING_BASE, fmtNumber, isDecimal, normalizeDecimal, notLoaded, useAccountingWrite, useWasteQueue,
   type WasteDecision, type WasteRow,
 } from '../../features/accounting/api'
+import { LoadState } from './Loaded'
 
 /** Обрезки мастеров (Р29): по фото — списать в отходы (операция `waste`) или отклонить. */
 export default function WasteTab() {
   const { t } = useTranslation()
   const queue = useWasteQueue()
   const decide = useAccountingWrite<WasteDecision>('post', (b) => `/waste/${b.line_id}`, 'accounting.wasteDecided')
-  if (queue.isLoading) return <LoadingSpinner />
+  if (notLoaded(queue)) return <LoadState queries={[queue]} />
   const rows = queue.data ?? []
   if (!rows.length) return <EmptyState icon="✅" title={t('accounting.wasteEmpty')} />
   return (

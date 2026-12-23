@@ -68,7 +68,7 @@ describe('Закрытие месяца (4.2)', () => {
     expect(screen.queryByRole('button', { name: 'Скачать XLSX' })).toBeNull()
     unmount()
     render(<PeriodsView canEdit />)
-    const input = screen.getByLabelText('Месяц')
+    const input = await screen.findByLabelText('Месяц')
     await user.clear(input)
     await user.type(input, '2026-11')
     await user.click(await screen.findByRole('button', { name: 'Скачать XLSX' }))

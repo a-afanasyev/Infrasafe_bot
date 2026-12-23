@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 from typing import Optional
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import and_, func, or_, select
 
 from uk_management_bot.config.settings import settings
 from uk_management_bot.database.models.request import Request
@@ -145,12 +145,19 @@ async def list_lines(db, request_number: str) -> list[RequestMaterialLine]:
 
 async def held_by_requests(db, exclude_request: Optional[str] = None) -> dict[int, Decimal]:
     """Внесено в незакрытые заявки по материалам: свободный остаток мастера и
-    сличение инвентаризации (И14). Черновик отменённой/закрытой заявки не держит."""
+    сличение инвентаризации (И14). Черновик отменённой/закрытой заявки не держит.
+
+    Обрезок, ждущий решения, уже взят со склада, а в учёте ещё числится (A15-11);
+    списанное сервисом, но не применённое к заявке из учёта уже ушло (A15-21)."""
     query = (select(RequestMaterialLine.material_id, func.sum(RequestMaterialLine.qty))
              .join(Request, Request.request_number == RequestMaterialLine.request_number)
-             .where(RequestMaterialLine.kind == "used",  # потребность остаток не держит
-                    RequestMaterialLine.state.in_(LINE_OPEN_STATES),
+             .outerjoin(MaterialPosting, MaterialPosting.posting_id == RequestMaterialLine.posting_id)
+             .where(or_(and_(RequestMaterialLine.kind == "used",  # потребность остаток не держит
+                             RequestMaterialLine.state.in_(LINE_OPEN_STATES)),
+                        RequestMaterialLine.state == "waste_pending"),
                     RequestMaterialLine.material_id.is_not(None),
+                    or_(MaterialPosting.state.is_(None),
+                        MaterialPosting.state.not_in(("posted_external", "reversing"))),
                     or_(RequestMaterialLine.state != "draft", status_in_clause(EDITABLE_STATUSES)))
              .group_by(RequestMaterialLine.material_id))
     if exclude_request:

@@ -144,6 +144,18 @@ export function accountingError(error: unknown, fallback: string, t?: TFunction)
   return known || safeErrorMessage(error, fallback)
 }
 
+export interface LoadedQuery<T = unknown> {
+  isLoading: boolean
+  isError: boolean
+  error: unknown
+  data?: T
+  refetch: () => unknown
+}
+
+/** Данных ещё нет (загрузка или ошибка). Неудачное фоновое обновление экран не сбрасывает. */
+export const notLoaded = (...queries: LoadedQuery[]): boolean =>
+  queries.some((q) => q.isLoading || (q.isError && q.data === undefined))
+
 /** Ручной артикул: только латиница, цифры и `- . / _`, заглавными — как хранит сервис
  *  (кириллическая «Е» в «ЕL-1» выглядит как латинская и обошла бы уникальность). */
 export const manualSku = (value: string): string => value.toUpperCase().replace(/[^A-Z0-9._/-]/g, '')
@@ -361,6 +373,10 @@ export interface InventoryLine {
   qty_in_requests: string | null
   qty_fact: string | null
 }
+
+/** Расхождение как у сервера: в заявках больше учёта — на полке ожидается 0, не минус. */
+export const inventoryDiff = (line: Pick<InventoryLine, 'qty_book' | 'qty_in_requests'>, fact: string): number =>
+  Number(fact) - Math.max(Number(line.qty_book) - Number(line.qty_in_requests ?? 0), 0)
 
 export interface Inventory {
   id: number

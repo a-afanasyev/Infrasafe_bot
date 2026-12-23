@@ -1,8 +1,9 @@
 import { Fragment, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Input } from '@/components/ui/input'
-import { fmtNumber, useFormReceipts, useInventories, useRequestCard } from '../../features/accounting/api'
+import { fmtNumber, notLoaded, useFormReceipts, useInventories, useRequestCard } from '../../features/accounting/api'
 import { todayInDisplayTz } from '../../utils/timezone'
+import { LoadState } from './Loaded'
 import type { FormKind } from './PrintPage'
 
 const link = 'text-sm text-accent underline'
@@ -51,7 +52,8 @@ export default function FormsTab() {
       </section>
       <section className="flex flex-col gap-2">
         <h2 className="font-semibold text-text-primary">{t('accounting.forms.title.receipt')}</h2>
-        {(receipts.data ?? []).length === 0 && <p className="text-sm text-text-secondary">{t('accounting.ledger.receipts.empty')}</p>}
+        {notLoaded(receipts) ? <LoadState queries={[receipts]} />
+          : (receipts.data ?? []).length === 0 && <p className="text-sm text-text-secondary">{t('accounting.ledger.receipts.empty')}</p>}
         <ul className="flex flex-col gap-1">
           {(receipts.data ?? []).map((r) => (
             <li key={r.doc_id} className="text-sm text-text-primary">
@@ -63,6 +65,7 @@ export default function FormsTab() {
       </section>
       <section className="flex flex-col gap-2">
         <h2 className="font-semibold text-text-primary">{t('accounting.forms.inventories')}</h2>
+        {notLoaded(inventories) && <LoadState queries={[inventories]} />}
         <ul className="flex flex-col gap-1">
           {(inventories.data ?? []).filter((i) => i.status !== 'aborted').map((i) => (
             <li key={i.id} className="flex flex-wrap gap-4 text-sm text-text-primary">

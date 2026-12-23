@@ -9,7 +9,7 @@ import EmptyState from '../../components/shared/EmptyState'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
-  accountingError, fmtNumber, inTwa, isDecimal, normalizeDecimal, uploadAttachment, useAccountingStatus, useAccountingWrite, useCategories, useMaterials,
+  accountingError, fmtNumber, inTwa, isDecimal, normalizeDecimal, notLoaded, uploadAttachment, useAccountingStatus, useAccountingWrite, useCategories, useMaterials,
   manualSku, materialLabel, unitOptions, useAccountingDelete, usePurchases, useStock, useSuppliers, useUnits, type DeletableCatalog,
   type Material,
 } from '../../features/accounting/api'
@@ -24,6 +24,7 @@ import FormsTab from './FormsTab'
 import ReportsTab from './ReportsTab'
 import DocumentsTab from './DocumentsTab'
 import LabelsTab from './LabelsTab'
+import { LoadState } from './Loaded'
 import CatalogEditDialog, { type CatalogEditTarget } from './CatalogEditDialog'
 
 type Tab = 'stock' | 'catalog' | 'receipt' | 'purchases' | 'inventory' | 'unresolved' | 'object' | 'waste' | 'ledger' | 'forms'
@@ -144,7 +145,7 @@ function StockTab() {
   const { t } = useTranslation()
   const stock = useStock(true)
   const materials = useMaterials()
-  if (stock.isLoading || materials.isLoading) return <LoadingSpinner />
+  if (notLoaded(stock, materials)) return <LoadState queries={[stock, materials]} />
   const byId = new Map((materials.data ?? []).map((m) => [m.id, m]))
   const rows = stock.data ?? []
   if (!rows.length) return <EmptyState icon="📦" title={t('accounting.stockEmpty')} />
@@ -271,7 +272,7 @@ function CatalogTab({ canEdit, canDelete, canPhoto }: { canEdit: boolean; canDel
     ? (id: number) => setToDelete({ kind, id, name: rows?.find((r) => r.id === id)?.name ?? '' })
     : undefined
 
-  if (categories.isLoading || materials.isLoading || suppliers.isLoading || units.isLoading) return <LoadingSpinner />
+  if (notLoaded(categories, materials, suppliers, units)) return <LoadState queries={[categories, materials, suppliers, units]} />
   const categoryName = new Map((categories.data ?? []).map((c) => [c.id, c.name]))
   const perCategory = new Map<number, number>()
   for (const m of materials.data ?? []) perCategory.set(m.category_id, (perCategory.get(m.category_id) ?? 0) + 1)
@@ -416,7 +417,7 @@ function ReceiptTab() {
     setLines((all) => all.map((line, i) => (i === index ? { ...line, ...patch } : line)))
   const filled = lines.filter((l) => l.material_id && isDecimal(l.qty, 3) && Number(normalizeDecimal(l.qty)) > 0
     && isDecimal(l.amount, 2))
-  const ready = filled.length > 0 && filled.length === lines.length && mediaIds.length > 0 && !!docDate
+  const ready = !uploading && filled.length > 0 && filled.length === lines.length && mediaIds.length > 0 && !!docDate
 
   const upload = async (files: File[]) => {
     setUploading(true)
@@ -438,9 +439,10 @@ function ReceiptTab() {
     onSuccess: () => { setLines([emptyLine()]); setMediaIds([]); setDocNumber(''); setPurchaseId('') },
   })
 
-  if (materials.isLoading || suppliers.isLoading) return <LoadingSpinner />
+  if (notLoaded(materials, suppliers)) return <LoadState queries={[materials, suppliers]} />
   return (
     <div className="flex flex-col gap-3 max-w-3xl">
+      {purchases.isError && <LoadState queries={[purchases]} />}
       <div className="flex flex-wrap gap-2">
         <select aria-label={t('accounting.purchases.forPurchase')} className="rounded-md border border-border bg-transparent px-2 text-sm"
           value={purchaseId} onChange={(e) => {

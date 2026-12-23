@@ -3,7 +3,8 @@
 Сервис учёта заглушён: подменяется `service_request` в модулях ядра.
 """
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
+from decimal import Decimal
 
 import pytest
 import pytest_asyncio
@@ -585,6 +586,36 @@ async def test_inventory_post_sends_what_requests_hold(client, world, db_session
         "decisions": [{"material_id": 6, "decision": "ignore", "price": None}]})
     abort = await client.post("/api/v2/accounting/inventories/4/abort", json={"reason": "зависла"})
     assert abort.status_code == 403  # снимает блокировку менеджер (Р54)
+
+
+async def test_inventory_counts_pending_waste_once_and_waits_for_unresolved(client, waste_world, db_session, monkeypatch):
+    """A15-11/A15-21: обрезок на проверке — «в заявках», списанное сервисом — уже нет;
+    пока «Разбор» не пуст, инвентаризацию не начать и не провести."""
+    from uk_management_bot.services.request_materials.lines import held_by_requests
+
+    await _act_as(db_session, EXECUTOR_ID)
+    assert (await _waste(client, str(uuid.uuid4()), qty="0.7")).status_code == 201
+    await _add(client, {"material_id": 5, "qty": "3"})
+    assert await held_by_requests(db_session) == {5: Decimal("3.700")}
+    line = (await db_session.execute(select(RequestMaterialLine).where(RequestMaterialLine.kind == "used"))).scalar_one()
+    posting = MaterialPosting(posting_id=str(uuid.uuid4()), request_number=NUMBER, state="prepared",
+                              op_date=date(2026, 12, 10), lines=[], snapshot={}, lines_hash="x", actor_id=EXECUTOR_ID)
+    db_session.add(posting)
+    line.state, line.posting_id = "posting", posting.posting_id
+    await db_session.commit()
+    assert await held_by_requests(db_session) == {5: Decimal("3.700")}
+    posting.state = "posted_external"  # сервис списал — в учётном остатке этого уже нет
+    await db_session.commit()
+    assert await held_by_requests(db_session) == {5: Decimal("0.700")}
+
+    line.state, line.posting_id = "unresolved", None
+    db_session.add(User(id=7300, telegram_id=97300, first_name="Бухгалтер", roles='["material_accountant"]',
+                        active_role="material_accountant", status="approved"))
+    await db_session.commit()
+    await _act_as(db_session, 7300)
+    for path in ("/inventories", "/inventories/4/post"):
+        r = await client.post(f"/api/v2/accounting{path}", json={})
+        assert (r.status_code, r.json()["detail"]) == (409, "unresolved_lines"), r.text
 
 
 async def test_awaiting_stock_closes_after_unlock_with_press_time(client, world, db_session, db_session_factory,

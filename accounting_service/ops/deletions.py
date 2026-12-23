@@ -38,6 +38,13 @@ def _drop_ledger(db: Session, source_type: str, source_ids: list[int]) -> None:
                                              LedgerEntry.source_id.in_(source_ids)))
 
 
+def _still_exists(db: Session, model, row_id: int, message: str) -> None:
+    """После блокировки партий: параллельное такое же удаление уже вернуло остаток (A15-20).
+    `FOR UPDATE` на самом документе нельзя — у рантайм-роли нет UPDATE на `issues`."""
+    if not db.scalar(select(exists().where(model.id == row_id))):
+        raise OpError("not_found", message, 404)
+
+
 #: Документы, которые можно удалить. Излишек/недостача — последствия проведённой
 #: инвентаризации: их правят инвентаризацией, удаление рассогласовало бы ведомость.
 DELETABLE_ISSUES = ("request", "object", "waste")
@@ -65,6 +72,7 @@ def delete_issue(db: Session, actor: Actor, issue_id: int, reason: str) -> None:
     batches = {b.id: b for b in db.execute(
         select(Batch).where(Batch.id.in_(sorted(a.batch_id for a in allocations)))
         .order_by(Batch.material_id, Batch.op_date, Batch.id).with_for_update()).scalars()}
+    _still_exists(db, Issue, issue_id, "списание не найдено")
     for allocation in allocations:
         batches[allocation.batch_id].qty_remaining += allocation.qty
         batches[allocation.batch_id].amount_remaining += allocation.amount
@@ -93,6 +101,7 @@ def delete_receipt(db: Session, actor: Actor, doc_id: int, reason: str) -> None:
         raise OpError("receipt_reversed", "сторнированный приход и само сторно не удаляются", 409)
     batches = list(db.execute(select(Batch).where(Batch.receipt_doc_id == doc_id)
                               .order_by(Batch.material_id, Batch.op_date, Batch.id).with_for_update()).scalars())
+    _still_exists(db, ReceiptDoc, doc_id, "приход не найден")
     batch_ids = [b.id for b in batches]
     touched = batch_ids and db.scalar(select(exists().where(IssueAllocation.batch_id.in_(batch_ids))))
     if touched or any(b.qty_remaining != b.qty for b in batches):

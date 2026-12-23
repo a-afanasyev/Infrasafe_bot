@@ -48,6 +48,17 @@ describe('Учётная панель', () => {
     expect(screen.getAllByText('4 500')).toHaveLength(2) // строка и итог
   })
 
+  it('ошибка сервера — не «Склад пуст»: текст и «Повторить» (A15-14)', async () => {
+    mock()
+    server.use(http.get('*/api/v2/accounting/stock', () => HttpResponse.json({ detail: 'x' }, { status: 503 })))
+    render(<AccountingPage />)
+    expect(await screen.findByRole('alert', {}, { timeout: 5000 })).toBeInTheDocument()
+    expect(screen.queryByText('Склад пуст')).toBeNull()
+    mock()
+    await userEvent.click(screen.getByRole('button', { name: 'Повторить' }))
+    expect(await screen.findByText('30 м')).toBeInTheDocument()
+  })
+
   it('кладовщик проводит приход с фото накладной', async () => {
     as('storekeeper')
     const receipts = mock()

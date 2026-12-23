@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { render, screen, waitFor } from '../../test/test-utils'
 import { server } from '../../test/msw/server'
+import ru from '../../i18n/locales/ru.json'
 import PurchasesTab from './PurchasesTab'
 
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }))
@@ -52,6 +53,31 @@ describe('Закупки (3.2)', () => {
       { material_id: 5, qty: '0.3', source_kind: 'request', source_ref: '261210-001' },
     ] }))
     expect(screen.queryByRole('button', { name: 'Утвердить' })).toBeNull()
+  })
+
+  it('«На утверждение» сначала сохраняет введённое; не сохранилось — не отправляет (A15-13)', async () => {
+    const calls = mock()
+    let refuse = true
+    server.use(
+      http.get('*/api/v2/accounting/purchases', () => HttpResponse.json([{ ...PENDING, status: 'draft' }])),
+      http.put('*/api/v2/accounting/purchases/9', async ({ request }) => {
+        calls.push({ url: 'PUT', body: await request.json() })
+        return refuse ? HttpResponse.json({ detail: 'x' }, { status: 409 }) : HttpResponse.json(PENDING)
+      }),
+    )
+    const user = userEvent.setup()
+    render(<PurchasesTab canManage canApprove={false} />)
+    const price = await screen.findByLabelText(ru.accounting.purchases.price)
+    await user.clear(price)
+    await user.type(price, '9000')
+    const submit = screen.getByRole('button', { name: ru.accounting.purchases.submit })
+    await user.click(submit)
+    await waitFor(() => expect(calls).toHaveLength(1))
+    refuse = false
+    await waitFor(() => expect(submit).toBeEnabled())
+    await user.click(submit)
+    await waitFor(() => expect(calls.map((c) => c.url)).toEqual(['PUT', 'PUT', '/api/v2/accounting/purchases/9/submit']))
+    expect(calls[1].body).toMatchObject({ lines: [{ price: '9000' }] })
   })
 
   it('менеджер: утвердить или вернуть с причиной', async () => {

@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Input } from '@/components/ui/input'
-import LoadingSpinner from '../../components/shared/LoadingSpinner'
-import { fmtNumber, useConsumption, useTurnover, type ConsumptionGroup } from '../../features/accounting/api'
+import { fmtNumber, notLoaded, useConsumption, useTurnover, type ConsumptionGroup } from '../../features/accounting/api'
 import { todayInDisplayTz } from '../../utils/timezone'
+import { LoadState } from './Loaded'
 import SignalsSection from './SignalsSection'
 
 const GROUPS: ConsumptionGroup[] = ['object', 'executor', 'category', 'doc_type']
@@ -31,7 +31,7 @@ export default function ReportsTab() {
       </div>
       <section className="flex flex-col gap-2 overflow-x-auto">
         <h2 className="font-semibold text-text-primary">{t('accounting.reports.turnover')}</h2>
-        {turnover.isLoading ? <LoadingSpinner /> : (turnover.data ?? []).length === 0
+        {notLoaded(turnover) ? <LoadState queries={[turnover]} /> : (turnover.data ?? []).length === 0
           ? <p className="text-sm text-text-secondary">{t('accounting.reports.empty')}</p>
           : (
             <table className="text-sm text-text-primary">
@@ -67,7 +67,7 @@ export default function ReportsTab() {
             {GROUPS.map((g) => <option key={g} value={g}>{t(`accounting.reports.groups.${g}`)}</option>)}
           </select>
         </div>
-        {consumption.isLoading ? <LoadingSpinner /> : (consumption.data ?? []).length === 0
+        {notLoaded(consumption) ? <LoadState queries={[consumption]} /> : (consumption.data ?? []).length === 0
           ? <p className="text-sm text-text-secondary">{t('accounting.reports.empty')}</p>
           : (
             <table className="max-w-2xl text-sm text-text-primary">

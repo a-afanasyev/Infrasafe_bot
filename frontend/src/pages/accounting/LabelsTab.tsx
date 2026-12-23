@@ -2,8 +2,8 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import LoadingSpinner from '../../components/shared/LoadingSpinner'
-import { useMaterials } from '../../features/accounting/api'
+import { notLoaded, useMaterials } from '../../features/accounting/api'
+import { LoadState } from './Loaded'
 import { MAX_COPIES, serializeItems } from '../../features/accounting/labels'
 
 const cell = 'px-3 py-2 text-sm text-text-primary'
@@ -15,7 +15,7 @@ export default function LabelsTab() {
   const materials = useMaterials()
   const [counts, setCounts] = useState<Record<number, number>>({})
   const [search, setSearch] = useState('')
-  if (materials.isLoading) return <LoadingSpinner />
+  if (notLoaded(materials)) return <LoadState queries={[materials]} />
   const query = search.trim().toLowerCase()
   const rows = (materials.data ?? []).filter((m) => m.is_active)
     .filter((m) => !query || m.name.toLowerCase().includes(query) || (m.sku ?? '').toLowerCase().includes(query))
