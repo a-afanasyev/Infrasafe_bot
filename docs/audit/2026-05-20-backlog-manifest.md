@@ -19,16 +19,16 @@
 ## Агрегаты
 
 - пунктов всего (с Priority): **689**
-- закрыто маркером: **640**
-- открыто маркером: **49**
+- закрыто маркером: **641**
+- открыто маркером: **48**
 
-  - `actionable` — **28**
+  - `actionable` — **27**
   - `decision` — **2**
   - `calendar` — **1**
   - `no-pr` — **13**
   - `deferred` — **5**
 
-Из них actionable по приоритету: P2=18, P3=10.
+Из них actionable по приоритету: P2=17, P3=10.
 
 Значения `status`:
 
@@ -89,13 +89,12 @@
 | `A15-07` | P2 | actionable | verified-2026-12-22 | AUD15-NEWS | — | api | — | время без зоны считается UTC, год угадывает модель: на проде неверны все 8 новостей с временем, 2 разосланы |
 | `A15-P3-03` | P3 | actionable | audit15-2026-12-22 | AUD15-NEWS | — | bot, api, news-watcher, frontend | — | Аналитика, новости, уборка: низкие находки аудита #15: строк — 6 |
 | `A15-18` | P2 | actionable | audit15-2026-12-22 | AUD15-OPS | — | scripts/deploy-host.sh | — | deploy-host.sh: после упавшей сборки следующая выкатка применяет миграции без дампа |
-| `A15-19` | P2 | actionable | audit15-2026-12-22 | AUD15-OPS | — | ci | — | CI: pip-audit падает на Pillow CVE-2026-137940 без исправленной версии |
-| `A15-P3-05` | P3 | actionable | audit15-2026-12-22 | AUD15-OPS | — | scripts/deploy-host.sh, api | — | Выкатка и фоновые задачи: низкие находки аудита #15: строк — 3 |
+| `A15-P3-05` | P3 | actionable | audit15-2026-12-22 | AUD15-OPS | — | scripts/deploy-host.sh, api, ci | — | Выкатка, фоновые задачи, CI: низкие находки аудита #15: строк — 4 |
 | `A15-17` | P2 | actionable | verified-2026-12-22 | AUD15-RES | — | resource-api, frontend | — | Ресурсоучёт: при замене счётчика теряется конечное показание |
 | `A15-20` | P3 | actionable | owner-decision-2026-12-22 | AUD15-RES | — | resource-api, frontend | — | начальное показание при постановке счётчика; делать вместе с A15-17 |
 | `A15-P3-04` | P3 | actionable | audit15-2026-12-22 | AUD15-RES | — | access-api, resource-api, media-service, frontend | — | Сателлиты: низкие находки аудита #15: строк — 7 |
 | `A15-08` | P2 | actionable | verified-2026-12-22 | AUD15-SEC | — | api, bot, БД | — | Обезличивание не очищает часть журнала аудита (хвост A12-03) |
-| `A15-09` | P2 | actionable | verified-2026-12-22 | AUD15-SEC | — | api | — | Вебхук InfraSafe: повтор после временной ошибки UK отклоняется как дубль |
+| `A15-09` | P2 | actionable | verified-2026-12-22 | AUD15-SEC | — | api | — | Вебхук InfraSafe (приём): повтор после временной ошибки UK отклоняется как дубль |
 | `A15-10` | P3 | actionable | verified-2026-12-22 | AUD15-SEC | — | access-api | — | пропуска жителя: зона, срок, въезды без потолка; шлагбаумов на проде нет — закрыть до ввода первого |
 | `A15-P3-06` | P3 | actionable | audit15-2026-12-22 | AUD15-SEC | — | frontend | — | Неудачный выход из дашборда выглядит успешным: строк — 1 |
 | `ISR-03` | P3 | actionable | verified-2026-12-22 | ISR | — | frontend, api, bot, edge | — | поддомены uk.* уже отвечают на обеих площадках; осталась наша часть (FRONTEND_URL, Login Widget, кнопки бота, Origin) и дата с InfraSafe |

@@ -435,7 +435,7 @@ ASSIGNMENT: dict[str, dict] = {
     "A15-06": A(pkg="AUD15-AI", status="actionable", method="verified-2026-12-22", services="bot, api", note="ИИ-менеджер: словарь аварий срабатывает на обычных словах"),
     "A15-07": A(pkg="AUD15-NEWS", status="actionable", method="verified-2026-12-22", services="api", note="время без зоны считается UTC, год угадывает модель: на проде неверны все 8 новостей с временем, 2 разосланы"),
     "A15-08": A(pkg="AUD15-SEC", status="actionable", method="verified-2026-12-22", services="api, bot, БД", note="Обезличивание не очищает часть журнала аудита (хвост A12-03)"),
-    "A15-09": A(pkg="AUD15-SEC", status="actionable", method="verified-2026-12-22", services="api", note="Вебхук InfraSafe: повтор после временной ошибки UK отклоняется как дубль"),
+    "A15-09": A(pkg="AUD15-SEC", status="actionable", method="verified-2026-12-22", services="api", note="Вебхук InfraSafe (приём): повтор после временной ошибки UK отклоняется как дубль"),
     "A15-10": A(pkg="AUD15-SEC", status="actionable", method="verified-2026-12-22", services="access-api", note="пропуска жителя: зона, срок, въезды без потолка; шлагбаумов на проде нет — закрыть до ввода первого"),
     "A15-11": A(pkg="AUD15-ACC", status="actionable", method="verified-2026-12-22", services="api, accounting-api", note="Учёт: инвентаризация повторно списывает обрезки и неразобранные позиции"),
     "A15-12": A(pkg="AUD15-ACC", status="actionable", method="audit15-2026-12-22", services="frontend", note="Учёт: печатная сличительная ведомость расходится с проведённой"),
@@ -446,12 +446,12 @@ ASSIGNMENT: dict[str, dict] = {
     "A15-17": A(pkg="AUD15-RES", status="actionable", method="verified-2026-12-22", services="resource-api, frontend", note="Ресурсоучёт: при замене счётчика теряется конечное показание"),
     "A15-20": A(pkg="AUD15-RES", status="actionable", method="owner-decision-2026-12-22", services="resource-api, frontend", note="начальное показание при постановке счётчика; делать вместе с A15-17"),
     "A15-18": A(pkg="AUD15-OPS", status="actionable", method="audit15-2026-12-22", services="scripts/deploy-host.sh", note="deploy-host.sh: после упавшей сборки следующая выкатка применяет миграции без дампа"),
-    "A15-19": A(pkg="AUD15-OPS", status="actionable", method="audit15-2026-12-22", services="ci", note="CI: pip-audit падает на Pillow CVE-2026-137940 без исправленной версии"),
+    # A15-19 закрыт 2026-12-22 (PR #811): исключение GHSA-rr9w-vmjp-9cg9 в CI; снятие — строкой в A15-P3-05.
     "A15-P3-01": A(pkg="AUD15-ACC", status="actionable", method="audit15-2026-12-22", services="accounting-api, api, frontend", note="Учёт материалов: низкие находки аудита #15: строк — 4"),
     "A15-P3-02": A(pkg="AUD15-BOT", status="actionable", method="audit15-2026-12-22", services="bot, api", note="Бот и смены: низкие находки аудита #15: строк — 6"),
     "A15-P3-03": A(pkg="AUD15-NEWS", status="actionable", method="audit15-2026-12-22", services="bot, api, news-watcher, frontend", note="Аналитика, новости, уборка: низкие находки аудита #15: строк — 6"),
     "A15-P3-04": A(pkg="AUD15-RES", status="actionable", method="audit15-2026-12-22", services="access-api, resource-api, media-service, frontend", note="Сателлиты: низкие находки аудита #15: строк — 7"),
-    "A15-P3-05": A(pkg="AUD15-OPS", status="actionable", method="audit15-2026-12-22", services="scripts/deploy-host.sh, api", note="Выкатка и фоновые задачи: низкие находки аудита #15: строк — 3"),
+    "A15-P3-05": A(pkg="AUD15-OPS", status="actionable", method="audit15-2026-12-22", services="scripts/deploy-host.sh, api, ci", note="Выкатка, фоновые задачи, CI: низкие находки аудита #15: строк — 4"),
     "A15-P3-06": A(pkg="AUD15-SEC", status="actionable", method="audit15-2026-12-22", services="frontend", note="Неудачный выход из дашборда выглядит успешным: строк — 1"),
     # A15-DEC-01 закрыт 2026-12-22: все три решения записаны.
     # A10-INT-15 закрыт 2026-11-05: тест есть: test_registration_applicant.py::test_applicant_privileged_pending_rejected_403.
