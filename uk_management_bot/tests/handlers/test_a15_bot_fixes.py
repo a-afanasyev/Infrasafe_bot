@@ -27,7 +27,7 @@ def _state(**data):
 
 @pytest.fixture()
 def notified(monkeypatch):
-    """Раннер и обе отправки — заглушки; возвращает (dispatch, channel, поток раннера)."""
+    """Раннер, сборка и обе отправки — заглушки; возвращает (dispatch, channel, поток раннера)."""
     outcome = SimpleNamespace(old_status="Новая", public_status="Отменена", post_commit_intents=("i",))
     seen = SimpleNamespace(dispatch=AsyncMock(), channel=AsyncMock(), thread=None, outcome=outcome)
 
@@ -37,8 +37,14 @@ def notified(monkeypatch):
 
     monkeypatch.setattr("uk_management_bot.services.workflow_runner.run_command_sync", run)
     base = "uk_management_bot.services.workflow_notifications."
-    monkeypatch.setattr(base + "dispatch_notify_intents_sync", seen.dispatch)
-    monkeypatch.setattr(base + "notify_channel_status_changed", seen.channel)
+    monkeypatch.setattr(base + "send_notify_messages", seen.dispatch)
+    monkeypatch.setattr(base + "send_channel_status_text", seen.channel)
+    # Модуль сессий в наборе — заглушка conftest в sys.modules: путём-строкой её не найти.
+    monkeypatch.setattr(sys.modules["uk_management_bot.database.session"], "run_db",
+                        AsyncMock(side_effect=lambda unit: unit("сессия")), raising=False)
+    monkeypatch.setattr(
+        "uk_management_bot.handlers.request_acceptance._collect_status_change_notifications",
+        lambda s, number, out, status: ([(s, number, out.post_commit_intents)], status))
     monkeypatch.setattr(actions, "can", lambda *a, **k: True, raising=False)
     monkeypatch.setattr(actions, "has_admin_access", lambda *a, **k: True, raising=False)
     return seen
@@ -55,8 +61,8 @@ async def test_reject_by_bot_notifies_like_api(notified):
         await actions.handle_cancel_reason_text(
             message, _state(deny_request_number=NUMBER), db,
             roles=["manager"], active_role="manager", user=user)
-    notified.dispatch.assert_awaited_once_with(db, NUMBER, ("i",), bot=message.bot)
-    notified.channel.assert_awaited_once()
+    notified.dispatch.assert_awaited_once_with(message.bot, [("сессия", NUMBER, ("i",))])
+    notified.channel.assert_awaited_once_with(message.bot, "Отменена", NUMBER)
     assert notified.thread is not threading.main_thread(), "раннер обязан идти в потоке (A15-04)"
 
 
@@ -69,7 +75,7 @@ async def test_complete_by_bot_notifies_like_api(notified):
     await actions.handle_complete_request(
         callback, db, roles=["manager"], active_role="manager",
         user=SimpleNamespace(id=5, roles='["manager"]', telegram_id=1))
-    notified.dispatch.assert_awaited_once_with(db, NUMBER, ("i",), bot=callback.bot)
+    notified.dispatch.assert_awaited_once_with(callback.bot, [("сессия", NUMBER, ("i",))])
 
 
 @pytest.mark.asyncio
@@ -85,7 +91,7 @@ async def test_finish_button_of_other_request_is_refused():
     callback.answer.assert_awaited_once_with(
         get_text("requests.completion_button_stale", language="ru"), show_alert=True)
     run.assert_not_called()
-    service.assert_not_called()
+    service.return_value.get_request_by_number.assert_not_called()
     state.clear.assert_not_awaited()
 
 

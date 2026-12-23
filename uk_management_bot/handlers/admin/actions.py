@@ -301,18 +301,19 @@ async def handle_purchase_request(callback: CallbackQuery, state: FSMContext, db
         await callback.answer(get_text("admin.handlers.error_occurred", language=lang), show_alert=True)
 
 
-async def _notify_status_change(bot, db: Session, request_number: str, outcome) -> None:
-    """Post-commit как у API: жителю и исполнителю — по матрице интентов, в канал — хелпером.
+async def _notify_status_change(bot, request_number: str, outcome) -> None:
+    """Post-commit как у API: жителю и исполнителю — по матрице интентов, плюс канал.
 
     Переход уже закоммичен: сбой уведомления только логируется."""
+    from uk_management_bot.database.session import run_db
+    from uk_management_bot.handlers.request_acceptance import _collect_status_change_notifications
     from uk_management_bot.services.workflow_notifications import (
-        dispatch_notify_intents_sync, notify_channel_status_changed)
+        send_channel_status_text, send_notify_messages)
     try:
-        db.expire_all()  # раннер писал в своей сессии
-        await dispatch_notify_intents_sync(db, request_number, outcome.post_commit_intents, bot=bot)
-        request = AdminHandlerService(db).get_request_by_number(request_number)
-        if request is not None:
-            await notify_channel_status_changed(bot, request, outcome.old_status, outcome.public_status)
+        messages, channel_text = await run_db(lambda s: _collect_status_change_notifications(
+            s, request_number, outcome, outcome.public_status))
+        await send_notify_messages(bot, messages)
+        await send_channel_status_text(bot, channel_text, request_number)
     except Exception as e:
         logger.warning(f"Уведомление о смене статуса {request_number} не отправлено: {type(e).__name__}")
 
@@ -373,7 +374,7 @@ async def handle_complete_request(callback: CallbackQuery, db: Session, roles: l
             return
 
         await callback.answer(get_text("admin.handlers.request_marked_completed", language=lang))
-        await _notify_status_change(callback.bot, db, request_number, outcome)
+        await _notify_status_change(callback.bot, request_number, outcome)
 
         # run_command коммитит в отдельной сессии — сбрасываем кэш middleware-сессии
         # перед перечитыванием списка заявок. BUG-BOT-035: рендер списка через
@@ -659,7 +660,7 @@ async def handle_cancel_reason_text(message: Message, state: FSMContext, db: Ses
             await state.clear()
             return
 
-        await _notify_status_change(message.bot, db, request_number, outcome)
+        await _notify_status_change(message.bot, request_number, outcome)
 
         # Подсказка с «Отменой» больше не нужна; сам итог идёт новым сообщением —
         # он возвращает меню менеджера, а reply-клавиатуру правкой не передать.

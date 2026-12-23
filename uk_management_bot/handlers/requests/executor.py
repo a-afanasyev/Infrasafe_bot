@@ -493,13 +493,6 @@ async def executor_finish_completion(callback: CallbackQuery, state: FSMContext)
     try:
         request_number = callback.data.replace("executor_finish_completion_", "")
         data = await state.get_data()
-        # Фото и комментарий лежат в FSM, номер — в кнопке. Кнопка под старым сообщением
-        # другой заявки закрыла бы её чужими фотографиями: сверяем до загрузки.
-        if data.get("executor_request_number") != request_number:
-            with _db_scope(None) as db_session:
-                lang = get_user_language(callback.from_user.id, db_session)
-            await callback.answer(get_text("requests.completion_button_stale", language=lang), show_alert=True)
-            return
         completion_comment = data.get("completion_comment", "")
         # Только фото: FSM, начатая до запрета видео/файлов, может их ещё держать.
         completion_media = [m for m in data.get("completion_media", []) if m.get("type", "photo") == "photo"]
@@ -507,6 +500,12 @@ async def executor_finish_completion(callback: CallbackQuery, state: FSMContext)
         with _db_scope(None) as db_session:
             service = RequestHandlerService(db_session)
             lang = get_user_language(callback.from_user.id, db_session)
+
+            # Фото и комментарий лежат в FSM, номер — в кнопке. Кнопка под старым сообщением
+            # другой заявки закрыла бы её чужими фотографиями: сверяем до загрузки.
+            if data.get("executor_request_number") != request_number:
+                await callback.answer(get_text("requests.completion_button_stale", language=lang), show_alert=True)
+                return
 
             request = service.get_request_by_number(request_number)
 
