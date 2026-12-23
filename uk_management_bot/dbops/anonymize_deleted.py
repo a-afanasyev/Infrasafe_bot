@@ -7,6 +7,8 @@
 По умолчанию — только подсчёт. Запуск в контейнере api:
     python -m uk_management_bot.dbops.anonymize_deleted            # сколько
     python -m uk_management_bot.dbops.anonymize_deleted --apply     # выполнить
+    python -m uk_management_bot.dbops.anonymize_deleted --rescrub [--apply]
+        # дочистить журнал уже обезличенных (A15-08: ФИО в строковых details)
 Каждый пользователь — отдельная транзакция; в вывод — только числа и id.
 """
 import argparse
@@ -54,10 +56,22 @@ async def run(apply: bool) -> int:
     return 1 if failed else 0
 
 
+async def rescrub(apply: bool) -> int:
+    async with AsyncSessionLocal() as db:
+        ids = (await db.execute(select(User.id).where(User.telegram_id < 0).order_by(User.id))).scalars().all()
+        rows = [await anonymization.rescrub_audit(db, user_id) for user_id in ids]
+        await (db.commit() if apply else db.rollback())
+    print(f"обезличенных: {len(ids)}, строк журнала с ПДн: {sum(rows)}"
+          + (" — очищены" if apply else " (подсчёт, ничего не изменено; для выполнения: --apply)"))
+    return 0
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--apply", action="store_true", help="выполнить (без флага — только подсчёт)")
-    sys.exit(asyncio.run(run(parser.parse_args().apply)))
+    parser.add_argument("--rescrub", action="store_true", help="дочистить журнал уже обезличенных")
+    args = parser.parse_args()
+    sys.exit(asyncio.run((rescrub if args.rescrub else run)(args.apply)))
 
 
 if __name__ == "__main__":

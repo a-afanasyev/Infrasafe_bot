@@ -3,12 +3,12 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import LoadingSpinner from '../../components/shared/LoadingSpinner'
 import EmptyState from '../../components/shared/EmptyState'
 import {
-  ACCOUNTING_BASE, accountingHttp, inTwa, accountingError, fmtNumber, isDecimal, normalizeDecimal, useAccountingWrite, useMaterials,
+  ACCOUNTING_BASE, accountingHttp, inTwa, accountingError, fmtNumber, isDecimal, normalizeDecimal, notLoaded, useAccountingWrite, useMaterials,
   materialLabel, usePurchaseNeeds, usePurchases, useSuppliers, type Purchase, type PurchaseLineBody,
 } from '../../features/accounting/api'
+import { LoadState } from './Loaded'
 
 /** Количество в единицах закупки: учётные / коэффициент, вверх до 0.001; штучные — целыми
  * единицами закупки (иначе `qty × factor` не целое и сервис откажет). */
@@ -25,7 +25,7 @@ export default function PurchasesTab({ canManage, canApprove }: Props) {
   const { t } = useTranslation()
   const purchases = usePurchases()
   const create = useAccountingWrite<{ lines: PurchaseLineBody[] }>('post', () => '/purchases', 'accounting.saved')
-  if (purchases.isLoading) return <LoadingSpinner />
+  if (notLoaded(purchases)) return <LoadState queries={[purchases]} />
   return (
     <div className="flex flex-col gap-5 max-w-4xl">
       {canManage && <NeedsBlock onCreate={(lines) => create.mutate({ lines })} busy={create.isPending} />}
@@ -45,7 +45,7 @@ function NeedsBlock({ onCreate, busy }: { onCreate: (lines: PurchaseLineBody[]) 
   const needs = usePurchaseNeeds()
   const materials = useMaterials()
   const [picked, setPicked] = useState<Set<string>>(new Set())
-  if (needs.isLoading || materials.isLoading) return <LoadingSpinner />
+  if (notLoaded(needs, materials)) return <LoadState queries={[needs, materials]} />
   const material = (id: number | null) => materials.data?.find((m) => m.id === id)
   const toggle = (key: string) => setPicked((prev) => {
     const next = new Set(prev)
@@ -134,6 +134,15 @@ function PurchaseCard({ purchase, canManage, canApprove }: { purchase: Purchase;
       source_kind: l.source_kind, source_ref: l.source_ref,
     })),
   })
+  // На утверждение уходит то, что на экране: сначала сохранить (A15-13). Не сохранилось — не отправлять.
+  const submit = async () => {
+    try {
+      await save.mutateAsync(body())
+    } catch {
+      return  // отказ уже показан
+    }
+    act.mutate({ action: 'submit' })
+  }
   const exportCsv = async () => {
     try {
       const { data } = await accountingHttp().get<Blob>(`${ACCOUNTING_BASE}/purchases/${purchase.id}/export.csv`,
@@ -149,6 +158,7 @@ function PurchaseCard({ purchase, canManage, canApprove }: { purchase: Purchase;
     }
   }
 
+  if (draft && notLoaded(materials, suppliers)) return <LoadState queries={[materials, suppliers]} />
   return (
     <article className="flex flex-col gap-2 rounded-md border border-border-default p-3" data-testid={`purchase-${purchase.id}`}>
       <div className="flex flex-wrap items-center gap-2 text-sm text-text-primary">
@@ -191,7 +201,7 @@ function PurchaseCard({ purchase, canManage, canApprove }: { purchase: Purchase;
             <Button size="sm" variant="outline" disabled={!valid || save.isPending} onClick={() => save.mutate(body())}>
               {t('accounting.purchases.save')}
             </Button>
-            <Button size="sm" disabled={act.isPending} onClick={() => act.mutate({ action: 'submit' })}>
+            <Button size="sm" disabled={!valid || save.isPending || act.isPending} onClick={submit}>
               {t('accounting.purchases.submit')}
             </Button>
           </div>

@@ -19,7 +19,7 @@ from uk_management_bot.database.models.cleaning import (
     CleaningPlanVersion,
     CleaningTask,
 )
-from uk_management_bot.services.cleaning import days, uploads
+from uk_management_bot.services.cleaning import control, days, uploads
 from uk_management_bot.services.cleaning.uploads import UploadRefused
 from uk_management_bot.utils.business_time import business_wall_clock
 
@@ -27,6 +27,7 @@ TUE = date(2026, 11, 17)
 NOON = business_wall_clock(TUE, 12)
 END = business_wall_clock(TUE, 23, 59)
 CLEANER, OTHER = 11, 12
+STAFF = dict(roles='["executor"]', specialization="cleaning")
 
 
 def _jpeg(shade: int = 0) -> bytes:
@@ -71,7 +72,7 @@ async def env(el_async_factory, el_seed):
     """Вторник, дом 1 с одним подъездом, слоты floor:1 и floor:2, ответственный CLEANER."""
     async with el_async_factory() as db:
         db.add_all([
-            el_seed.yard(), el_seed.building(1, entrance_count=1), el_seed.user(CLEANER), el_seed.user(OTHER),
+            el_seed.yard(), el_seed.building(1, entrance_count=1), el_seed.user(CLEANER, **STAFF), el_seed.user(OTHER, **STAFF),
             CleaningPlanVersion(building_id=1, valid_from=date(2026, 11, 1), extra_points=[], floor_count=9,
                                 entrance_count=1,
                                 items=[{"work_kind": "wet", "weekdays": [1], "floor_from": 1, "floor_to": 2}]),
@@ -288,6 +289,29 @@ async def test_frozen_task_refuses_new_photos_and_deletes_nothing_stored(env):
 
 # ── пересъёмка ──────────────────────────────────────────────────────────────
 
+@pytest.mark.parametrize("chosen, order", [(["floor:2"], ["floor:2"]), (None, ["floor:1", "floor:2"])])
+async def test_returned_task_waits_for_every_chosen_point_and_goes_to_manager(env, monkeypatch, chosen, order):
+    """A15-15: досъёмка кончается последней выбранной точкой (без выбора — все), и всегда на просмотр."""
+    _no_sampling_no_probation(monkeypatch)
+    factory, _, task_id = env
+    await _open(env)
+    await _send(env, slot="floor:1", shade=1)
+    await _send(env, slot="floor:2", shade=90, now=NOON + timedelta(minutes=10))
+    async with factory() as db:
+        task = await db.get(CleaningTask, task_id)
+        await control.decide(db, task_id, to="review", actor_id=OTHER, version=task.version, now=NOON)
+        with pytest.raises(control.ControlError, match="bad_slot"):
+            await control.decide(db, task_id, to="in_progress", actor_id=OTHER, version=task.version,
+                                 slots=["floor:9"], now=NOON)
+        await control.decide(db, task_id, to="in_progress", actor_id=OTHER, version=task.version, slots=chosen, now=NOON)
+        await db.commit()
+    for i, slot in enumerate(order):
+        assert (await _task(env)).status == "in_progress"
+        await _send(env, slot=slot, shade=150 + 40 * i, now=NOON + timedelta(minutes=30 + 20 * i))
+    task = await _task(env)
+    assert (task.status, task.reshoot_slots) == ("review", [])
+
+
 async def test_older_shot_finalized_later_does_not_replace_newer_one(env):
     old, new = NOON, NOON + timedelta(minutes=5)
     seen = {}
@@ -371,7 +395,7 @@ async def test_first_floor_points_are_uploaded_and_complete_the_task(
     _no_sampling_no_probation(monkeypatch)
     async with el_async_factory() as db:
         db.add_all([
-            el_seed.yard(), el_seed.building(1, entrance_count=1), el_seed.user(CLEANER),
+            el_seed.yard(), el_seed.building(1, entrance_count=1), el_seed.user(CLEANER, **STAFF),
             CleaningPlanVersion(building_id=1, valid_from=date(2026, 11, 1), extra_points=[], floor_count=2,
                                 entrance_count=1, items=[{"work_kind": "wet", "weekdays": [1]}]),
             CleaningAssignment(building_id=1, entrance=1, user_id=CLEANER, valid_from=date(2026, 11, 1)),

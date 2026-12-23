@@ -1,4 +1,5 @@
 """Менеджер: смены-кнопка, возврат в работу, редактирование материалов."""
+import asyncio
 from aiogram import F
 from aiogram.types import Message, CallbackQuery
 from aiogram.fsm.context import FSMContext
@@ -78,6 +79,17 @@ async def handle_admin_shifts_button(message: Message, state: FSMContext, db: Se
         )
 
 
+def _purchase_history_entry(request, current_date: str, lang: str) -> str:
+    """Запись в историю закупов: материалы, комментарий менеджера, дата."""
+    comment = request.manager_materials_comment or get_text("admin.handlers.no_comments", language=lang)
+    return (
+        get_text("admin.handlers.purchase_history_completed_header", language=lang) + "\n"
+        + get_text("admin.handlers.purchase_history_materials_label", language=lang).format(materials=request.requested_materials.strip()) + "\n"  # html-raw: пишется в БД, экранируется при показе
+        + get_text("admin.handlers.purchase_history_comment_label", language=lang).format(comment=comment) + "\n"  # html-raw: пишется в БД, экранируется при показе
+        + get_text("admin.handlers.purchase_history_date_label", language=lang).format(date=current_date)
+    )
+
+
 @router.callback_query(F.data.startswith("purchase_return_to_work_"))
 async def handle_return_to_work(callback: CallbackQuery, db: Session, roles: list = None, active_role: str = None, user: User = None, language: str = "ru"):
     """Обработка возврата заявки из закупа в работу"""
@@ -114,16 +126,7 @@ async def handle_return_to_work(callback: CallbackQuery, db: Session, roles: lis
             current_date = fmt_datetime(utc_now())
             procurement_separator = f"--закуплено {current_date}--"
             final_materials = request.requested_materials + f"\n{procurement_separator}\n"
-
-            manager_comment = (request.manager_materials_comment
-                               or get_text("admin.handlers.no_comments", language=lang))
-            materials_val = final_materials.split(f'{procurement_separator}')[0].strip()
-            history_entry = (
-                get_text("admin.handlers.purchase_history_completed_header", language=lang) + "\n"
-                + get_text("admin.handlers.purchase_history_materials_label", language=lang).format(materials=materials_val) + "\n"  # html-raw: пишется в БД, экранируется при показе
-                + get_text("admin.handlers.purchase_history_comment_label", language=lang).format(comment=manager_comment) + "\n"  # html-raw: пишется в БД, экранируется при показе
-                + get_text("admin.handlers.purchase_history_date_label", language=lang).format(date=current_date)
-            )
+            history_entry = _purchase_history_entry(request, current_date, lang)
 
         from uk_management_bot.database.session import SessionLocal
         from uk_management_bot.services.workflow_runner import (
@@ -134,7 +137,8 @@ async def handle_return_to_work(callback: CallbackQuery, db: Session, roles: lis
         if final_materials is not None:
             payload["requested_materials"] = final_materials
         try:
-            run_command_sync(
+            await asyncio.to_thread(
+                run_command_sync,
                 SessionLocal, request_number,
                 PrincipalRef(kind="user", user_id=user.id, source="telegram"),
                 ActionCommand(callback.id, Action.MANAGER_PURCHASE_DONE, payload),

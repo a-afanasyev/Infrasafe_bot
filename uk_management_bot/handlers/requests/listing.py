@@ -201,6 +201,11 @@ async def handle_view_request(callback: CallbackQuery, state: FSMContext):
     try:
         logger.info(f"Обработка просмотра заявки для пользователя {callback.from_user.id}")
 
+        # «Отмена» шагов исполнителя (закуп, завершение, фото «до») ведёт сюда: без снятия
+        # состояния следующий текст в чате ушёл бы в отменённый ввод.
+        if (await state.get_state() or "").startswith("Executor"):
+            await state.set_state(None)
+
         # Извлекаем номер заявки из callback_data (view_ или view_request_)
         request_number = callback.data.replace("view_request_", "").replace("view_", "")
 

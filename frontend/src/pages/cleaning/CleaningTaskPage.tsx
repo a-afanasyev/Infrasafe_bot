@@ -70,8 +70,10 @@ function Decision({ card }: { card: CleaningTaskCard }) {
   const reassign = useReassignCleaningTask(card.task.id)
   const staff = useCleaningStaff()
   const [comment, setComment] = useState('')
+  const [slots, setSlots] = useState<string[]>([])
   const { status } = card.task
-  const send = (to: string) => decide.mutate({ to, version: card.version, ...(comment.trim() ? { comment: comment.trim() } : {}) })
+  const send = (to: string, extra: { slots?: string[] } = {}) =>
+    decide.mutate({ to, version: card.version, ...(comment.trim() ? { comment: comment.trim() } : {}), ...extra })
   const closed = status === 'missed' || status === 'expired' || status === 'rejected'
   const needsComment = comment.trim() === ''
 
@@ -84,12 +86,24 @@ function Decision({ card }: { card: CleaningTaskCard }) {
           <Textarea id="cleaning-comment" rows={3} value={comment} onChange={(e) => setComment(e.target.value)} />
         </div>
       )}
+      {status === 'review' && (
+        <fieldset className="flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-text-primary">
+          <legend className="mb-1 text-[12px] text-text-muted">{t('cleaning.task.reshootHint')}</legend>
+          {card.slots_required.map((slot) => (
+            <label key={slot} className="flex items-center gap-1.5">
+              <input type="checkbox" checked={slots.includes(slot)}
+                onChange={(e) => setSlots((all) => (e.target.checked ? [...all, slot] : all.filter((s) => s !== slot)))} />
+              {slotName(slot, t)}
+            </label>
+          ))}
+        </fieldset>
+      )}
       <div className="flex flex-wrap gap-2">
         {status === 'review' && (
           <>
             <Button type="button" disabled={decide.isPending} onClick={() => send('accepted')}>{t('cleaning.task.accept')}</Button>
             <Button type="button" variant="outline" className="text-red" disabled={decide.isPending || needsComment} onClick={() => send('rejected')}>{t('cleaning.task.reject')}</Button>
-            <Button type="button" variant="ghost" disabled={decide.isPending} onClick={() => send('in_progress')}>{t('cleaning.task.returnForRetake')}</Button>
+            <Button type="button" variant="ghost" disabled={decide.isPending} onClick={() => send('in_progress', slots.length > 0 ? { slots } : {})}>{t('cleaning.task.returnForRetake')}</Button>
           </>
         )}
         {status === 'accepted' && (
@@ -162,6 +176,11 @@ export default function CleaningTaskPage() {
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
           {current.map((photo) => <Photo key={photo.id} photo={photo} />)}
         </div>
+        {task.status === 'in_progress' && (card.data.reshoot_slots ?? []).length > 0 && (
+          <p className="text-[13px] text-text-primary">
+            {t('cleaning.task.reshootLeft', { list: (card.data.reshoot_slots ?? []).map((slot) => slotName(slot, t)).join(', ') })}
+          </p>
+        )}
         {missing.length > 0 && (
           <p className="text-[13px] font-semibold text-red">
             {t('cleaning.task.missing', { list: missing.map((slot) => slotName(slot, t)).join(', ') })}

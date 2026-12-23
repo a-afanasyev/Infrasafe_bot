@@ -3,6 +3,7 @@
 Профиль обезличивается, заявки остаются за тем же пользователем (автор — метка),
 журнал остаётся без ПДн, тот же человек может зарегистрироваться заново.
 """
+import json
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -120,3 +121,34 @@ async def test_same_person_can_register_again(db_session):
     db_session.add(again)
     await db_session.commit()  # UNIQUE(telegram_id) не мешает — у старого он отрицательный
     assert again.id != u.id
+
+
+async def test_rename_audit_is_scrubbed(db_session):
+    """A15-08: переименование пишет details строкой JSON — ФИО оставались в журнале."""
+    from uk_management_bot.services.users.rename import AUDIT_ACTION, apply_rename, plan_rename
+
+    u = await _resident(db_session)
+    u_id = u.id
+    apply_rename(db_session, u, plan_rename(u, "Сидоров Пётр"), actor_id=None)
+    db_session.add(AuditLog(user_id=u_id, action="nested",
+                            details={"changes": [{"phone": "+998901112233", "field": "x"}]}))
+    await db_session.commit()
+
+    await anon.anonymize_user(db_session, u, confirmed_by_id=None)
+    await db_session.commit()
+
+    rows = {r.action: r for r in (await db_session.execute(select(AuditLog))).scalars()}
+    assert rows[AUDIT_ACTION].telegram_user_id is None
+    assert json.loads(rows[AUDIT_ACTION].details) == {"target_user_id": u_id}
+    assert rows["nested"].details == {"changes": [{"field": "x"}]}
+
+
+async def test_rescrub_cleans_rows_of_already_anonymized(db_session):
+    u = await _resident(db_session)
+    await anon.anonymize_user(db_session, u, confirmed_by_id=None)
+    db_session.add(AuditLog(user_id=None, action="old.rename", details=json.dumps(
+        {"target_user_id": u.id, "old_full_name": "Иван Петров", "new_full_name": "Пётр"},
+        ensure_ascii=False)))
+    await db_session.commit()
+    assert await anon.rescrub_audit(db_session, u.id) == 1
+    assert await anon.rescrub_audit(db_session, u.id) == 0

@@ -6,7 +6,7 @@
 """
 from __future__ import annotations
 
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from typing import Optional
 
 from sqlalchemy import or_, select
@@ -35,6 +35,16 @@ def is_cleaner(user: Optional[User]) -> bool:
     return (user is not None and user.status == "approved" and getattr(user, "deleted_at", None) is None
             and has_action_roles(user, "cleaning.work")
             and CLEANING_SPECIALIZATION in parse_specializations(user))
+
+
+async def cleaners_on(db: AsyncSession, day: date) -> dict[tuple[int, int], int]:
+    """(дом, подъезд) → уборщица по назначениям на дату. Заблокированная, удалённая или
+    сменившая специализацию — не ответственная: подъезд виден «без ответственного» (A15-16)."""
+    rows = (await db.execute(
+        select(CleaningAssignment, User).join(User, User.id == CleaningAssignment.user_id)
+        .where(CleaningAssignment.valid_from <= day,
+               or_(CleaningAssignment.valid_to.is_(None), CleaningAssignment.valid_to >= day)))).all()
+    return {(a.building_id, a.entrance): a.user_id for a, user in rows if is_cleaner(user)}
 
 
 async def assign(db: AsyncSession, *, building_id: int, entrances: Optional[list[int]],

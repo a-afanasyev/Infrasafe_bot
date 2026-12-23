@@ -22,6 +22,7 @@ from __future__ import annotations
 import datetime as dt
 import types
 
+import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import text
 
@@ -216,6 +217,7 @@ def test_create_request_requires_auth_401(pg_db, pilot: PilotFixture) -> None:
 
 def test_create_pass_manager_403(pg_db, pilot: PilotFixture) -> None:
     uid = seed_user(pg_db, roles="manager")
+    _link_zone_yard(pg_db, pilot.zone_id, _yard_of(pg_db, pilot.apartment_id))
     resp = _client(uid, "manager").post(
         "/api/v1/access/passes",
         json={"apartment_id": pilot.apartment_id, "pass_type": "taxi",
@@ -229,6 +231,7 @@ def test_create_pass_applicant_pending_403(pg_db, pilot: PilotFixture) -> None:
     """applicant со статусом != approved → 403 (require_approved_roles)."""
     uid = seed_user(pg_db, roles="applicant", status="pending")
     _link_user_apartment(pg_db, uid, pilot.apartment_id)
+    _link_zone_yard(pg_db, pilot.zone_id, _yard_of(pg_db, pilot.apartment_id))
     resp = _client(uid, "applicant", status="pending").post(
         "/api/v1/access/passes",
         json={"apartment_id": pilot.apartment_id, "pass_type": "taxi",
@@ -256,6 +259,7 @@ def test_create_pass_foreign_apartment_403(pg_db, pilot: PilotFixture) -> None:
     other_apt = _seed_apartment(pg_db)
     pg_db.commit()
     _link_user_apartment(pg_db, uid, other_apt)  # свой — другой
+    _link_zone_yard(pg_db, pilot.zone_id, _yard_of(pg_db, pilot.apartment_id))
     resp = _client(uid).post(
         "/api/v1/access/passes",
         json={"apartment_id": pilot.apartment_id, "pass_type": "taxi",
@@ -409,6 +413,7 @@ def test_create_request_writes_audit(pg_db, pilot: PilotFixture) -> None:
 def test_create_pass_taxi_creates_active(pg_db, pilot: PilotFixture) -> None:
     uid = seed_user(pg_db, roles="applicant")
     _link_user_apartment(pg_db, uid, pilot.apartment_id)
+    _link_zone_yard(pg_db, pilot.zone_id, _yard_of(pg_db, pilot.apartment_id))
     resp = _client(uid).post(
         "/api/v1/access/passes",
         json={"apartment_id": pilot.apartment_id, "pass_type": "taxi",
@@ -427,6 +432,7 @@ def test_create_pass_taxi_creates_active(pg_db, pilot: PilotFixture) -> None:
 def test_create_pass_guest_creates_active(pg_db, pilot: PilotFixture) -> None:
     uid = seed_user(pg_db, roles="applicant")
     _link_user_apartment(pg_db, uid, pilot.apartment_id)
+    _link_zone_yard(pg_db, pilot.zone_id, _yard_of(pg_db, pilot.apartment_id))
     resp = _client(uid).post(
         "/api/v1/access/passes",
         json={"apartment_id": pilot.apartment_id, "pass_type": "guest",
@@ -440,6 +446,7 @@ def test_create_pass_guest_creates_active(pg_db, pilot: PilotFixture) -> None:
 def test_create_pass_invalid_type_422(pg_db, pilot: PilotFixture) -> None:
     uid = seed_user(pg_db, roles="applicant")
     _link_user_apartment(pg_db, uid, pilot.apartment_id)
+    _link_zone_yard(pg_db, pilot.zone_id, _yard_of(pg_db, pilot.apartment_id))
     resp = _client(uid).post(
         "/api/v1/access/passes",
         json={"apartment_id": pilot.apartment_id, "pass_type": "emergency",
@@ -452,6 +459,7 @@ def test_create_pass_invalid_type_422(pg_db, pilot: PilotFixture) -> None:
 def test_create_pass_writes_audit(pg_db, pilot: PilotFixture) -> None:
     uid = seed_user(pg_db, roles="applicant")
     _link_user_apartment(pg_db, uid, pilot.apartment_id)
+    _link_zone_yard(pg_db, pilot.zone_id, _yard_of(pg_db, pilot.apartment_id))
     _client(uid).post(
         "/api/v1/access/passes",
         json={"apartment_id": pilot.apartment_id, "pass_type": "taxi",
@@ -607,6 +615,7 @@ def test_resident_taxi_pass_then_anpr_allows(pg_db, pilot: PilotFixture) -> None
     """§7: созданный жителем taxi-pass → ANPR того же номера = allow temporary_pass_allowed."""
     uid = seed_user(pg_db, roles="applicant")
     _link_user_apartment(pg_db, uid, pilot.apartment_id)
+    _link_zone_yard(pg_db, pilot.zone_id, _yard_of(pg_db, pilot.apartment_id))
     resp = _client(uid).post(
         "/api/v1/access/passes",
         json={"apartment_id": pilot.apartment_id, "pass_type": "taxi",
@@ -618,3 +627,24 @@ def test_resident_taxi_pass_then_anpr_allows(pg_db, pilot: PilotFixture) -> None
     result = _ingest(pg_db, pilot, plate=PLATE, event_id="ev-resident-taxi-1")
     assert result.decision == "allow"
     assert result.reason == "temporary_pass_allowed"
+
+
+# --------------------------- A15-10: чужая зона и потолки ---------------------------
+
+
+@pytest.mark.parametrize("extra, status", [
+    ({}, 422),                                    # зона не обслуживает квартиру
+    ({"linked": True}, 201),
+    ({"linked": True, "max_entries": 11}, 422),
+    ({"linked": True, "days": 31}, 422),
+])
+def test_resident_pass_limits(pg_db, pilot: PilotFixture, extra: dict, status: int) -> None:
+    uid = seed_user(pg_db, roles="applicant")
+    _link_user_apartment(pg_db, uid, pilot.apartment_id)
+    if extra.get("linked"):
+        _link_zone_yard(pg_db, pilot.zone_id, _yard_of(pg_db, pilot.apartment_id))
+    resp = _client(uid, "applicant").post("/api/v1/access/passes", json={
+        "apartment_id": pilot.apartment_id, "pass_type": "taxi", "plate_number_original": PLATE,
+        "zone_id": pilot.zone_id, "max_entries": extra.get("max_entries", 1),
+        "valid_until": (utcnow() + dt.timedelta(days=extra.get("days", 1))).isoformat()})
+    assert resp.status_code == status, resp.text

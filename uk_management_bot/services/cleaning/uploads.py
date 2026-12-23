@@ -114,16 +114,18 @@ async def _media_upload(task_id: int, user_id: int, jpeg: bytes, slot: str) -> i
         raise MediaFailure("media_rejected" if exc.code == "media_rejected" else "media_unavailable") from None
 
 
-async def _media_delete(media_id: int) -> None:
+async def _media_delete(media_id: int) -> bool:
+    """True — файла больше нет; False — не удалён, повторить позже. Не бросает."""
     from uk_management_bot.integrations import get_media_client
 
     client = get_media_client()
     if client is None:
-        return
+        return False
     try:
-        await client.delete_media(media_id)
+        return await client.delete_media(media_id)
     except Exception as exc:  # noqa: BLE001 — лишний файл подберёт чистка
         logger.warning("cleaning: файл %s не удалён: %s", media_id, type(exc).__name__)
+        return False
 
 
 # ── сессия задания (уровень доверия live) ───────────────────────────────────
@@ -236,10 +238,12 @@ async def _activate(db: AsyncSession, task: CleaningTask, photo: CleaningPhoto, 
     if task.status == "planned":
         await move(db, task, "in_progress", kind="first_photo", actor_id=photo.uploaded_by)
 
+    if task.reshoot_slots:
+        task.reshoot_slots = [slot for slot in task.reshoot_slots if slot != photo.slot]
     covered = set((await db.execute(
         select(CleaningPhoto.slot).where(CleaningPhoto.task_id == task.id, CleaningPhoto.is_current.is_(True))
     )).scalars())
-    if covered >= set(task.slots_required or ()):
+    if covered >= set(task.slots_required or ()) and not task.reshoot_slots:
         rules = await rules_for(db, task.work_date)
         verdict = await acceptance.evaluate(db, task, rules)
         task.sampled = verdict.sampled

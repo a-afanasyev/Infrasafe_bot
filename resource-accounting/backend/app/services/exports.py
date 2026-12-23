@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.core.errors import ApiError
 from app.models import Export, ExportRow, Meter, Reading, ReportingPeriod
-from app.services.readings import get_previous_accepted_bulk
+from app.services.readings import baseline_value, get_previous_accepted_bulk
 
 BASE_COLUMNS = [
     ("period", "Период"),
@@ -55,6 +55,7 @@ def build_rows(db: Session, tenant_id, period: ReportingPeriod, filters: dict) -
     rows = []
     for reading, meter in pairs:
         prev = previous.get(meter.id)
+        baseline = baseline_value(meter, prev)
         consumers = ", ".join(
             link.object.name for link in meter.consumer_links if link.object
         )
@@ -69,7 +70,7 @@ def build_rows(db: Session, tenant_id, period: ReportingPeriod, filters: dict) -
                 "meter_name": meter.name,
                 "description": description,
                 "unit": meter.unit,
-                "previous_value": str(prev.value) if prev and prev.value is not None else "",
+                "previous_value": str(baseline) if baseline is not None else "",
                 "previous_read_at": prev.read_at.isoformat() if prev and prev.read_at else "",
                 "current_value": str(reading.value) if reading.value is not None else "",
                 "current_read_at": reading.read_at.isoformat() if reading.read_at else "",

@@ -115,22 +115,18 @@ async def auth_middleware(handler, event: Any, data: Dict[str, Any]):
                 return None
             # Мягкая блокировка: локализованное сообщение и ранний выход
             try:
-                language = None
-                try:
-                    if isinstance(event, Message):
-                        language = getattr(event.from_user, "language_code", None)
-                    elif isinstance(event, CallbackQuery):
-                        language = getattr(event.from_user, "language_code", None)
-                except Exception:
-                    language = None
+                # Middleware стоит на update: само сообщение/нажатие — внутри Update.
+                target = (event.message or event.callback_query) if isinstance(event, _Update) else event
+                language = getattr(user, "language", None) or getattr(
+                    getattr(target, "from_user", None), "language_code", None)
                 text = get_text(
                     "auth.deleted" if _deleted else "auth.blocked",
                     language=language or "ru",
                 )
-                if isinstance(event, Message):
-                    await event.answer(text)
-                elif isinstance(event, CallbackQuery):
-                    await event.answer(text, show_alert=True)
+                if isinstance(target, Message):
+                    await target.answer(text)
+                elif isinstance(target, CallbackQuery):
+                    await target.answer(text, show_alert=True)
                 # Не зовем handler — ранний выход
                 return None
             except Exception as send_err:

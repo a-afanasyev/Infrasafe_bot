@@ -2,10 +2,10 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import LoadingSpinner from '../../components/shared/LoadingSpinner'
 import {
-  fmtNumber, useAccountingDelete, useFormIssues, useFormReceipts, useReceiptRedate, type DeletableDocument,
+  fmtNumber, notLoaded, useAccountingDelete, useFormIssues, useFormReceipts, useReceiptRedate, type DeletableDocument,
 } from '../../features/accounting/api'
+import { LoadState } from './Loaded'
 import { todayInDisplayTz } from '../../utils/timezone'
 
 const cell = 'px-3 py-2 text-sm text-text-primary'
@@ -113,7 +113,7 @@ export default function DocumentsTab({ canDelete, canRedate }: { canDelete: bool
         {t('accounting.delete.month')}
         <Input type="month" className="w-44" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} />
       </label>
-      {receipts.isLoading || issues.isLoading ? <LoadingSpinner /> : (
+      {notLoaded(receipts, issues) ? <LoadState queries={[receipts, issues]} /> : (
         <>
           <section className="flex flex-col gap-2">
             <h2 id="docs-receipts" className="font-semibold text-text-primary">{t('accounting.delete.receipts')}</h2>

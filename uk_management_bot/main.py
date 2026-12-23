@@ -297,6 +297,10 @@ def setup_middlewares(dp: Dispatcher) -> None:
     from uk_management_bot.middlewares.throttling import ThrottlingMiddleware
     dp.message.middleware(ThrottlingMiddleware(rate_limit=0.5))
 
+    # Кнопка меню при активном вводе снимает состояние (outer — до фильтров роутеров)
+    from uk_management_bot.middlewares.menu_escape import menu_escape_middleware
+    dp.message.outer_middleware(menu_escape_middleware)
+
 
 def setup_routers(dp: Dispatcher) -> None:
     """Регистрация роутеров. Порядок = приоритет («первый подошедший забирает»)."""

@@ -38,6 +38,7 @@ from access_control.integrations.media import (
 )
 from access_control.repositories import camera_events_repo
 from access_control.services.device_auth import authenticate_edge
+from access_control.services.photo_retention import media_id_of, refs_used_elsewhere
 from access_control.services.snapshot_signing import build_snapshot, sign_snapshot
 from uk_management_bot.database.session import get_db
 
@@ -232,18 +233,20 @@ async def post_camera_event_photos(
 
     uploaded = await _upload_frames(media, frames, ref=f"{controller_id}|{event_id}")
     try:
-        found = await run_in_threadpool(
+        replaced = await run_in_threadpool(
             _write_photo_refs, db, controller_pk, event_id, uploaded
         )
     except Exception:
         await delete_media_best_effort(media, uploaded.values())
         raise
-    if not found:
+    if replaced is None:
         # Событие исчезло между проверкой и записью — загруженное не нужно.
         await delete_media_best_effort(media, uploaded.values())
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="camera event not found"
         )
+    # Ссылок на прежние кадры больше нет — очистка по сроку их уже не найдёт.
+    await delete_media_best_effort(media, replaced)
     return JSONResponse(content={"ok": True, "updated": list(uploaded)})
 
 
@@ -285,9 +288,19 @@ async def _upload_frames(
 
 def _write_photo_refs(
     db: Session, controller_pk: int, event_id: str, uploaded: dict[str, int]
-) -> bool:
-    """Одна короткая транзакция на запись всех ссылок; False — события нет."""
+) -> list[int] | None:
+    """Одна короткая транзакция на запись всех ссылок; None — события нет.
+
+    Возвращает media_id заменённых кадров, которые больше никому не нужны.
+    """
     try:
+        old = db.execute(
+            text(
+                "SELECT plate_photo_url, overview_photo_url FROM camera_events "
+                "WHERE controller_id = :c AND event_id = :e FOR UPDATE"
+            ),
+            {"c": controller_pk, "e": event_id},
+        ).first()
         for kind, media_id in uploaded.items():
             found = camera_events_repo.update_photo_ref(
                 db,
@@ -298,12 +311,15 @@ def _write_photo_refs(
             )
             if found is None:
                 db.rollback()
-                return False
+                return None
+        old_refs = [ref for ref in old or () if media_id_of(ref) is not None]
+        # После UPDATE «занята» — ссылка, оставшаяся хоть у одного события (и у этого).
+        in_use = refs_used_elsewhere(db, old_refs, [0])
         db.commit()
     except Exception:
         db.rollback()
         raise
-    return True
+    return sorted({media_id_of(ref) for ref in old_refs if ref not in in_use})
 
 
 # ------------------------------ access-snapshot (§8.2) --------------------------

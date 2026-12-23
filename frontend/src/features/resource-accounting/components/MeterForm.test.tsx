@@ -73,7 +73,7 @@ describe('MeterForm — создание', () => {
       meter_number: 'M-1', name: 'ХВС подвал', resource_type: 'cold_water', unit: 'm3',
       description: 'Общедомовой', install_location: 'Подвал', primary_object_id: 'o1',
       provider_id: 'p1', provider_account: null, serial_number: null, coefficient: '1',
-      max_digits: 6, note: null, consumers: [{ object_id: 'o1', description: 'Лифт' }],
+      max_digits: 6, initial_reading: null, note: null, consumers: [{ object_id: 'o1', description: 'Лифт' }],
     });
   });
 

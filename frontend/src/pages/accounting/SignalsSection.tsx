@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next'
-import LoadingSpinner from '../../components/shared/LoadingSpinner'
-import { fmtNumber, useSignals } from '../../features/accounting/api'
+import { fmtNumber, notLoaded, useSignals } from '../../features/accounting/api'
+import { LoadState } from './Loaded'
 import { tCategory } from '../../i18n/apiMaps'
 
 const cell = 'px-2 py-1 text-right tabular-nums'
@@ -9,8 +9,9 @@ const pct = (part: number, whole: number) => (whole > 0 ? `${Math.round((100 * M
 /** Контрольные сигналы H2 (5.2) — повод посмотреть, не вывод. */
 export default function SignalsSection({ from, to }: { from: string; to: string }) {
   const { t } = useTranslation()
-  const { data, isLoading } = useSignals(from, to)
-  if (isLoading) return <LoadingSpinner />
+  const signals = useSignals(from, to)
+  if (notLoaded(signals)) return <LoadState queries={[signals]} />
+  const data = signals.data
   if (!data) return null
   const empty = <p className="text-sm text-text-secondary">{t('accounting.reports.signals.none')}</p>
   return (

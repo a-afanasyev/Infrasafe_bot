@@ -104,7 +104,9 @@ class ApiClient:
                  sleep: Callable[[float], Awaitable[None]] = asyncio.sleep):
         self._base = settings.api_url
         self._headers = {"X-Service-Token": settings.service_token}
-        self._client = client or httpx.AsyncClient(timeout=15.0)
+        # Дольше, чем API ждёт модель (до двух попыток по NEWS_WATCH_LLM_TIMEOUT = 15 с):
+        # обрыв раньше ответа — повтор той же новости и второй платный вызов.
+        self._client = client or httpx.AsyncClient(timeout=60.0)
         self._sleep = sleep
 
     async def fetch_sources(self) -> list[str]:

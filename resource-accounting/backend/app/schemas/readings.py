@@ -72,6 +72,7 @@ class WorksheetRow(BaseModel):
     consumers: list[str] = []
     provider_name: str | None = None
     coefficient: Decimal
+    meter_status: str = "active"
     previous_value: Decimal | None = None
     previous_read_at: date | None = None
     reading: ReadingOut | None = None

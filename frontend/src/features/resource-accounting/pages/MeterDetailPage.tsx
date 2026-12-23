@@ -20,7 +20,7 @@ import { METER_STATUS_KEYS, RESOURCE_TYPE_KEYS } from '../api/types';
 import { Empty, ErrorState, Loading } from '../components/DataState';
 import { Modal } from '../components/Modal';
 import { MeterForm } from '../components/MeterForm';
-import { formatNumber } from '../utils/format';
+import { decimalOrNull, formatNumber } from '../utils/format';
 import { useResourceFormat } from '../utils/useResourceFormat';
 import { canEnterReadings } from '../auth/roles';
 import { useResourceAuth } from '../auth/ResourceAuthContext';
@@ -56,6 +56,7 @@ export function MeterDetailPage() {
   const [newNumber, setNewNumber] = useState('');
   const [reason, setReason] = useState('');
   const [removedAt, setRemovedAt] = useState('');
+  const [finalReading, setFinalReading] = useState('');
 
   const meterQuery = useQuery({
     queryKey: ['meter', id],
@@ -80,6 +81,7 @@ export function MeterDetailPage() {
     setNewNumber('');
     setReason('');
     setRemovedAt('');
+    setFinalReading('');
   };
 
   const onMutationError = (e: unknown) =>
@@ -115,12 +117,18 @@ export function MeterDetailPage() {
 
   const replaceMeter = useMutation({
     mutationFn: (newMeter: MeterCreatePayload) =>
-      api<Meter>(`/v1/meters/${id}/replace`, {
+      api<{ old: Meter; new: Meter }>(`/v1/meters/${id}/replace`, {
         method: 'POST',
-        body: { removed_at: removedAt, reason: reason.trim(), new_meter: newMeter },
+        body: {
+          removed_at: removedAt,
+          final_reading: decimalOrNull(finalReading),
+          reason: reason.trim(),
+          new_meter: newMeter,
+        },
       }),
-    onSuccess: (created) => {
+    onSuccess: ({ new: created }) => {
       refetchMeter();
+      void queryClient.invalidateQueries({ queryKey: ['worksheet'] });
       closeModal();
       navigate(link(`/meters/${created.id}`));
     },
@@ -213,6 +221,8 @@ export function MeterDetailPage() {
               <dd>{formatNumber(meter.coefficient)}</dd>
               <dt>{t('resourceAccounting.meterDetail.maxDigits')}</dt>
               <dd>{meter.max_digits ?? '—'}</dd>
+              <dt>{t('resourceAccounting.meterForm.initialReading')}</dt>
+              <dd>{formatNumber(meter.initial_reading)}</dd>
               <dt>{t('resourceAccounting.meterDetail.installedAt')}</dt>
               <dd>{formatDate(meter.installed_at)}</dd>
               {meter.removed_at && (
@@ -404,10 +414,19 @@ export function MeterDetailPage() {
               <input type="date" value={removedAt} onChange={(e) => setRemovedAt(e.target.value)} />
             </label>
             <label className="field">
+              <span>{t('resourceAccounting.meterDetail.finalReading')}</span>
+              <input
+                inputMode="decimal"
+                value={finalReading}
+                onChange={(e) => setFinalReading(e.target.value)}
+              />
+            </label>
+            <label className="field">
               <span>{t('resourceAccounting.meterDetail.replaceReason')}</span>
               <input value={reason} onChange={(e) => setReason(e.target.value)} />
             </label>
           </div>
+          <p className="muted small">{t('resourceAccounting.meterDetail.finalReadingHint')}</p>
           <h3 className="subheading">{t('resourceAccounting.meterDetail.newMeter')}</h3>
           <MeterForm
             mode="create"

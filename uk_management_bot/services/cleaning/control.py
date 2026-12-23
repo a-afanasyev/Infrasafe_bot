@@ -49,8 +49,12 @@ async def _lock(db: AsyncSession, task_id: int) -> CleaningTask:
 
 
 async def decide(db: AsyncSession, task_id: int, *, to: str, actor_id: int, version: int,
-                 comment: Optional[str] = None, now: Optional[datetime] = None) -> CleaningTask:
-    """Решение менеджера: принять, отклонить, вернуть на досъёмку или открыть повторно."""
+                 comment: Optional[str] = None, slots: Optional[list[str]] = None,
+                 now: Optional[datetime] = None) -> CleaningTask:
+    """Решение менеджера: принять, отклонить, вернуть на досъёмку или открыть повторно.
+
+    ``slots`` — какие точки переснять при возврате; не выбраны — все точки задания.
+    """
     now = now or utc_now()
     task = await _lock(db, task_id)
     if task.version != version:
@@ -59,13 +63,21 @@ async def decide(db: AsyncSession, task_id: int, *, to: str, actor_id: int, vers
         day = await db.get(CleaningDay, task.work_date)
         if task.work_date != business_today(now) or day is None or now > as_utc(day.day_end_at):
             raise ControlError("day_over")
+        if not set(slots or ()) <= set(task.slots_required):
+            raise ControlError("bad_slot")
+    elif slots:
+        raise ControlError("bad_slot")
     reason = (comment or "").strip() or None
     if reason is None and (to == "rejected" or (to == "accepted" and task.status in _CLOSED)):
         raise ControlError("comment_required")
     try:
-        await move(db, task, to, kind="decision", actor_id=actor_id, reason=reason)
+        await move(db, task, to, kind="decision", actor_id=actor_id, reason=reason,
+                   payload={"slots": slots} if slots else None)
     except TransitionError:
         raise ControlError("bad_transition") from None
+    if to == "in_progress":
+        task.reshoot_slots = [s for s in task.slots_required if not slots or s in slots]
+        await db.flush()
     return task
 
 

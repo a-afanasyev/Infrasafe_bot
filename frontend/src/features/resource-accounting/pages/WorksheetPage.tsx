@@ -388,6 +388,8 @@ export function WorksheetPage({ entryMode = false }: { entryMode?: boolean } = {
                       : '';
                 const commentValue =
                   draft !== undefined ? draft.comment : (row.reading?.comment ?? '');
+                // Снятый прибор виден с последним показанием, но не правится (A15-17).
+                const rowEditable = editable && (row.meter_status ?? 'active') === 'active';
                 return (
                   <tr key={row.meter_id}>
                     <td className="mono">{row.meter_number}</td>
@@ -401,7 +403,7 @@ export function WorksheetPage({ entryMode = false }: { entryMode?: boolean } = {
                     <td className="small">{row.consumers.join(', ') || '—'}</td>
                     <td className="num mono">{formatNumber(row.previous_value)}</td>
                     <td className="num">
-                      {editable ? (
+                      {rowEditable ? (
                         <input
                           className="input-reading"
                           inputMode="decimal"
@@ -423,7 +425,7 @@ export function WorksheetPage({ entryMode = false }: { entryMode?: boolean } = {
                       )}
                     </td>
                     <td>
-                      {editable ? (
+                      {rowEditable ? (
                         <input
                           className="input-comment"
                           aria-label={t('resourceAccounting.worksheet.commentAria', {

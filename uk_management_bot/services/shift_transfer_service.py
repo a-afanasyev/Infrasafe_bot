@@ -142,10 +142,10 @@ class ShiftTransferService:
             request_numbers = {r.request_number for r in fallback_reqs}
 
         moved = 0
-        for request_number in request_numbers:
+        for request_number in sorted(request_numbers):  # единый порядок блокировок
             req = self.db.query(Request).filter(
                 Request.request_number == request_number
-            ).first()
+            ).populate_existing().with_for_update().first()
             if req and req.status in ACTIVE_REQUEST_STATUSES:
                 if assignment_svc.reassign_executor(request_number, new_executor_id):
                     moved += 1
@@ -310,6 +310,13 @@ class ShiftTransferService:
                 return {"success": False, "error": "not_your_transfer"}
             if transfer.status != "assigned":
                 return {"success": False, "error": "wrong_status"}
+
+            # Смену успели отдать другому: старая передача её больше не касается.
+            shift = self.db.query(Shift).filter(
+                Shift.id == transfer.shift_id).populate_existing().with_for_update().first()
+            if shift is None or shift.user_id != transfer.from_executor_id:
+                self.db.rollback()
+                return {"success": False, "error": "shift_not_transferable"}
 
             # Транзишен accepted, затем перенос через общее ядро (без истории —
             # сама строка передачи и есть история).

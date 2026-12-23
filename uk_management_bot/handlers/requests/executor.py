@@ -1,5 +1,6 @@
 """Исполнитель: групповой пул, взятие, закуп/выполнение заявки (ExecutorRequestStates)."""
 
+import asyncio
 from aiogram import F
 from aiogram.types import Message, CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup
 from aiogram.exceptions import TelegramBadRequest
@@ -264,7 +265,8 @@ async def claim_group_request(callback: CallbackQuery, state: FSMContext):
             if not user:
                 await callback.answer(get_text("common.user_not_found", language=lang), show_alert=True)
                 return
-            _outcome, error_key = _run_executor_command(
+            _outcome, error_key = await asyncio.to_thread(
+                _run_executor_command,
                 request_number, user.id, Action.EXECUTOR_CLAIM, {}, callback.id)
             if error_key is not None:
                 # В контексте взятия NotAuthorized/конфликт = заявку уже взяли.
@@ -288,6 +290,12 @@ async def claim_group_request(callback: CallbackQuery, state: FSMContext):
         await callback.answer(get_text("common.error", language="ru"), show_alert=True)
 
 
+def _cancel_input_keyboard(request_number: str, lang: str) -> InlineKeyboardMarkup:
+    """«Отмена» ввода: возвращает в карточку заявки (она снимает состояние)."""
+    return InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(
+        text=get_text("common.cancel", language=lang), callback_data=f"view_request_{request_number}")]])
+
+
 @router.callback_query(F.data.startswith("executor_purchase_"))
 async def executor_request_purchase(callback: CallbackQuery, state: FSMContext):
     """Исполнитель переводит заявку в 'Закуп'"""
@@ -301,7 +309,8 @@ async def executor_request_purchase(callback: CallbackQuery, state: FSMContext):
 
         await callback.message.edit_text(
             get_text("requests.executor_purchase_prompt", language=lang).format(request_number=request_number),
-            parse_mode="HTML"
+            parse_mode="HTML",
+            reply_markup=_cancel_input_keyboard(request_number, lang),
         )
         await callback.answer()
 
@@ -334,7 +343,8 @@ async def executor_process_purchase_comment(message: Message, state: FSMContext)
             # (канон-поле). Активную смену + назначение проверяет run_command.
             from uk_management_bot.utils.request_workflow import Action
             actor = service.get_user_by_telegram_id(message.from_user.id)
-            outcome, err = _run_executor_command(
+            outcome, err = await asyncio.to_thread(
+                _run_executor_command,
                 request_number, actor.id if actor else None,
                 Action.EXECUTOR_PURCHASE, {"requested_materials": message.text},
                 command_id=f"exec-purchase-{request_number}-{message.message_id}",
@@ -385,7 +395,8 @@ async def executor_complete_request(callback: CallbackQuery, state: FSMContext):
 
         await callback.message.edit_text(
             get_text("requests.executor_complete_prompt", language=lang).format(request_number=request_number),
-            parse_mode="HTML"
+            parse_mode="HTML",
+            reply_markup=_cancel_input_keyboard(request_number, lang),
         )
         await callback.answer()
 
@@ -490,6 +501,12 @@ async def executor_finish_completion(callback: CallbackQuery, state: FSMContext)
             service = RequestHandlerService(db_session)
             lang = get_user_language(callback.from_user.id, db_session)
 
+            # Фото и комментарий лежат в FSM, номер — в кнопке. Кнопка под старым сообщением
+            # другой заявки закрыла бы её чужими фотографиями: сверяем до загрузки.
+            if data.get("executor_request_number") != request_number:
+                await callback.answer(get_text("requests.completion_button_stale", language=lang), show_alert=True)
+                return
+
             request = service.get_request_by_number(request_number)
 
             # BOT-01 (ревью 2026-11-07): право — ДО загрузки. Файлы уходят в
@@ -548,7 +565,8 @@ async def executor_finish_completion(callback: CallbackQuery, state: FSMContext)
                                 "completion_media": media_payload or []}
             photos, err = await _photo_facts_or_error(
                 request_number, Action.EXECUTOR_COMPLETE, complete_payload)
-            outcome, err = (None, err) if err else _run_executor_command(
+            outcome, err = (None, err) if err else await asyncio.to_thread(
+                _run_executor_command,
                 request_number, actor.id,
                 Action.EXECUTOR_COMPLETE, complete_payload,
                 command_id=f"exec-complete-{request_number}-{callback.id}",
@@ -608,7 +626,8 @@ async def executor_return_to_work(callback: CallbackQuery):
             # run_command.
             from uk_management_bot.utils.request_workflow import Action
             actor = service.get_user_by_telegram_id(callback.from_user.id)
-            outcome, err = _run_executor_command(
+            outcome, err = await asyncio.to_thread(
+                _run_executor_command,
                 request_number, actor.id if actor else None,
                 Action.EXECUTOR_RESUME, {},
                 command_id=f"exec-resume-{request_number}-{callback.id}",

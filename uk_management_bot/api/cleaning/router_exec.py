@@ -125,7 +125,8 @@ async def my_tasks(db: AsyncSession = Depends(get_db), user: User = Depends(_cle
                 works=list(task.works), status=task.status, version=task.version,
                 session_open=task.session_opened_at is not None,
                 slots=[CleaningSlotOut(
-                    slot=slot, done=(photo := current.get((task.id, slot))) is not None,
+                    slot=slot,
+                    done=(photo := current.get((task.id, slot))) is not None and slot not in (task.reshoot_slots or ()),
                     photo_id=photo.id if photo else None,
                     captured_at=photo.client_captured_at if photo else None,
                 ) for slot in task.slots_required],

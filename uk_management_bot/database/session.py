@@ -12,6 +12,10 @@ from uk_management_bot.config.settings import settings
 # SYNC DATABASE ENGINE (legacy, постепенно мигрируем)
 # ==============================================
 
+# Ожидание чужой блокировки строки не бесконечно: зависший держатель даёт ошибку
+# запроса, а не остановку процесса (A15-04). Миграции идут своим движком — без лимита.
+LOCK_TIMEOUT_MS = 10_000
+
 # Создаем синхронный движок базы данных
 engine = create_engine(
     settings.DATABASE_URL,
@@ -24,7 +28,10 @@ engine = create_engine(
     pool_timeout=60,
     pool_recycle=3600,  # Переиспользование соединений каждый час
     pool_pre_ping=True,  # Проверка соединений перед использованием
-    connect_args={"check_same_thread": False} if "sqlite" in settings.DATABASE_URL else {}
+    connect_args=(
+        {"check_same_thread": False} if "sqlite" in settings.DATABASE_URL
+        else {"options": f"-c lock_timeout={LOCK_TIMEOUT_MS}"}
+    ),
 )
 
 # Создаем фабрику синхронных сессий
@@ -48,6 +55,7 @@ if "postgresql" in settings.DATABASE_URL:
         pool_timeout=60,
         pool_recycle=3600,
         pool_pre_ping=True,
+        connect_args={"server_settings": {"lock_timeout": str(LOCK_TIMEOUT_MS)}},
     )
 
     # Создаем фабрику асинхронных сессий

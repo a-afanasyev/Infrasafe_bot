@@ -111,6 +111,7 @@ async def lifespan(app: FastAPI):
     async def _outbox_retention_loop():
         # OPS-105: purge old 'sent' outbox records daily. Sleep first so we
         # don't run a DELETE during startup churn.
+        from uk_management_bot.services.data_retention import run_retention
         from uk_management_bot.services.outbox_retention import (
             purge_dead_refresh_tokens,
             purge_old_sent_outbox,
@@ -123,7 +124,6 @@ async def lifespan(app: FastAPI):
                 _logger.info("Outbox retention cycle: %s", result)
                 _logger.info("Refresh-token retention cycle: %s", await purge_dead_refresh_tokens())
                 # A12-09: сроки хранения (по умолчанию — только подсчёт в лог).
-                from uk_management_bot.services.data_retention import run_retention
                 await run_retention(
                     dry_run=settings.RETENTION_DRY_RUN,
                     notifications_days=settings.RETENTION_NOTIFICATIONS_DAYS,
@@ -182,8 +182,9 @@ async def lifespan(app: FastAPI):
         _logger.info("Webhook outbox processor started (10s interval)")
         reconcile_task = asyncio.create_task(_reconciliation_loop())
         _logger.info("Reconciliation loop started (1h interval, advisory-lock guarded)")
-        retention_task = asyncio.create_task(_outbox_retention_loop())
-        _logger.info("Outbox retention loop started (24h interval, 30-day window)")
+    # Refresh-токены и сроки хранения чистятся и там, где вебхуки выключены.
+    retention_task = asyncio.create_task(_outbox_retention_loop())
+    _logger.info("Outbox retention loop started (24h interval, 30-day window)")
     yield
     # shutdown
     for bg_task in (task, reconcile_task, retention_task, news_task, materials_task):

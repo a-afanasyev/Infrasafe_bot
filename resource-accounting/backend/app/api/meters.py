@@ -1,6 +1,7 @@
 """Meter registry: CRUD, search, consumer links, number correction, replacement (ТЗ §5.2–5.3)."""
 
 import uuid
+from decimal import Decimal
 
 from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy import func, select
@@ -15,6 +16,8 @@ from app.models import (
     Meter,
     MeterObjectLink,
     MeterTag,
+    Reading,
+    ReportingPeriod,
     ResourceObject,
     Tag,
     User,
@@ -28,6 +31,9 @@ from app.schemas.meters import (
     MeterUpdate,
     ReplaceMeterIn,
 )
+from app.schemas.readings import ReadingIn
+from app.services.period_lock import lock_periods_from
+from app.services.readings import EDITABLE_PERIOD_STATUSES, recompute_forward, upsert_reading
 
 router = APIRouter(prefix="/meters", tags=["meters"])
 
@@ -123,6 +129,7 @@ def _apply_meter_payload(db: Session, user: User, meter: Meter, payload: MeterCr
     meter.serial_number = payload.serial_number
     meter.coefficient = payload.coefficient
     meter.max_digits = payload.max_digits
+    meter.initial_reading = payload.initial_reading
     meter.installed_at = payload.installed_at
     meter.photo_file_id = payload.photo_file_id
     meter.note = payload.note
@@ -230,6 +237,8 @@ def update_meter(
     before = {"name": meter.name, "primary_object_id": str(meter.primary_object_id)}
     updates = payload.model_dump(exclude_unset=True)
 
+    if "initial_reading" in updates and updates["initial_reading"] != meter.initial_reading:
+        _change_initial_reading(db, user, meter, updates["initial_reading"])
     if payload.primary_object_id is not None:
         _check_active_object(db, user, payload.primary_object_id)
         meter.primary_object_id = payload.primary_object_id
@@ -295,6 +304,43 @@ def correct_number(
     return {"data": serialize_meter(meter)}
 
 
+def _change_initial_reading(db: Session, user: User, meter: Meter, value: Decimal | None) -> None:
+    """Сменить базу первого расхода и пересчитать черновики; сданные месяцы не трогаем (A15-20)."""
+    lock_periods_from(db, user.tenant_id, "")
+    fixed = db.execute(
+        select(ReportingPeriod.month)
+        .join(Reading, Reading.reporting_period_id == ReportingPeriod.id)
+        .where(Reading.meter_id == meter.id, ReportingPeriod.status.not_in(EDITABLE_PERIOD_STATUSES))
+        .limit(1)
+    ).scalar_one_or_none()
+    if fixed:
+        raise conflict(f"Начальное показание изменить нельзя: показания за {fixed} уже сданы")
+    meter.initial_reading = value
+    recompute_forward(db, meter, "")
+
+
+def _save_final_reading(db: Session, user: User, old: Meter, payload: ReplaceMeterIn) -> None:
+    """Конечное показание снимаемого прибора — строкой ведомости месяца снятия (A15-17)."""
+    month = f"{payload.removed_at:%Y-%m}"
+    periods = lock_periods_from(db, user.tenant_id, month)
+    if not periods or periods[0].month != month:
+        raise conflict(f"Период {month} не создан: создайте его, чтобы учесть конечное показание")
+    if periods[0].status not in EDITABLE_PERIOD_STATUSES:
+        raise conflict(
+            f"Период {month} уже сдан: конечное показание записать нельзя. "
+            "Укажите дату снятия в открытом периоде или замените счётчик без конечного показания"
+        )
+    reading = upsert_reading(
+        db, old, periods[0],
+        ReadingIn(value=payload.final_reading, read_at=payload.removed_at,
+                  comment=f"Замена счётчика: {payload.reason}"),
+        user,
+    )
+    if reading.status == "error":
+        # Снятый прибор потом не исправить обычным вводом — отклоняем всю замену.
+        raise bad_request(f"Конечное показание не принято: {reading.validation_message}")
+
+
 @router.post("/{meter_id}/replace", response_model=dict)
 def replace_meter(
     meter_id: uuid.UUID,
@@ -307,6 +353,8 @@ def replace_meter(
     old = get_meter_or_404(db, user, meter_id)
     if old.status != "active":
         raise conflict("Заменить можно только активный счётчик")
+    if payload.final_reading is not None:
+        _save_final_reading(db, user, old, payload)
 
     old.status = "decommissioned"
     old.removed_at = payload.removed_at

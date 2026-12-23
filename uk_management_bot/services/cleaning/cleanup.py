@@ -50,13 +50,15 @@ async def run(session_factory, *, now: Optional[datetime] = None,
                 CleaningPhoto.media_id.is_not(None), CleaningPhoto.received_at < now - retention,
                 or_(CleaningPhoto.outcome == "superseded",
                     and_(CleaningPhoto.outcome == "activated", CleaningPhoto.is_current.is_(False))),
-            ).limit(_BATCH)
+            ).order_by(CleaningPhoto.received_at.desc()).limit(_BATCH)
         )).all()
         await db.commit()
 
     dropped = 0
     for photo_id, media_id in replaced:
-        await media_delete(media_id)  # не бросает; повторное удаление безвредно
+        # Не бросает; повторное удаление безвредно. Не удалился — ссылка остаётся до следующего прохода.
+        if await media_delete(media_id) is False:
+            continue
         async with session_factory() as db:
             await db.execute(update(CleaningPhoto).where(CleaningPhoto.id == photo_id).values(media_id=None))
             await db.commit()

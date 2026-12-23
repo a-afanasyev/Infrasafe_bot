@@ -211,3 +211,18 @@ async def test_list_returns_outgoing_and_incoming(client, db_session):
     by_dir = {it["direction"]: it for it in items}
     assert by_dir["outgoing"]["can_respond"] is False
     assert by_dir["incoming"]["can_respond"] is True
+
+
+async def test_accept_refused_when_shift_already_moved(client, db_session):
+    """A15-P3-02: менеджер успел отдать смену третьему — старая передача её не забирает."""
+    giver = await _user(db_session, 9101)
+    taker = await _user(db_session, 9102)
+    third = await _user(db_session, 9103)
+    shift = await _shift(db_session, third.id)
+    transfer = await _transfer(db_session, shift_id=shift.id, from_id=giver.id,
+                               to_id=taker.id, status="assigned")
+    _as(taker)
+    response = await client.post(f"{TR}/{transfer.id}/respond", json={"action": "accept"})
+    assert response.status_code == 422, response.text
+    await db_session.refresh(shift)
+    assert shift.user_id == third.id

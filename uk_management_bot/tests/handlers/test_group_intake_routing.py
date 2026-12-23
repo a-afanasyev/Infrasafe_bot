@@ -273,3 +273,80 @@ async def test_main_bot_group_start_produces_no_api_calls(live):
     update = Update(update_id=4, message=make_group_message("/start", from_id=444))
     await live.dp_main.feed_update(live.bot, update)
     assert live.session.calls == []
+
+
+# ─────────────── A15-01: кнопка меню при активном вводе ───────────────
+
+
+async def _feed_with_state(live, monkeypatch, text, raw_state, from_id):
+    """Отдать текст боевому диспетчеру в состоянии raw_state; → (победитель, состояние после)."""
+    from aiogram.dispatcher.event.handler import HandlerObject
+
+    db = live.db_factory()
+    if not db.query(User).filter_by(telegram_id=from_id).first():
+        db.add(User(telegram_id=from_id, roles='["applicant", "executor", "manager"]',
+                    active_role="manager", status="approved", phone="+998901112244", language="ru"))
+        db.commit()
+    db.close()
+    called: list[str] = []
+
+    async def record(self, *args, **kwargs):
+        called.append(self.callback.__name__)
+
+    context = live.dp_main.fsm.get_context(live.bot, chat_id=from_id, user_id=from_id)
+    await context.set_state(raw_state)
+    with monkeypatch.context() as mp:
+        original = HandlerObject.call
+
+        async def call(self, *args, **kwargs):
+            if self.callback.__module__.startswith("uk_management_bot.handlers"):
+                return await record(self)
+            return await original(self, *args, **kwargs)
+
+        mp.setattr(HandlerObject, "call", call)
+        await live.dp_main.feed_update(
+            live.bot, Update(update_id=9, message=make_private_message(text, from_id=from_id)))
+    after = await context.get_state()
+    await context.clear()
+    return called, after
+
+
+# from_id у каждого случая свой: ThrottlingMiddleware молча глотает частые сообщения.
+@pytest.mark.parametrize("from_id, raw_state, text, own_handler, menu_handler", [
+    (551, "ManagerStates:cancel_reason", "🔙 Назад", "handle_cancel_reason_text", None),
+    (552, "ManagerStates:cancel_reason", "👤 Профиль", "handle_cancel_reason_text", "show_profile"),
+    (553, "ExecutorRequestStates:waiting_purchase_comment", "👤 Профиль",
+     "executor_process_purchase_comment", "show_profile"),
+    (554, "RequestStates:waiting_clarify_reply", "❌ Отмена", "handle_clarify_reply_text", None),
+])
+async def test_menu_button_leaves_input(
+        live, monkeypatch, from_id, raw_state, text, own_handler, menu_handler):
+    called, after = await _feed_with_state(live, monkeypatch, text, raw_state, from_id)
+    assert own_handler not in called, f"кнопка меню записана как ввод: {called}"
+    assert after is None
+    if menu_handler:
+        assert called == [menu_handler]
+
+
+async def test_plain_text_still_reaches_input_handler(live, monkeypatch):
+    called, after = await _feed_with_state(
+        live, monkeypatch, "Дубль заявки", "ManagerStates:cancel_reason", 556)
+    assert called == ["handle_cancel_reason_text"]
+    assert after == "ManagerStates:cancel_reason"
+
+
+async def test_own_cancel_is_left_to_the_dialog(live, monkeypatch):
+    _called, after = await _feed_with_state(live, monkeypatch, "❌ Отмена", "RequestStates:category", 557)
+    assert after == "RequestStates:category", "у создания заявки своя «Отмена»"
+
+
+async def test_main_bot_tells_blocked_user_why(live):
+    """A15-P3-02: middleware стоит на update — раньше ответ не уходил никогда."""
+    db = live.db_factory()
+    db.add(User(telegram_id=777, roles='["applicant"]', active_role="applicant",
+                status="blocked", language="ru"))
+    db.commit()
+    db.close()
+    await live.dp_main.feed_update(
+        live.bot, Update(update_id=10, message=make_private_message("привет", from_id=777)))
+    assert live.session.calls == ["SendMessage"]

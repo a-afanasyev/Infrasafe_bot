@@ -371,18 +371,26 @@ def _decide_taxi(db: Session, data: AnprDecisionInput) -> EngineDecision:
     # Включаем 'used': исчерпанный одноразовый pass должен давать
     # pass_already_used (информативнее vehicle_not_found, §15 критерий 3).
     # 'revoked' исключаем — отозванный pass не считается найденным грантом.
-    ap = (
+    # A15-P3-04: пропуск, созданный позже (например, на завтра), не заслоняет
+    # действующий — впускает любой подходящий, причина отказа — по последнему.
+    passes = (
         db.query(AccessPass)
         .filter(
             AccessPass.plate_number_normalized == data.plate_number_normalized,
             AccessPass.pass_type == "taxi",
             AccessPass.status.in_(("active", "used")),
         )
-        .order_by(AccessPass.created_at.desc())
-        .first()
+        .order_by(AccessPass.created_at.desc(), AccessPass.id.desc())
+        .all()
     )
-    if ap is None:
+    if not passes:
         return _deny(DecisionReason.VEHICLE_NOT_FOUND.value)
+    decisions = [_check_taxi_pass(ap, data) for ap in passes]
+    return next((d for d in decisions if d.decision == "allow"), decisions[0])
+
+
+def _check_taxi_pass(ap: AccessPass, data: AnprDecisionInput) -> EngineDecision:
+    """Проверить один taxi-pass: зона, окно, остаток въездов."""
     if ap.zone_id is not None and data.zone_id is not None and ap.zone_id != data.zone_id:
         return _deny(DecisionReason.ZONE_NOT_ALLOWED.value, matched_pass_id=ap.id)
     if not _within_window(data.captured_at, ap.valid_from, ap.valid_until):

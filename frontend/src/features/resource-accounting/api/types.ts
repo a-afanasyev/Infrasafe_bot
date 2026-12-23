@@ -86,6 +86,7 @@ export interface Meter {
   serial_number: string | null;
   coefficient: string;
   max_digits: number | null;
+  initial_reading?: string | null;
   installed_at: string | null;
   removed_at?: string | null;
   replaces_meter_id?: string | null;
@@ -107,6 +108,7 @@ export interface MeterCreatePayload {
   serial_number?: string | null;
   coefficient?: string;
   max_digits?: number | null;
+  initial_reading?: string | null;
   installed_at?: string | null;
   note?: string | null;
   consumers?: { object_id: string; description?: string | null }[];
@@ -156,6 +158,7 @@ export interface WorksheetRow {
   consumers: string[];
   provider_name: string | null;
   coefficient: string;
+  meter_status?: MeterStatus;
   previous_value: string | null;
   previous_read_at: string | null;
   reading: WorksheetReading | null;

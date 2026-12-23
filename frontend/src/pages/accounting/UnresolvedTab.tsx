@@ -1,13 +1,13 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import LoadingSpinner from '../../components/shared/LoadingSpinner'
 import EmptyState from '../../components/shared/EmptyState'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
-  fmtNumber, isDecimal, normalizeDecimal, useAccountingWrite, useMaterials, useUnresolved,
+  fmtNumber, isDecimal, normalizeDecimal, notLoaded, useAccountingWrite, useMaterials, useUnresolved,
   materialLabel, type ResolveBody, type UnresolvedRow,
 } from '../../features/accounting/api'
+import { LoadState } from './Loaded'
 
 /**
  * Очередь «нет в справочнике» (И10): сопоставить с материалом — списание датой
@@ -18,7 +18,7 @@ export default function UnresolvedTab() {
   const queue = useUnresolved(true)
   const materials = useMaterials()
   const resolve = useAccountingWrite<ResolveBody>('post', (b) => `/unresolved/${b.line_id}`, 'accounting.resolved')
-  if (queue.isLoading || materials.isLoading) return <LoadingSpinner />
+  if (notLoaded(queue, materials)) return <LoadState queries={[queue, materials]} />
   const rows = queue.data ?? []
   if (!rows.length) return <EmptyState icon="✅" title={t('accounting.unresolvedEmpty')} />
   const active = (materials.data ?? []).filter((m) => m.is_active)

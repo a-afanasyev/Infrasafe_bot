@@ -58,10 +58,10 @@ export function createMemoryStore(): CleaningQueueStore {
 
 /** Поставить кадр в очередь; прежняя неотправленная запись этой точки заменяется. */
 export async function enqueue(store: CleaningQueueStore, item: CleaningQueueItem): Promise<void> {
-  for (const old of await store.list()) {
-    if (old.userId === item.userId && old.taskId === item.taskId && old.slot === item.slot) await store.remove(old.id)
-  }
-  await store.put(item)
+  const replaced = (await store.list()).filter(
+    (old) => old.userId === item.userId && old.taskId === item.taskId && old.slot === item.slot && old.id !== item.id)
+  await store.put(item) // сначала новый: сбой записи не должен стоить обоих кадров
+  for (const old of replaced) await store.remove(old.id)
 }
 
 /**
@@ -73,6 +73,10 @@ export async function flush(
   store: CleaningQueueStore, send: SendFn, userId: number, now: () => number = Date.now,
 ): Promise<number> {
   let sent = 0
+  // Пока кадр отправлялся, его могли переснять: заменённую запись не возвращаем.
+  const putBack = async (item: CleaningQueueItem) => {
+    if ((await store.list()).some((i) => i.id === item.id)) await store.put(item)
+  }
   for (const item of await store.list()) {
     if (item.userId !== userId || item.failed || item.nextAttemptAt > now()) continue
     let result: SendResult
@@ -85,10 +89,10 @@ export async function flush(
       await store.remove(item.id)
       sent += 1
     } else if (result.kind === 'final') {
-      await store.put({ ...item, failed: result.reason })
+      await putBack({ ...item, failed: result.reason })
     } else {
       const attempts = item.attempts + 1
-      await store.put({ ...item, attempts, nextAttemptAt: now() + retryDelay(attempts) })
+      await putBack({ ...item, attempts, nextAttemptAt: now() + retryDelay(attempts) })
       break // нет связи — остальные записи ждут следующего прохода
     }
   }
@@ -135,19 +139,31 @@ export async function openCleaningStore(): Promise<CleaningQueueStore> {
   } catch {
     return createMemoryStore()
   }
+  // Место на телефоне кончилось — кадр живёт в памяти до конца сеанса, а не пропадает.
+  const overflow = createMemoryStore()
   const tx = (mode: IDBTransactionMode) => db.transaction(STORE, mode).objectStore(STORE)
   return {
     async list() {
       const rows = (await promisify(tx('readonly').getAll())) as StoredItem[]
+      const inMemory = await overflow.list()
       return rows
+        .filter((row) => !inMemory.some((i) => i.id === row.id))
         .map(({ photoBytes, photoType, ...rest }) => ({ ...rest, photo: new Blob([photoBytes], { type: photoType }) }))
+        .concat(inMemory)
         .sort((a, b) => a.capturedAt - b.capturedAt)
     },
-    async put({ photo, ...rest }) {
+    async put(item) {
+      const { photo, ...rest } = item
       const stored: StoredItem = { ...rest, photoBytes: await photo.arrayBuffer(), photoType: photo.type || 'image/jpeg' }
-      await promisify(tx('readwrite').put(stored))
+      try {
+        await promisify(tx('readwrite').put(stored))
+        await overflow.remove(item.id)
+      } catch {
+        await overflow.put(item)
+      }
     },
     async remove(id) {
+      await overflow.remove(id)
       await promisify(tx('readwrite').delete(id))
     },
   }

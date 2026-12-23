@@ -16,7 +16,7 @@ function mock() {
     })),
     http.get('*/api/v2/accounting/inventories/3', () => HttpResponse.json({
       id: 3, status: 'posted', started_by_name: 'Кладовщик', abort_reason: null, lines: [
-        { material_id: 1, material_name: 'Кабель', unit: 'м', is_integer: false, qty_book: '10', qty_in_requests: null, qty_fact: '7' },
+        { material_id: 1, material_name: 'Кабель', unit: 'м', is_integer: false, qty_book: '10', qty_in_requests: '2', qty_fact: '7' },
         { material_id: 2, material_name: 'Лампа', unit: 'шт', is_integer: true, qty_book: '4', qty_in_requests: null, qty_fact: '5' },
       ],
     })),
@@ -46,8 +46,8 @@ describe('Печатные формы (4.4)', () => {
     render(<PrintPage />, { routerEntries: ['/print?form=compare&id=3'] })
     expect(await screen.findByRole('heading', { name: /Сличительная ведомость .*№ СВ-3/ })).toBeInTheDocument()
     const rows = screen.getAllByRole('row')
-    expect(rows[1]).toHaveTextContent('Кабель' + 'м' + '10' + '7' + '3')
-    expect(rows[2]).toHaveTextContent('Лампа' + 'шт' + '4' + '5' + '1')
+    expect(rows[1]).toHaveTextContent('Кабель' + 'м' + '10' + '2' + '7' + '1')
+    expect(rows[2]).toHaveTextContent('Лампа' + 'шт' + '4' + '0' + '5' + '1')
     expect(screen.getByText('Иванов И.')).toBeInTheDocument()
     expect(screen.getByText('Юсупов Ю.')).toBeInTheDocument()
   })

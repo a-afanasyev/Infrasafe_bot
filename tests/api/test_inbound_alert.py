@@ -111,15 +111,6 @@ async def building(db_session):
     return b
 
 
-@pytest.fixture(autouse=True)
-def _stub_replay(monkeypatch):
-    """Redis is unavailable in tests — stub the fast-guard (webhook_inbox is the
-    authoritative dedup anyway)."""
-    async def _no_replay(event_id: str) -> bool:
-        return False
-    monkeypatch.setattr("uk_management_bot.services.inbound_alert.is_replay", _no_replay)
-
-
 # ── tests ────────────────────────────────────────────────────────────
 
 @pytest.mark.asyncio
@@ -154,6 +145,26 @@ async def test_duplicate_event_returns_409(webhook_client, building, monkeypatch
     assert first.status_code == 202
     assert second.status_code == 409
     assert second.json()["request_number"] == first.json()["request_number"]
+
+
+@pytest.mark.asyncio
+async def test_retry_after_failed_first_attempt_creates_request(webhook_client, building, monkeypatch):
+    """A15-09: первая попытка упала до записи — повтор обязан создать заявку, а не 409."""
+    _set_secrets(monkeypatch)
+    from uk_management_bot.services import inbound_alert
+
+    real = inbound_alert._create_request
+
+    async def boom(*_a, **_k):
+        raise RuntimeError("db down")
+
+    raw = _alert_body("evt-retry", _expected_external_id(building.id))
+    monkeypatch.setattr(inbound_alert, "_create_request", boom)
+    with pytest.raises(RuntimeError):
+        await webhook_client.post(URL, content=raw, headers=_signed(raw, "203.0.114.31"))
+    monkeypatch.setattr(inbound_alert, "_create_request", real)
+    again = await webhook_client.post(URL, content=raw, headers=_signed(raw, "203.0.114.32"))
+    assert again.status_code == 202 and again.json()["request_number"]
 
 
 @pytest.mark.asyncio

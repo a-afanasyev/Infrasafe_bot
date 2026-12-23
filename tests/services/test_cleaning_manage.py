@@ -9,6 +9,7 @@ from uk_management_bot.database.models.cleaning import (
     CleaningBuildingSettings,
     CleaningPlanVersion,
 )
+from uk_management_bot.database.models.user import User
 from uk_management_bot.services.cleaning import assignments, days, load, plans
 from uk_management_bot.services.cleaning.planning import PlanError, parse_items
 from uk_management_bot.utils.business_time import business_wall_clock
@@ -209,3 +210,7 @@ async def test_load_reports_entrances_with_plan_but_without_cleaner(db):
     await assignments.assign(db, building_id=1, entrances=[1], user_id=CLEANER, actor_id=MANAGER, now=_at(MON - timedelta(days=1)))
     report = await load.report(db, day=MON, norm=40)
     assert report.unassigned == [(1, 2), (1, 3)]
+    (await db.get(User, CLEANER)).status = "blocked"  # A15-16
+    await db.flush()
+    report = await load.report(db, day=MON, norm=40)
+    assert (report.unassigned, report.cleaners) == ([(1, 1), (1, 2), (1, 3)], {})

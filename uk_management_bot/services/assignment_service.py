@@ -43,6 +43,7 @@ def apply_executor_reassign(
     if active is not None and active.assignment_type == ASSIGNMENT_TYPE_INDIVIDUAL:
         active.executor_id = new_executor_id
     request.executor_id = new_executor_id
+    request.assigned_at = datetime.now(timezone.utc)  # срок и аналитика — от нового исполнителя
 
 
 class AssignmentService:

@@ -5,7 +5,7 @@ import { useQuery } from '@tanstack/react-query'
 import LoadingSpinner from '../../components/shared/LoadingSpinner'
 import { Button } from '@/components/ui/button'
 import {
-  ACCOUNTING_BASE, accountingError, accountingHttp, fmtNumber, useAccountingStatus, useInventory, useRequestIssues,
+  ACCOUNTING_BASE, accountingError, accountingHttp, fmtNumber, inventoryDiff, useAccountingStatus, useInventory, useRequestIssues,
   type FormIssue, type Inventory, type ReceiptForm, type Signers,
 } from '../../features/accounting/api'
 
@@ -114,10 +114,10 @@ function build(form: FormKind, data: unknown, p: { id: number; rn: string; from:
   }
   return {
     number: `СВ-${inv.id}`, meta: [[L('inventory'), `ИНВ-${inv.id}`]],
-    head: ['№', L('material'), L('unit'), L('book'), L('fact'), L('surplus'), L('shortage')],
+    head: ['№', L('material'), L('unit'), L('book'), L('inRequests'), L('fact'), L('surplus'), L('shortage')],
     rows: inv.lines.map((l, i) => {
-      const diff = l.qty_fact == null ? 0 : Number(l.qty_fact) - Number(l.qty_book)
-      return [i + 1, l.material_name, l.unit, fmtNumber(l.qty_book), l.qty_fact == null ? '' : fmtNumber(l.qty_fact),
+      const diff = l.qty_fact == null ? 0 : inventoryDiff(l, l.qty_fact)
+      return [i + 1, l.material_name, l.unit, fmtNumber(l.qty_book), fmtNumber(l.qty_in_requests ?? 0), l.qty_fact == null ? '' : fmtNumber(l.qty_fact),
         diff > 0 ? fmtNumber(diff) : '', diff < 0 ? fmtNumber(-diff) : '']
     }),
     signers: ['commission', 'storekeeper', 'accountant'],

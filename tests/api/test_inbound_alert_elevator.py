@@ -58,10 +58,6 @@ def _env(monkeypatch):
     monkeypatch.setattr(settings, "UK_WEBHOOK_SECRET_NEXT", "")
     monkeypatch.setattr(settings, "ELEVATORS_ENABLED", True)
 
-    async def _no_replay(event_id: str) -> bool:
-        return False
-    monkeypatch.setattr("uk_management_bot.services.inbound_alert.is_replay", _no_replay)
-
 
 @pytest_asyncio.fixture
 async def webhook_client(db_session_factory):

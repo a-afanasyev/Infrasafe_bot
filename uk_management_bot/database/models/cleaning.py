@@ -36,8 +36,8 @@ TRUST_LEVELS = ("live", "deferred", "offline", "late")
 COMPLAINT_OUTCOMES = ("pending", "confirmed", "unfounded")
 
 
-def _json():
-    return JSON().with_variant(JSONB(), "postgresql")
+def _json(**kwargs):
+    return JSON(**kwargs).with_variant(JSONB(**kwargs), "postgresql")
 
 
 def _in(column: str, values: tuple[str, ...]) -> str:
@@ -146,6 +146,9 @@ class CleaningTask(Base):
     version = Column(Integer, nullable=False, default=1, server_default=text("1"))
     session_opened_at = Column(DateTime(timezone=True), nullable=True)
     sampled = Column(Boolean, nullable=True)
+    # Точки, которые осталось переснять после «Вернуть на досъёмку»; NULL — не возвращали,
+    # [] — всё переснято (alembic 046).
+    reshoot_slots = Column(_json(none_as_null=True), nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
 

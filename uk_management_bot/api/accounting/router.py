@@ -564,6 +564,14 @@ async def _in_requests() -> dict[int, Decimal]:
         return await materials.held_by_requests(db)
 
 
+async def _require_resolved() -> None:
+    """Неразобранное «нет в справочнике» со склада взято, а материала у строки нет: недостача
+    спишет его, а разбор — второй раз (A15-11). Проверяем на старте (потом склад закрыт
+    и сопоставить нельзя) и на проведении — строки могли появиться во время подсчёта."""
+    if await unresolved.list_unresolved(AsyncSessionLocal):
+        raise HTTPException(status_code=409, detail="unresolved_lines")
+
+
 async def _with_requests(sheet: dict) -> dict:
     """Ведомость + «сейчас в заявках» для предпросмотра сличения (фиксируется при проведении)."""
     if sheet.get("status") == "counting":
@@ -588,6 +596,7 @@ async def get_inventory(inventory_id: PathId, user: User = Depends(require_actio
 async def start_inventory(request: Request, user: User = Depends(require_action("accounting.inventory.manage"))):
     """Старт: склад заблокирован — приход и расход закрыты до проведения или снятия."""
     _require_live()
+    await _require_resolved()
     return await _with_requests(await service_request("POST", "/inventories", user, json={}))
 
 
@@ -606,6 +615,7 @@ async def post_inventory(request: Request, body: InventoryPostIn, inventory_id: 
                          user: User = Depends(require_action("accounting.inventory.post"))):
     """Проведение: «в заявках» считает ядро в момент проведения (И14), а не клиент."""
     _require_live()
+    await _require_resolved()
     held = await _in_requests()
     command = {"in_requests": [{"material_id": mid, "qty": str(qty)} for mid, qty in held.items()],
                **body.model_dump(mode="json")}

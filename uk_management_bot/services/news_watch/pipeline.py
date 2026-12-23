@@ -23,6 +23,7 @@ from functools import lru_cache
 from typing import Optional, Sequence
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from uk_management_bot.config.settings import settings
@@ -47,6 +48,7 @@ from uk_management_bot.database.models.notice import (
 from uk_management_bot.services.llm.client import llm_json_async
 from uk_management_bot.services.news_watch.config import load_config, normalize_word
 from uk_management_bot.services.news_watch.limiter import news_watch_llm_allowed
+from uk_management_bot.utils.business_time import BUSINESS_TZ, to_business
 
 logger = logging.getLogger(__name__)
 
@@ -54,6 +56,8 @@ _TEXT_LIMIT = 3000
 _SUMMARY_LIMIT = 500
 # Сколько суток показывать новость канала, если окно отключения не названо.
 _SHOW_DAYS = 3
+# Начало без конца, названное раньше публикации на столько, — ошибка модели в годе или месяце.
+_STALE_START = timedelta(days=30)
 _MAX_TOKENS = 500
 _ICONS = {"power": "⚡", "water": "💧", "gas": "🔥", "heating": "🌡", "internet": "🌐", "other": "📢"}
 
@@ -119,8 +123,10 @@ _BASE_PROMPT = (
     "именно по нашим адресам/району/махалле/ориентирам из описания. Общегородские "
     "новости без привязки к нашему району, реклама, поздравления — не касаются.\n"
     "Верни JSON: relevant (true/false); kind — power|water|gas|heating|internet|other; "
-    "starts_at/ends_at — ISO 8601 с датой и временем, если они названы, иначе null "
-    "(год — текущий, если не указан); summary_ru и summary_uz — одно-два предложения "
+    "starts_at/ends_at — ISO 8601 с датой и временем, если они названы, иначе null; "
+    "время в сообщениях местное (Ташкент, UTC+5): пиши его как в сообщении, со смещением +05:00; "
+    "недостающие год, месяц и день («завтра», «29-го») считай от даты публикации — она дана "
+    "вместе с сообщением; summary_ru и summary_uz — одно-два предложения "
     "для жителей на каждом языке: что отключают, где, когда (без ссылок и телефонов); "
     "confidence — уверенность 0..1, что это про наш комплекс. Если relevant=false — "
     "summary_ru и summary_uz пустые строки (пересказ не нужен)."
@@ -145,7 +151,19 @@ def _parse_iso(raw: object) -> Optional[datetime]:
         value = datetime.fromisoformat(raw.strip().replace("Z", "+00:00"))
     except ValueError:
         return None
-    return value if value.tzinfo is not None else value.replace(tzinfo=timezone.utc)
+    # Без зоны модель пишет время из новости, то есть местное.
+    return value if value.tzinfo is not None else value.replace(tzinfo=BUSINESS_TZ)
+
+
+def _sane_window(starts: Optional[datetime], ends: Optional[datetime],
+                 posted: datetime) -> tuple[Optional[datetime], Optional[datetime]]:
+    """Окно отключения или (None, None), если модель ошиблась с датой: конец не позже
+    начала либо раньше самой публикации. Без окна новость живёт ``_SHOW_DAYS`` суток."""
+    if ends is not None and (ends <= posted or (starts is not None and ends <= starts)):
+        return None, None
+    if ends is None and starts is not None and starts < posted - _STALE_START:
+        return None, None
+    return starts, ends
 
 
 def _parse_verdict(payload: dict) -> Optional[dict]:
@@ -169,10 +187,16 @@ def _parse_verdict(payload: dict) -> Optional[dict]:
     }
 
 
-async def classify_async(text: str, complex_context: str, instructions: str = "") -> Optional[dict]:
+async def classify_async(text: str, complex_context: str, instructions: str = "",
+                         posted_at: Optional[datetime] = None) -> Optional[dict]:
+    posted = posted_at or datetime.now(timezone.utc)
+    if posted.tzinfo is None:
+        posted = posted.replace(tzinfo=timezone.utc)
     payload = await llm_json_async(
         system=_system_prompt(complex_context, instructions),
-        user=f"Сообщение:\n{text[:_TEXT_LIMIT]}",  # html-raw: промпт LLM, не Telegram
+        # Дата — в сообщении, а не в system: тот кэшируется провайдером.
+        user=(f"Дата публикации (Ташкент): {to_business(posted):%Y-%m-%d %H:%M}\n"
+              f"Сообщение:\n{text[:_TEXT_LIMIT]}"),  # html-raw: промпт LLM, не Telegram
         schema=_schema(),
         model=settings.NEWS_WATCH_MODEL,
         timeout=settings.NEWS_WATCH_LLM_TIMEOUT,
@@ -181,7 +205,11 @@ async def classify_async(text: str, complex_context: str, instructions: str = ""
         retry_allowed=news_watch_llm_allowed,  # повтор — тоже платный вызов, из того же бюджета
         tag="news_watch",
     )
-    return _parse_verdict(payload) if payload is not None else None
+    verdict = _parse_verdict(payload) if payload is not None else None
+    if verdict is None:
+        return None
+    starts, ends = _sane_window(verdict["starts_at"], verdict["ends_at"], posted)
+    return {**verdict, "starts_at": starts, "ends_at": ends}
 
 
 # ───────────── inbox ─────────────
@@ -194,14 +222,18 @@ async def _news_instructions(db: AsyncSession) -> str:
     return (await load_auto_manager_config(db))["ai"].get("news_instructions", "")
 
 
+async def _find_by_source(db: AsyncSession, inbound: Inbound) -> Optional[NewsItem]:
+    return (await db.execute(
+        select(NewsItem).where(NewsItem.source_chat_id == inbound.source_chat_id,
+                               NewsItem.source_message_id == inbound.source_message_id)
+    )).scalar_one_or_none()
+
+
 async def ingest(db: AsyncSession, inbound: Inbound) -> tuple[NewsItem, bool]:
     """Принять новость. Возвращает (строка, создана ли сейчас). Коммитит."""
     if not settings.NEWS_WATCH_ENABLED:
         raise NewsWatchError("news-watch выключен")
-    existing = (await db.execute(
-        select(NewsItem).where(NewsItem.source_chat_id == inbound.source_chat_id,
-                               NewsItem.source_message_id == inbound.source_message_id)
-    )).scalar_one_or_none()
+    existing = await _find_by_source(db, inbound)
     if existing is not None:
         return existing, False
 
@@ -213,7 +245,8 @@ async def ingest(db: AsyncSession, inbound: Inbound) -> tuple[NewsItem, bool]:
     )
     if prefilter(inbound.text, cfg["keywords"], cfg["event_keywords"]):
         if await news_watch_llm_allowed():
-            verdict = await classify_async(inbound.text, cfg["complex_context"], await _news_instructions(db))
+            verdict = await classify_async(inbound.text, cfg["complex_context"], await _news_instructions(db),
+                                           inbound.posted_at)
         else:
             # A11-CODE-02: бюджет исчерпан или Redis недоступен — LLM не зовём,
             # новость не теряется: pending без вердикта, решает человек.
@@ -229,7 +262,15 @@ async def ingest(db: AsyncSession, inbound: Inbound) -> tuple[NewsItem, bool]:
             item.starts_at, item.ends_at = verdict["starts_at"], verdict["ends_at"]
             item.status = NEWS_STATUS_PENDING if verdict["relevant"] else NEWS_STATUS_IGNORED
     db.add(item)
-    await db.flush()
+    try:
+        await db.flush()
+    except IntegrityError:
+        # Юзербот повторил запрос, пока шёл вызов модели: первый успел записать.
+        await db.rollback()
+        existing = await _find_by_source(db, inbound)
+        if existing is None:
+            raise
+        return existing, False
 
     if (item.status == NEWS_STATUS_PENDING and item.relevant and cfg["auto_publish"]
             and (item.confidence or 0.0) >= cfg["min_confidence"]):
@@ -302,7 +343,8 @@ async def _publish_item(db: AsyncSession, item: NewsItem, *, user_id: Optional[i
 
 
 async def _get_item(db: AsyncSession, item_id: int) -> NewsItem:
-    item = await db.get(NewsItem, item_id)
+    # Блокировка: «Опубликовать» и «Отклонить» одновременно — решает первый.
+    item = await db.get(NewsItem, item_id, with_for_update=True, populate_existing=True)
     if item is None:
         raise NewsWatchError(f"новость {item_id} не найдена")
     return item

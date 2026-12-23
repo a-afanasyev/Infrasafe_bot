@@ -158,6 +158,19 @@ def test_clarification_moves_request_and_asks_in_user_language(SF, monkeypatch, 
     assert quiet["notify"].await_args.kwargs["clarification_text"] == "Aynan nima ishlamayapti?"
 
 
+@pytest.mark.parametrize("description, llm_urgency", [("газ где-то", "low"), ("что-то не работает", "critical")])
+def test_emergency_is_not_stopped_by_clarification(SF, monkeypatch, quiet, description, llm_urgency):
+    """A15-05: «Уточнение» оставляло аварию без исполнителя, карточки и SLA."""
+    _seed(SF, description=description)
+    _llm(monkeypatch, _payload(needs_clarification=True, urgency=llm_urgency,
+                               clarification_question_ru="Где именно?",
+                               clarification_question_uz="Qayerda?"))
+    out = apply_triage_sync(NUM, AI_CFG, SF)
+    assert out.clarified is False
+    req = _req(SF)
+    assert (req.status, req.urgency) == (C.REQUEST_STATUS_NEW, "critical")
+
+
 def test_clarify_disabled_by_config(SF, monkeypatch, quiet):
     _seed(SF)
     _llm(monkeypatch, _payload(needs_clarification=True, clarification_question_ru="?",

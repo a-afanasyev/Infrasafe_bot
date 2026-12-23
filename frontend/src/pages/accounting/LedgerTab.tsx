@@ -4,12 +4,12 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import EmptyState from '../../components/shared/EmptyState'
-import LoadingSpinner from '../../components/shared/LoadingSpinner'
 import {
   accountingError, downloadAccountingFile, fmtNumber, inTwa, useAccountingWrite, useLedger, usePostingRules, useReceiptRegister,
   type LedgerEntry, type LedgerView, type PostingRule, type Turnover,
 } from '../../features/accounting/api'
 import { todayInDisplayTz as businessToday } from '../../utils/timezone'
+import Loaded from './Loaded'
 import PeriodsView from './PeriodsView'
 
 const cell = 'px-3 py-2 text-sm border-b border-border'
@@ -58,23 +58,6 @@ export default function LedgerTab({ canEdit }: { canEdit: boolean }) {
 }
 
 type Params = { date_from: string; date_to: string; account: string }
-
-function Loaded<T>({ query, children }: {
-  query: { isLoading: boolean; isError: boolean; error: unknown; data?: T; refetch: () => unknown }
-  children: (data: T) => React.ReactNode
-}) {
-  const { t } = useTranslation()
-  if (query.isLoading) return <LoadingSpinner />
-  if (query.isError) {
-    return (
-      <div role="alert" className="flex items-center gap-3 text-sm text-text-secondary">
-        {accountingError(query.error, t('accounting.errors.generic'), t)}
-        <Button size="sm" variant="outline" onClick={() => void query.refetch()}>{t('twa.retry')}</Button>
-      </div>
-    )
-  }
-  return query.data === undefined ? null : <>{children(query.data)}</>
-}
 
 function Entries({ entries }: { entries: LedgerEntry[] }) {
   const { t } = useTranslation()

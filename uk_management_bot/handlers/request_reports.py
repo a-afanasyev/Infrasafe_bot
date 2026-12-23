@@ -534,7 +534,7 @@ def format_report_for_display(request: Request, report_comments: list, language:
             report_text += f"\n📝 **{get_text('request_reports.handlers.additional_reports', language=language)}**:\n"
             for comment in report_comments[:3]:  # Показываем только последние 3
                 user = comment.user.full_name if comment.user else get_text("request_reports.handlers.user_label", language=language).format(user_id=comment.user_id)
-                date_str = comment.created_at.strftime('%d.%m.%Y %H:%M') if comment.created_at else get_text("request_reports.handlers.unknown_date", language=language)
+                date_str = fmt_datetime(comment.created_at) if comment.created_at else get_text("request_reports.handlers.unknown_date", language=language)
                 report_text += f"👤 **{html.escape(user)}** ({date_str}):\n{html.escape(comment.comment_text or '')}\n\n"
 
         return report_text

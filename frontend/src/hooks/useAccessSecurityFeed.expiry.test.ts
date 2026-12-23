@@ -132,3 +132,21 @@ describe('useAccessSecurityFeed — поколение эффекта (StrictMod
     expect(FakeWebSocket.instances).toHaveLength(3)
   })
 })
+
+describe('useAccessSecurityFeed — долгий обрыв (A15-P3-04)', () => {
+  it('переподключается и после шести неудачных попыток', () => {
+    vi.useFakeTimers()
+    try {
+      renderHook(() => useAccessSecurityFeed())
+      for (let i = 0; i < 10; i += 1) {
+        act(() => {
+          FakeWebSocket.instances.at(-1)?.onclose?.({ code: 1006 })
+          vi.advanceTimersByTime(15_000)
+        })
+      }
+      expect(FakeWebSocket.instances).toHaveLength(11)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})

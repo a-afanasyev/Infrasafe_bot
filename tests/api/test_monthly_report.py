@@ -102,3 +102,42 @@ async def test_delivery_failure_does_not_stop_others(db_session, db_session_fact
                                         session_factory=db_session_factory)
     assert sent == 1 and [c for c, _, _ in bot.sent] == [700002]
 
+
+
+@pytest.mark.asyncio
+async def test_failed_build_does_not_consume_the_month(db_session, db_session_factory, redis, monkeypatch):
+    """A15-28: метка ставилась до сборки — сбой лишал менеджеров отчёта."""
+    await _seed(db_session)
+    real = mr.build_completed_csv
+
+    async def boom(*_a, **_k):
+        raise RuntimeError("db down")
+
+    monkeypatch.setattr(mr, "build_completed_csv", boom)
+    with pytest.raises(RuntimeError):
+        await mr.send_monthly_report(FakeBot(), today=date(2026, 10, 1), session_factory=db_session_factory)
+    monkeypatch.setattr(mr, "build_completed_csv", real)
+    assert await mr.send_monthly_report(
+        FakeBot(), today=date(2026, 10, 1), session_factory=db_session_factory) == 2
+
+
+@pytest.mark.asyncio
+async def test_average_is_per_request_not_per_executor(db_session, db_session_factory, redis):
+    """A15-27: у Ивана одна работа 2 ч, у Петра три по 6 ч → 5 ч, а не (2 + 6) / 2 = 4."""
+    await _seed(db_session)
+    petr = User(telegram_id=700004, roles='["executor"]', active_role="executor",
+                status="approved", language="ru", first_name="Пётр")
+    db_session.add(petr)
+    await db_session.flush()
+    for n in range(2, 5):
+        db_session.add(Request(
+            request_number=f"260915-00{n}", user_id=petr.id, category="plumbing", status="Принято",
+            description="d", urgency="low", is_returned=False, manager_confirmed=False, executor_id=petr.id,
+            created_at=datetime(2026, 9, 15, 5, tzinfo=timezone.utc),
+            assigned_at=datetime(2026, 9, 15, 6, tzinfo=timezone.utc),
+            executed_at=datetime(2026, 9, 15, 12, tzinfo=timezone.utc),
+            completed_at=datetime(2026, 9, 16, 5, tzinfo=timezone.utc)))
+    await db_session.commit()
+    bot = FakeBot()
+    await mr.send_monthly_report(bot, today=date(2026, 10, 1), session_factory=db_session_factory)
+    assert "5,0" in bot.sent[0][2] or ": 5 " in bot.sent[0][2], bot.sent[0][2]

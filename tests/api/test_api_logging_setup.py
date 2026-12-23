@@ -63,3 +63,19 @@ def test_root_logger_gets_handler_after_setup():
     setup_structured_logging()
 
     assert root.handlers, "прикладные логи снова уходили бы в никуда"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("webhooks", [False, True])
+async def test_retention_loop_runs_regardless_of_webhooks(monkeypatch, webhooks):
+    """A15-P3-05: чистка refresh-токенов и сроков хранения не зависит от вебхуков."""
+    import asyncio
+
+    from uk_management_bot.api import lifecycle
+
+    monkeypatch.setattr(lifecycle.settings, "INFRASAFE_WEBHOOK_ENABLED", webhooks)
+    app = type("App", (), {"state": type("S", (), {})()})()
+    async with lifespan(app):
+        names = {task.get_coro().__qualname__.rsplit(".", 1)[-1] for task in asyncio.all_tasks()}
+    assert "_outbox_retention_loop" in names
+    assert ("_outbox_loop" in names) is webhooks

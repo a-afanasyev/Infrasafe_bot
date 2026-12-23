@@ -502,8 +502,7 @@ function UserDropdown({ collapsed }: { collapsed: boolean }) {
             role="menuitem"
             onClick={async () => {
               setOpen(false)
-              await logout()
-              navigate('/login')
+              if (await logout()) navigate('/login')
             }}
             className="flex w-full items-center gap-2.5 px-4 py-2.5 text-left text-[13px] text-red font-[family-name:var(--font-display)] hover:bg-bg-surface transition-colors"
           >

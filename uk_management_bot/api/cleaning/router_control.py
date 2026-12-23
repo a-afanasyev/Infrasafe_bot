@@ -6,7 +6,7 @@
 from __future__ import annotations
 
 from datetime import date, datetime, timedelta
-from typing import Any, Literal, Optional
+from typing import Annotated, Any, Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Response
 from pydantic import BaseModel, Field
@@ -106,6 +106,7 @@ class CleaningTaskCardOut(BaseModel):
     version: int
     works: list[str]
     slots_required: list[str]
+    reshoot_slots: Optional[list[str]]
     session_opened_at: Optional[datetime]
     current: list[CleaningPhotoOut]
     evidence: list[CleaningPhotoOut]
@@ -118,6 +119,8 @@ class CleaningDecisionIn(BaseModel):
     to: Literal["accepted", "rejected", "in_progress", "review"]
     version: int = Field(ge=1)
     comment: Optional[str] = Field(default=None, max_length=1000)
+    slots: Optional[list[Annotated[str, Field(max_length=40)]]] = Field(
+        default=None, max_length=100, description="Точки к пересъёмке при возврате; не заданы — все")
 
 
 class CleaningResponsibleIn(BaseModel):
@@ -215,7 +218,7 @@ async def task_card(task_id: int = TaskId, db: AsyncSession = Depends(get_db), u
     task = card.task
     return CleaningTaskCardOut(
         task=_row(task, card.address, len(card.current)), version=task.version, works=list(task.works),
-        slots_required=list(task.slots_required), session_opened_at=task.session_opened_at,
+        slots_required=list(task.slots_required), reshoot_slots=task.reshoot_slots, session_opened_at=task.session_opened_at,
         current=[_photo(p) for p in card.current], evidence=[_photo(p) for p in card.evidence],
         other=[_photo(p) for p in card.other],
         events=[CleaningEventOut(kind=e.kind, actor_id=e.actor_id, from_status=e.from_status,
@@ -231,7 +234,7 @@ async def decide(request: Request, body: CleaningDecisionIn, task_id: int = Task
     """Принять / отклонить / вернуть на досъёмку / открыть повторно. 409 ``stale`` — задание изменилось."""
     try:
         task = await control.decide(db, task_id, to=body.to, actor_id=user.id, version=body.version,
-                                    comment=body.comment)
+                                    comment=body.comment, slots=body.slots)
     except control.ControlError as exc:
         raise _http(exc) from None
     await db.commit()

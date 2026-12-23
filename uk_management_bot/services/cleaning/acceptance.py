@@ -60,6 +60,9 @@ async def evaluate(db: AsyncSession, task: CleaningTask, rules: Rules) -> Verdic
     trusted = {"live", "deferred"} if rules["allow_deferred_auto"] else {"live"}
     reasons: list[str] = []
 
+    if task.reshoot_slots is not None:  # возвращал человек — смотрит тоже человек
+        reasons.append("reshoot")
+
     if any(p.trust_level not in trusted for p in photos):
         reasons.append("not_live")
 

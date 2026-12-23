@@ -1,6 +1,6 @@
 """Ежемесячный автоотчёт менеджерам: CSV принятых заявок + сводка в подписи.
 
-1-го числа в 09:00 по Ташкенту (джоба в `utils/shift_scheduler.py`) каждому
+1-го числа в 09:00 по Ташкенту, с повтором в 10:00 и 11:00 (джоба в `utils/shift_scheduler.py`) каждому
 активному менеджеру уходит файл за прошлый календарный месяц — тот же CSV, что
 выгружает дашборд (`build_completed_csv`). Best-effort: ошибки логируются,
 джоба не падает. Повтор за тот же месяц (рестарт бота, вторая реплика)
@@ -18,7 +18,7 @@ from uk_management_bot.utils.business_time import business_today
 from uk_management_bot.utils.helpers import get_text
 
 from .csv_export import DASHBOARD_REQUEST_PATH, build_completed_csv, export_filename
-from .executors import ExecutorSummary, executor_summaries
+from .executors import ExecutorSummary, executor_summaries, load_accepted
 from .period import mean
 from .problems import Problem, ProblemsReport
 from .problems_runs import run_monthly
@@ -44,13 +44,13 @@ class ReportSummary:
     top: list[tuple[str, int]]
 
 
-def summarize(rows: list[ExecutorSummary]) -> ReportSummary:
+def summarize(rows: list[ExecutorSummary], avg_work_hours: Optional[float]) -> ReportSummary:
     ranked = [r for r in rows if r.accepted and r.user_id is not None]
     return ReportSummary(
         accepted=sum(r.accepted for r in rows),
         executed=sum(r.executed for r in rows),
         returned=sum(r.returned for r in rows),
-        avg_work_hours=mean(r.avg_work_hours for r in ranked),
+        avg_work_hours=avg_work_hours,
         top=[(r.name or "—", r.accepted) for r in ranked[:TOP_EXECUTORS]],
     )
 
@@ -189,15 +189,19 @@ async def send_monthly_report(
         return 0
 
     first, last = previous_month(today or business_today())
-    if not force and not await _claim_month(first):
-        logger.info("monthly_report: отчёт за %s уже отправлен", first.isoformat()[:7])
-        return 0
-
     async with session_factory() as db:
         sla_hours = (await load_config(db))["sla_hours"]
         payload, count = await build_completed_csv(db, first, last, sla_hours)
-        summary = summarize(await executor_summaries(db, first, last, sla_hours))
+        # Среднее по заявкам, как в дашборде, а не среднее средних по исполнителям.
+        accepted = await load_accepted(db, first, last)
+        summary = summarize(await executor_summaries(db, first, last, sla_hours),
+                            mean(r.work_hours for r in accepted))
         recipients = await manager_recipients_async(db)
+
+    # Месяц помечается, когда отчёт уже собран: сбой сборки не съедает его, следующий запуск повторит.
+    if not force and not await _claim_month(first):
+        logger.info("monthly_report: отчёт за %s уже отправлен", first.isoformat()[:7])
+        return 0
 
     data = payload.encode("utf-8")
     filename = export_filename("completed_requests", first, last)

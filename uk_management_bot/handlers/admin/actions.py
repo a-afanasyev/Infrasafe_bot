@@ -1,4 +1,5 @@
 """Менеджер: приёмка/отклонение/уточнение/закуп/выполнение/удаление заявок."""
+import asyncio
 from aiogram import F
 from aiogram.types import Message, CallbackQuery, InlineKeyboardMarkup, InlineKeyboardButton
 from aiogram.fsm.context import FSMContext
@@ -300,6 +301,23 @@ async def handle_purchase_request(callback: CallbackQuery, state: FSMContext, db
         await callback.answer(get_text("admin.handlers.error_occurred", language=lang), show_alert=True)
 
 
+async def _notify_status_change(bot, request_number: str, outcome) -> None:
+    """Post-commit как у API: жителю и исполнителю — по матрице интентов, плюс канал.
+
+    Переход уже закоммичен: сбой уведомления только логируется."""
+    from uk_management_bot.database.session import run_db
+    from uk_management_bot.handlers.request_acceptance import _collect_status_change_notifications
+    from uk_management_bot.services.workflow_notifications import (
+        send_channel_status_text, send_notify_messages)
+    try:
+        messages, channel_text = await run_db(lambda s: _collect_status_change_notifications(
+            s, request_number, outcome, outcome.public_status))
+        await send_notify_messages(bot, messages)
+        await send_channel_status_text(bot, channel_text, request_number)
+    except Exception as e:
+        logger.warning(f"Уведомление о смене статуса {request_number} не отправлено: {type(e).__name__}")
+
+
 @router.callback_query(F.data.startswith("mgr_complete_"))
 async def handle_complete_request(callback: CallbackQuery, db: Session, roles: list = None, active_role: str = None, user: User = None, language: str = "ru"):
     """Завершение заявки менеджером (канон PR2a-7: MANAGER_COMPLETE → Выполнена).
@@ -329,7 +347,8 @@ async def handle_complete_request(callback: CallbackQuery, db: Session, roles: l
         command = ActionCommand(
             f"mgr-complete-{request_number}", Action.MANAGER_COMPLETE, {})
         try:
-            run_command_sync(
+            outcome = await asyncio.to_thread(
+                run_command_sync,
                 SessionLocal, request_number,
                 PrincipalRef(kind="user", user_id=(user.id if user else None),
                              source="telegram"),
@@ -355,6 +374,7 @@ async def handle_complete_request(callback: CallbackQuery, db: Session, roles: l
             return
 
         await callback.answer(get_text("admin.handlers.request_marked_completed", language=lang))
+        await _notify_status_change(callback.bot, request_number, outcome)
 
         # run_command коммитит в отдельной сессии — сбрасываем кэш middleware-сессии
         # перед перечитыванием списка заявок. BUG-BOT-035: рендер списка через
@@ -476,7 +496,8 @@ async def handle_clarification_text(message: Message, state: FSMContext, db: Ses
             from uk_management_bot.services.workflow_runner import (
                 run_command_sync, RequestNotFound)
             try:
-                outcome = run_command_sync(
+                outcome = await asyncio.to_thread(
+                    run_command_sync,
                     SessionLocal, request_number,
                     PrincipalRef(kind="user", user_id=(user.id if user else None),
                                  source="telegram"),
@@ -618,7 +639,8 @@ async def handle_cancel_reason_text(message: Message, state: FSMContext, db: Ses
         from uk_management_bot.utils.request_workflow import (
             Action, ActionCommand, PrincipalRef, WorkflowError)
         try:
-            run_command_sync(
+            outcome = await asyncio.to_thread(
+                run_command_sync,
                 SessionLocal, request_number,
                 PrincipalRef(kind="user", user_id=(user.id if user else None),
                              source="telegram"),
@@ -637,6 +659,8 @@ async def handle_cancel_reason_text(message: Message, state: FSMContext, db: Ses
             await message.answer(get_text("admin.handlers.error_denying_request", language=lang))
             await state.clear()
             return
+
+        await _notify_status_change(message.bot, request_number, outcome)
 
         # Подсказка с «Отменой» больше не нужна; сам итог идёт новым сообщением —
         # он возвращает меню менеджера, а reply-клавиатуру правкой не передать.

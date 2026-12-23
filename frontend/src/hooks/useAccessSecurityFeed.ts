@@ -54,7 +54,6 @@ const WS_POLICY_VIOLATION = 1008
 // означает, что refresh не даёт живущий токен — стоп, иначе цикл.
 const WS_TOKEN_EXPIRED = 4001
 const EXPIRED_REFRESH_MIN_INTERVAL_MS = 30_000
-const MAX_RECONNECT_ATTEMPTS = 6
 const BASE_BACKOFF_MS = 1000
 const MAX_BACKOFF_MS = 15000
 
@@ -188,10 +187,7 @@ export function useAccessSecurityFeed(): AccessSecurityFeed {
         setStatus('error')
         return
       }
-      if (attemptsRef.current >= MAX_RECONNECT_ATTEMPTS) {
-        setStatus('closed')
-        return
-      }
+      // Без предела попыток: лента охраны обязана ожить сама после любого обрыва.
       setStatus('closed')
       const delay = Math.min(BASE_BACKOFF_MS * 2 ** attemptsRef.current, MAX_BACKOFF_MS)
       attemptsRef.current += 1

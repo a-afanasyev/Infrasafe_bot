@@ -35,13 +35,20 @@ from uk_management_bot.services.llm import client as llm
         "Lift qolib ketdi, ichida odam bor",
         "GAZ hidi kelyapti",
         "искрит розетка в щитке",
+        "газ где-то", "В подвале газом пахнет", "загазованность в подъезде",
+        "задымление на 5 этаже", "свет не горит, щиток искрит", "Лифт застрял с людьми",
+        "suv bosdi podvalni",
     ],
 )
 def test_detect_emergency_hits(text):
     assert detect_emergency(text) == "critical"
 
 
-@pytest.mark.parametrize("text", ["течёт кран на кухне", "chiroq o'chdi", "", None])
+@pytest.mark.parametrize("text", [
+    "течёт кран на кухне", "chiroq o'chdi", "", None,
+    "Газон не полит", "мусор возле магазина", "не горит лампочка в подъезде", "свет не  горит",
+    "прочистить дымоход", "газонокосилка шумит", "suv bosimi past", "gazonni sug'orish kerak",
+])
 def test_detect_emergency_misses(text):
     assert detect_emergency(text) is None
 
@@ -224,3 +231,7 @@ def test_triage_instructions_land_in_system_prompt(monkeypatch):
     assert system.index("Глоссарий категорий") < system.index("Правила управляющей компании")
     triage.llm_payload_sync("нет света", category=None, lang="ru", open_same_address=())
     assert "Правила управляющей компании" not in create.call_args.kwargs["system"]
+
+
+def test_extra_keywords_stay_substrings():
+    assert detect_emergency("сломан автошлагбаум", ("шлагбаум",)) == "critical"

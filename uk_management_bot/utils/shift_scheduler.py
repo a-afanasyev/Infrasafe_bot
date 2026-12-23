@@ -29,6 +29,8 @@ REVIEW_DIGEST_HOUR = 9
 
 # Шаг тика напоминаний об отключениях = окно «срок вышел только что».
 OUTAGE_REMINDER_MINUTES = 10
+#: Опоздание, при котором задача всё ещё запускается (пропуски сливает coalesce).
+MISFIRE_GRACE_SECONDS = 3600
 # Уборка: шаг тика = наибольшее опоздание закрытия дня после его конца.
 CLEANING_TICK_MINUTES = 10
 
@@ -54,7 +56,10 @@ class ShiftScheduler:
         # зоне, а не в UTC контейнера. Зона продублирована на каждом
         # CronTrigger (см. _cron): APScheduler 3.x берёт зону триггера из
         # tzlocal В МОМЕНТ его конструирования, а не из планировщика.
-        self.scheduler = AsyncIOScheduler(timezone=BUSINESS_TZ)
+        # misfire_grace_time по умолчанию 1 с: занятый в эту секунду loop молча
+        # пропускал суточную или месячную задачу целиком.
+        self.scheduler = AsyncIOScheduler(
+            timezone=BUSINESS_TZ, job_defaults={"misfire_grace_time": MISFIRE_GRACE_SECONDS})
         # Инжектируемый сервис (тестовый seam). В проде остаётся None, а
         # уведомления строятся per-job на свежей сессии через self._notifier().
         self.notification_service = notification_service
@@ -322,7 +327,7 @@ class ShiftScheduler:
         #     сводка. Повтор за месяц отсекает ключ Redis внутри сервиса.
         self.scheduler.add_job(
             self._monthly_report_tick,
-            self._cron(day=1, hour=9, minute=0),
+            self._cron(day=1, hour="9-11", minute=0),  # 10 и 11 — повтор, если в 9 сборка упала
             id='monthly_report',
             name='Ежемесячный отчёт по заявкам менеджерам',
             max_instances=1,

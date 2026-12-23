@@ -3,12 +3,12 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import LoadingSpinner from '../../components/shared/LoadingSpinner'
 import { toast } from 'sonner'
 import {
-  accountingError, downloadAccountingFile, fmtNumber, inTwa, useAccountingWrite, useExports, usePeriodBlockers, usePeriods,
+  accountingError, downloadAccountingFile, fmtNumber, inTwa, notLoaded, useAccountingWrite, useExports, usePeriodBlockers, usePeriods,
   type PeriodBlocker,
 } from '../../features/accounting/api'
+import { LoadState } from './Loaded'
 import { todayInDisplayTz } from '../../utils/timezone'
 
 /** Прошлый месяц `YYYY-MM` — обычный кандидат на закрытие. */
@@ -46,6 +46,7 @@ export default function PeriodsView({ canEdit }: { canEdit: boolean }) {
       setExporting(false)
     }
   }
+  if (notLoaded(periods)) return <LoadState queries={[periods]} />
   return (
     <div className="flex flex-col gap-4 max-w-3xl">
       <label className="text-sm">{t('accounting.ledger.periods.month')}
@@ -54,7 +55,7 @@ export default function PeriodsView({ canEdit }: { canEdit: boolean }) {
       </label>
       {closed
         ? <p className="text-sm">{t('accounting.ledger.periods.isClosed', { by: current?.closed_by ?? '—' })}</p>
-        : blockers.isLoading ? <LoadingSpinner /> : (
+        : notLoaded(blockers) ? <LoadState queries={[blockers]} /> : (
           <ul aria-label={t('accounting.ledger.periods.blockers')} className="flex flex-col gap-1 text-sm">
             {blocking.length
               ? blocking.map((b) => <li key={b.code} className="text-text-primary">⚠️ {blockerText(t, b)}</li>)
@@ -62,7 +63,7 @@ export default function PeriodsView({ canEdit }: { canEdit: boolean }) {
           </ul>
         )}
       {canEdit && !closed && (
-        <Button className="self-start" disabled={blocking.length > 0 || blockers.isLoading || close.isPending}
+        <Button className="self-start" disabled={blocking.length > 0 || notLoaded(blockers) || close.isPending}
           onClick={() => close.mutate({ month: `${month}-01` })}>
           {t('accounting.ledger.periods.close')}
         </Button>

@@ -1,12 +1,12 @@
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import LoadingSpinner from '../../components/shared/LoadingSpinner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
-  accountingError, isDecimal, materialLabel, normalizeDecimal, uploadAttachment, useAccountingWrite, useMaterials,
+  accountingError, isDecimal, materialLabel, normalizeDecimal, notLoaded, uploadAttachment, useAccountingWrite, useMaterials,
 } from '../../features/accounting/api'
+import { LoadState } from './Loaded'
 
 type ObjectKind = 'building' | 'yard' | 'general'
 interface Line { material_id: string; qty: string }
@@ -37,7 +37,7 @@ export default function ObjectIssueTab({ canBackdate, canAttach }: { canBackdate
     setLines((all) => all.map((line, i) => (i === index ? { ...line, ...patch } : line)))
   const linesOk = lines.every((l) => l.material_id && isDecimal(l.qty, 3) && Number(normalizeDecimal(l.qty)) > 0)
   const photoOk = mediaIds.length > 0 || (canBackdate && noPhotoReason.trim().length >= 3)
-  const ready = linesOk && photoOk && reason.trim().length >= 3 && (kind === 'general' || place.trim()) && !!opDate
+  const ready = !uploading && linesOk && photoOk && reason.trim().length >= 3 && (kind === 'general' || place.trim()) && !!opDate
 
   const upload = async (files: File[]) => {
     setUploading(true)
@@ -64,7 +64,7 @@ export default function ObjectIssueTab({ canBackdate, canAttach }: { canBackdate
     })
   }
 
-  if (materials.isLoading) return <LoadingSpinner />
+  if (notLoaded(materials)) return <LoadState queries={[materials]} />
   return (
     <div className="flex flex-col gap-3 max-w-3xl">
       <div className="flex flex-wrap gap-2">

@@ -21,7 +21,6 @@ from uk_management_bot.services.inbound_webhooks.mappings import (
     SEVERITY_TO_URGENCY,
     TYPE_TO_CATEGORY,
 )
-from uk_management_bot.services.inbound_webhooks.replay import is_replay
 from uk_management_bot.services.inbound_webhooks.schemas import AlertBlock, InfrasafeAlertIn
 from uk_management_bot.utils.constants import normalize_urgency
 from uk_management_bot.config.settings import settings
@@ -52,24 +51,26 @@ class InboundResult:
     body: dict
 
 
+def _duplicate(existing: WebhookInbox | None) -> InboundResult:
+    return InboundResult(409, {
+        "detail": "duplicate event",
+        "request_number": existing.request_number if existing else None,
+    })
+
+
 async def handle_infrasafe_alert(
     db: AsyncSession, payload: InfrasafeAlertIn, source_ip: str,
     *, schedule_notify=None,
 ) -> InboundResult:
     """Process one inbound InfraSafe webhook. See module docstring for the flow."""
-    # Redis fast-guard against simultaneous re-delivery (Phase 1 layer). The
-    # authoritative dedup is the webhook_inbox.event_id unique index below —
-    # the inbox row also carries request_number, which Redis cannot.
-    replay = await is_replay(payload.event_id)
-
+    # Дубль — только записанное событие (UNIQUE webhook_inbox.event_id). Метка в Redis
+    # ставилась ДО записи: первая попытка падала с 500, а повтор получал 409, и
+    # InfraSafe считал алерт доставленным без заявки (A15-09).
     existing = await db.scalar(
         select(WebhookInbox).where(WebhookInbox.event_id == payload.event_id)
     )
-    if existing is not None or replay:
-        return InboundResult(409, {
-            "detail": "duplicate event",
-            "request_number": existing.request_number if existing else None,
-        })
+    if existing is not None:
+        return _duplicate(existing)
 
     # Non-request-creating events — record and no-op (contract B1).
     if payload.event not in REQUEST_CREATING_EVENTS:
@@ -77,7 +78,11 @@ async def handle_infrasafe_alert(
             event_id=payload.event_id, event=payload.event, source_ip=source_ip,
             payload=payload.model_dump(), outcome="ignored",
         ))
-        await db.commit()
+        try:
+            await db.commit()
+        except IntegrityError:  # параллельная доставка того же события успела раньше
+            await db.rollback()
+            return _duplicate(None)
         logger.info("inbound alert ignored: event=%s event_id=%s", payload.event, payload.event_id)
         return InboundResult(202, {"status": "ignored", "event": payload.event})
 
@@ -187,10 +192,7 @@ async def handle_infrasafe_alert(
         existing = await db.scalar(
             select(WebhookInbox).where(WebhookInbox.event_id == payload.event_id)
         )
-        return InboundResult(409, {
-            "detail": "duplicate event",
-            "request_number": existing.request_number if existing else None,
-        })
+        return _duplicate(existing)
 
     logger.info("inbound alert accepted: event_id=%s → request %s (building %s)",
                 payload.event_id, request_number, building.id)

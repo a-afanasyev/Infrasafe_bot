@@ -189,7 +189,7 @@ export function useCleaningTimesheet(dateFrom: string, dateTo: string) {
 
 export function useDecideCleaningTask(taskId: number) {
   return useCleaningMutation(
-    (body: { to: string; version: number; comment?: string }) =>
+    (body: { to: string; version: number; comment?: string; slots?: string[] }) =>
       apiClient.post(`${CONTROL_BASE}/tasks/${taskId}/decision`, body).then((r) => r.data),
     'cleaning.toast.decided',
   )

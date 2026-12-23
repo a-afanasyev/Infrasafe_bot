@@ -1,4 +1,5 @@
 """Менеджер: просмотр заявок, медиа, подтверждение, пагинация."""
+import asyncio
 import html
 
 from aiogram import F
@@ -441,7 +442,8 @@ async def handle_manager_confirm_completed(callback: CallbackQuery, db: Session,
         from uk_management_bot.utils.request_workflow import (
             Action, ActionCommand, PrincipalRef, WorkflowError)
         try:
-            outcome = run_command_sync(
+            outcome = await asyncio.to_thread(
+                run_command_sync,
                 SessionLocal, request_number,
                 PrincipalRef(kind="user", user_id=user.id, source="telegram"),
                 ActionCommand(callback.id, Action.MANAGER_CONFIRM, {}),
@@ -539,7 +541,8 @@ async def handle_manager_reconfirm_completed(callback: CallbackQuery, db: Sessio
         from uk_management_bot.utils.request_workflow import (
             Action, ActionCommand, PrincipalRef, WorkflowError)
         try:
-            outcome = run_command_sync(
+            outcome = await asyncio.to_thread(
+                run_command_sync,
                 SessionLocal, request_number,
                 PrincipalRef(kind="user", user_id=user.id, source="telegram"),
                 ActionCommand(callback.id, Action.MANAGER_FORCE_ACCEPT, {}),
@@ -684,7 +687,8 @@ async def handle_return_to_work_reason(message: Message, state: FSMContext, db: 
         from uk_management_bot.utils.request_workflow import (
             Action, ActionCommand, PrincipalRef, WorkflowError)
         try:
-            outcome = run_command_sync(
+            outcome = await asyncio.to_thread(
+                run_command_sync,
                 SessionLocal, request_number,
                 PrincipalRef(kind="user", user_id=user.id, source="telegram"),
                 ActionCommand(f"rtw:{request_number}:{message.message_id}",

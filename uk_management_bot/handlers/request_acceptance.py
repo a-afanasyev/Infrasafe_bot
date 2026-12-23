@@ -35,6 +35,7 @@ from uk_management_bot.keyboards.admin import (
 )
 from uk_management_bot.states.request_acceptance import ApplicantAcceptanceStates
 from uk_management_bot.database.session import run_db
+from uk_management_bot.utils.business_time import fmt_datetime
 # AUD6-P1-6: адресные уведомления — матрицей интентов (общей с API-путём),
 # канальная лента — отдельным хелпером. AUD3-37: fetch/render-фазы — в потоке,
 # send-фазы — на loop.
@@ -255,7 +256,7 @@ async def show_pending_acceptance_requests(message: Message, *, _db=None):
             text += f"   {get_text('requests.category_label', language=lang)} {_html.escape(_category_label(req.category, lang))}\n"
             address_text = _html.escape(req.address) if req.address else (get_text("requests.address_not_specified", language=lang) or "Не указан")
             text += f"   {get_text('requests.address_label', language=lang)} {address_text}\n"
-            text += f"   {get_text('requests.updated_at', language=lang)} {req.updated_at.strftime('%d.%m.%Y %H:%M')}\n\n"
+            text += f"   {get_text('requests.updated_at', language=lang)} {fmt_datetime(req.updated_at)}\n\n"
 
             builder.append([
                 InlineKeyboardButton(

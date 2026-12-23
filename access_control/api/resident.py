@@ -50,6 +50,8 @@ from access_control.services.resident import (
     SpotAssignmentNotFound,
     SpotAssignmentNotOwned,
     ZoneNotResolved,
+    RESIDENT_PASS_MAX_ENTRIES,
+    RESIDENT_PASS_MAX_TTL,
     approved_apartment_ids,
     cancel_resident_pass,
     confirm_disputed_entry,
@@ -121,7 +123,7 @@ class CreateResidentPass(BaseModel):
     valid_until: dt.datetime
     plate_number_original: str | None = Field(None, max_length=_PLATE_MAX_LEN)
     valid_from: dt.datetime | None = None
-    max_entries: int = Field(1, ge=1, le=100)
+    max_entries: int = Field(1, ge=1, le=RESIDENT_PASS_MAX_ENTRIES)
     zone_id: int | None = None
 
     @model_validator(mode="after")
@@ -130,6 +132,9 @@ class CreateResidentPass(BaseModel):
             raise ValueError(f"pass_type must be one of {ResidentPassType}")
         if self.valid_from is not None and self.valid_from > self.valid_until:
             raise ValueError("valid_from must be <= valid_until")
+        until = self.valid_until if self.valid_until.tzinfo else self.valid_until.replace(tzinfo=dt.timezone.utc)
+        if until > dt.datetime.now(dt.timezone.utc) + RESIDENT_PASS_MAX_TTL:
+            raise ValueError(f"valid_until must be within {RESIDENT_PASS_MAX_TTL.days} days")
         return self
 
 

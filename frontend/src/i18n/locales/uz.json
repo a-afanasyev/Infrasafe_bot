@@ -194,7 +194,9 @@
       "decisionNote": "Qaror va muallif jurnalga yoziladi. Topshiriq o'zgargan bo'lsa, tizim sahifani yangilashni so'raydi.",
       "journal": "Jurnal",
       "otherPhotos": "Almashtirilgan va rad etilgan kadrlar: {{count}}",
-      "openPhoto": "Suratni ochish: {{label}}"
+      "openPhoto": "Suratni ochish: {{label}}",
+      "reshootHint": "Nimani qayta suratga olish kerak (tanlanmasa — barcha nuqtalar)",
+      "reshootLeft": "Qayta suratga olish qoldi: {{list}}"
     },
     "trust": {
       "live": "seans oynasida",
@@ -209,7 +211,8 @@
       "too_fast": "Qavatlar juda tez suratga olingan",
       "complaint": "Aholi shikoyati",
       "probation": "Yangi farrosh: dastlabki kunlarda hammasi tekshiriladi",
-      "sampled": "Tanlab nazorat"
+      "sampled": "Tanlab nazorat",
+      "reshoot": "Qaytarilgandan keyin qayta suratga olingan"
     },
     "event": {
       "first_photo": "Birinchi surat",
@@ -365,6 +368,7 @@
     "user": "Foydalanuvchi",
     "profile": "Profil",
     "logout": "Chiqish",
+    "logoutFailed": "Chiqib bo'lmadi. Aloqani tekshirib, qayta urinib ko'ring.",
     "refresh": "Sahifani yangilash",
     "tryAgain": "Qayta urinish",
     "goHome": "Bosh sahifaga",
@@ -716,6 +720,8 @@
       "correct": "Tuzatish",
       "replaceTitle": "Hisoblagichni almashtirish",
       "removalDate": "Yechilgan sana *",
+      "finalReading": "Yakuniy ko'rsatkich",
+      "finalReadingHint": "Yakuniy ko'rsatkich yechilgan oy qaydnomasiga tushadi. Faqat asbob ko'rsatkichini o'qib bo'lmasa, bo'sh qoldiring: bunda oxirgi sarf hisobga olinmaydi.",
       "replaceReason": "Almashtirish sababi *",
       "newMeter": "Yangi hisoblagich",
       "replaceValidation": "Yechilgan sanani va almashtirish sababini kiriting (kamida 3 belgi)",
@@ -756,6 +762,7 @@
       "providerAccount": "Shaxsiy hisob raqami",
       "serialNumber": "Seriya raqami",
       "coefficient": "Koeffitsiyent",
+      "initialReading": "Boshlang'ich ko'rsatkich",
       "maxDigits": "Razryadlar soni",
       "note": "Izoh",
       "consumers": "Iste'molchilar",
@@ -3618,7 +3625,11 @@
         "wasteSend": "Qoldiqni suratga olish",
         "wasteSent": "Qoldiq tekshiruvga yuborildi",
         "wasteFailed": "Qoldiqni yuborib bo'lmadi",
-        "wasteState": { "waste_pending": "qoldiq, tekshiruvda", "waste_posted": "qoldiq, hisobdan chiqarildi", "rejected": "qoldiq, rad etildi" },
+        "wasteState": {
+          "waste_pending": "qoldiq, tekshiruvda",
+          "waste_posted": "qoldiq, hisobdan chiqarildi",
+          "rejected": "qoldiq, rad etildi"
+        },
         "posted": "hisobdan chiqarildi",
         "free": "bo'sh {{qty}} {{unit}}",
         "hint": "«Tayyor» bosilganda ombordan hisobdan chiqariladi. Material ro'yxatda bo'lmasa — «ma'lumotnomada yo'q».",
@@ -4935,12 +4946,12 @@
     "tabs": {
       "documents": "Hujjatlar",
       "labels": "Yorliqlar",
-    "inventory": "Inventarizatsiya",
-    "forms": "Bosma shakllar",
+      "inventory": "Inventarizatsiya",
+      "forms": "Bosma shakllar",
       "reports": "Hisobotlar",
       "ledger": "Buxgalteriya",
-    "purchases": "Xaridlar",
-    "waste": "Qoldiqlar",
+      "purchases": "Xaridlar",
+      "waste": "Qoldiqlar",
       "stock": "Ombor",
       "catalog": "Ma'lumotnoma",
       "receipt": "Kirim",
@@ -5108,7 +5119,8 @@
         "storekeeper": "Omborchi",
         "engineer": "Muhandis",
         "commission": "Komissiya a’zosi"
-      }
+      },
+      "inRequests": "Arizalarda"
     },
     "ledger": {
       "from": "Dan",
@@ -5213,8 +5225,8 @@
       "need": "sotib olish kerak"
     },
     "lineState": {
-    "waste_pending": "qoldiq, tekshiruvda",
-    "waste_posted": "qoldiq, hisobdan chiqarildi",
+      "waste_pending": "qoldiq, tekshiruvda",
+      "waste_posted": "qoldiq, hisobdan chiqarildi",
       "draft": "qoralama",
       "posting": "hisobdan chiqarilmoqda",
       "posted": "hisobdan chiqarildi",
@@ -5247,7 +5259,8 @@
         "duplicate_photo": "Bu surat tizimga allaqachon yuklangan — yangi surat oling",
         "media_unavailable": "Suratlar ombori vaqtincha ishlamayapti — keyinroq urinib ko‘ring",
         "attachment_too_large": "Fayl 8 MB dan katta",
-        "unsupported_attachment_type": "JPEG yoki PNG surat kerak"
+        "unsupported_attachment_type": "JPEG yoki PNG surat kerak",
+        "unresolved_lines": "Avval «Tahlil» navbatini yoping: tahlil qilinmagan materiallar bor, aks holda ular ikki marta hisobdan chiqariladi"
       }
     },
     "removeLine": "Qatorni olib tashlash",

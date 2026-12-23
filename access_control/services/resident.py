@@ -50,6 +50,11 @@ from uk_management_bot.utils.datetime_utils import utc_now as _utcnow
 # TTL одноразового гостевого кода (§9.3): не более 30 минут.
 GUEST_CODE_MAX_TTL = dt.timedelta(minutes=30)
 
+# Потолки пропуска, который житель выписывает сам: дольше и чаще — постоянный авто
+# через подтверждение УК.
+RESIDENT_PASS_MAX_TTL = dt.timedelta(days=30)
+RESIDENT_PASS_MAX_ENTRIES = 10
+
 # Типы пропусков, которые житель вправе создавать самостоятельно (§6.4). Полный
 # enum (courier/service/contractor/emergency) — служебные, создаются УК/системой.
 RESIDENT_PASS_TYPES = ("taxi", "guest", "delivery")
@@ -186,14 +191,17 @@ def _serving_zone_ids(db: Session, apartment_id: int) -> list[int]:
 
 
 def _resolve_zone_id(db: Session, apartment_id: int, zone_id: int | None) -> int:
-    """Определить зону пропуска (§ зоно-резолв). Явный zone_id имеет приоритет.
+    """Определить зону пропуска (§ зоно-резолв). Явный zone_id — только из обслуживающих
+    квартиру: иначе житель выписал бы себе въезд в чужую зону (``ZoneNotResolved``, 422).
 
-    Иначе — дефолт по адресу жителя: первая (минимальный id) обслуживающая зона
+    Без zone_id — дефолт по адресу жителя: первая (минимальный id) обслуживающая зона
     квартиры. Если адресу не сопоставлена ни одна зона — ``ZoneNotResolved`` (422).
     """
-    if zone_id is not None:
-        return zone_id
     serving = sorted(_serving_zone_ids(db, apartment_id))
+    if zone_id is not None:
+        if zone_id not in serving:
+            raise ZoneNotResolved("zone_id does not serve this apartment")
+        return zone_id
     if serving:
         return serving[0]
     raise ZoneNotResolved(

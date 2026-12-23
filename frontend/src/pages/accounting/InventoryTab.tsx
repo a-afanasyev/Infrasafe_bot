@@ -2,10 +2,10 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import LoadingSpinner from '../../components/shared/LoadingSpinner'
 import {
-  fmtNumber, isDecimal, normalizeDecimal, useAccountingWrite, useInventories, useInventory, type InventoryLine,
+  fmtNumber, inventoryDiff, isDecimal, normalizeDecimal, notLoaded, useAccountingWrite, useInventories, useInventory, type InventoryLine,
 } from '../../features/accounting/api'
+import { LoadState } from './Loaded'
 
 interface Props { canManage: boolean; canPost: boolean; canUnlock: boolean }
 
@@ -15,7 +15,7 @@ export default function InventoryTab({ canManage, canPost, canUnlock }: Props) {
   const { t } = useTranslation()
   const list = useInventories()
   const start = useAccountingWrite<object>('post', () => '/inventories', 'accounting.inventory.started')
-  if (list.isLoading) return <LoadingSpinner />
+  if (notLoaded(list)) return <LoadState queries={[list]} />
   const current = (list.data ?? []).find((row) => row.status === 'counting')
   return (
     <div className="flex flex-col gap-4 max-w-5xl">
@@ -52,15 +52,14 @@ function Sheet({ id, canManage, canPost, canUnlock }: { id: number } & Props) {
   const save = useAccountingWrite<object>('put', () => `/inventories/${id}/facts`, 'accounting.saved')
   const post = useAccountingWrite<object>('post', () => `/inventories/${id}/post`, 'accounting.inventory.posted')
   const abort = useAccountingWrite<object>('post', () => `/inventories/${id}/abort`, 'accounting.inventory.aborted')
-  if (sheet.isLoading || !sheet.data) return <LoadingSpinner />
+  if (notLoaded(sheet) || !sheet.data) return <LoadState queries={[sheet]} />
 
   const lines = sheet.data.lines
   const factOf = (line: InventoryLine) => facts[line.material_id] ?? (line.qty_fact === null ? '' : String(Number(line.qty_fact)))
   const diffOf = (line: InventoryLine) => {
     const fact = factOf(line)
     if (!isDecimal(fact, 3)) return null
-    // как сервер: в заявках больше учёта — на полке ожидается 0, не минус
-    return Number(normalizeDecimal(fact)) - Math.max(Number(line.qty_book) - Number(line.qty_in_requests ?? 0), 0)
+    return inventoryDiff(line, normalizeDecimal(fact))
   }
   const decisionOf = (line: InventoryLine): Decision => decisions[line.material_id] ?? { decision: '', price: '' }
   const setDecision = (materialId: number, patch: Partial<Decision>) =>
@@ -131,10 +130,14 @@ function Sheet({ id, canManage, canPost, canUnlock }: { id: number } & Props) {
         {canManage && (
           <>
             <Button size="sm" variant="outline" disabled={!dirty || !factsValid || save.isPending}
-              onClick={() => save.mutate({
-                facts: Object.entries(facts).map(([materialId, value]) => ({
+              onClick={() => { const sent = facts; save.mutate({
+                facts: Object.entries(sent).map(([materialId, value]) => ({
                   material_id: Number(materialId), qty_fact: value === '' ? null : normalizeDecimal(value) })),
-              }, { onSuccess: () => setFacts({}) })}>
+              }, {
+                // введённое, пока шёл запрос, остаётся в форме
+                onSuccess: () => setFacts((now) => Object.fromEntries(
+                  Object.entries(now).filter(([key, value]) => sent[Number(key)] !== value))),
+              }) }}>
               {t('accounting.inventory.saveFacts')}
             </Button>
           </>

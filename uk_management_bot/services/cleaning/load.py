@@ -18,11 +18,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from uk_management_bot.database.models.building import Building
 from uk_management_bot.database.models.cleaning import (
-    CleaningAssignment,
     CleaningBuildingSettings,
     CleaningPlanVersion,
 )
 from uk_management_bot.services.cleaning.areas import AreasError, m2_per_weekday, parse_areas
+from uk_management_bot.services.cleaning.assignments import cleaners_on
 from uk_management_bot.services.cleaning.planning import WEEKDAYS, PlanError, PlanItem, parse_items, task_for
 
 logger = logging.getLogger(__name__)
@@ -103,10 +103,7 @@ async def report(db: AsyncSession, *, day: date, norm: int, m2_norm: int = 0) ->
     stored_areas = dict((await db.execute(
         select(CleaningBuildingSettings.building_id, CleaningBuildingSettings.areas)
         .where(CleaningBuildingSettings.areas.is_not(None)))).all())
-    assigned = {
-        (a.building_id, a.entrance): a.user_id
-        for a in (await db.execute(select(CleaningAssignment).where(*_valid_on(CleaningAssignment, day)))).scalars()
-    }
+    assigned = await cleaners_on(db, day)
     cleaners: dict[int, CleanerLoad] = {}
     unassigned: list[tuple[int, int]] = []
     for version in versions:
