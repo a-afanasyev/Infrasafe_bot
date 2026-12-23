@@ -2719,6 +2719,23 @@
             ],
             "title": "Comment"
           },
+          "slots": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 40,
+                  "type": "string"
+                },
+                "maxItems": 100,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Точки к пересъёмке при возврате; не заданы — все",
+            "title": "Slots"
+          },
           "to": {
             "enum": [
               "accepted",
@@ -3676,6 +3693,20 @@
             "title": "Other",
             "type": "array"
           },
+          "reshoot_slots": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reshoot Slots"
+          },
           "session_opened_at": {
             "anyOf": [
               {
@@ -3715,6 +3746,7 @@
           "version",
           "works",
           "slots_required",
+          "reshoot_slots",
           "session_opened_at",
           "current",
           "evidence",
