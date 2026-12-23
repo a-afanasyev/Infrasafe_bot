@@ -19,12 +19,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from uk_management_bot.database.models.building import Building
 from uk_management_bot.database.models.cleaning import (
-    CleaningAssignment,
     CleaningDay,
     CleaningPlanVersion,
     CleaningTask,
 )
 from uk_management_bot.services.cleaning import planning
+from uk_management_bot.services.cleaning.assignments import cleaners_on
 from uk_management_bot.services.cleaning.planning import PlanError, parse_items, task_for
 from uk_management_bot.services.cleaning.rules import day_end_at, rules_for
 from uk_management_bot.services.cleaning.transitions import move
@@ -68,12 +68,7 @@ async def ensure_tasks(db: AsyncSession, day: date, *, now: Optional[datetime] =
         select(CleaningPlanVersion).join(Building, Building.id == CleaningPlanVersion.building_id)
         .where(Building.is_active.is_(True), *_valid_on(CleaningPlanVersion, day))
     )).scalars().all()
-    assigned = {
-        (a.building_id, a.entrance): a.user_id
-        for a in (await db.execute(
-            select(CleaningAssignment).where(*_valid_on(CleaningAssignment, day))
-        )).scalars()
-    }
+    assigned = await cleaners_on(db, day)
     for version in versions:
         try:
             items = parse_items(version.items, floor_count=version.floor_count,

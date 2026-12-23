@@ -12,6 +12,7 @@ from uk_management_bot.database.models.cleaning import (
     CleaningTask,
     CleaningTaskEvent,
 )
+from uk_management_bot.database.models.user import User
 from uk_management_bot.services.cleaning import days, rules
 from uk_management_bot.services.cleaning.transitions import TransitionError, move
 from uk_management_bot.utils.business_time import business_wall_clock
@@ -38,7 +39,7 @@ def _noon(day: date) -> datetime:
 async def db(el_async_factory, el_seed):
     async with el_async_factory() as session:
         session.add_all([el_seed.yard(), el_seed.building(1, entrance_count=2),
-                         el_seed.user(11), el_seed.user(12)])
+                         *(el_seed.user(uid, roles='["executor"]', specialization="cleaning") for uid in (11, 12))])
         await session.commit()
         yield session
 
@@ -270,3 +271,14 @@ async def test_resaving_the_same_time_still_extends_a_day_created_from_older_rul
     assert as_utc(day.day_end_at) == business_wall_clock(TUE, 18)
     assert len((await db.execute(select(CleaningRules))).scalars().all()) == 2, "новой версии быть не должно"
     assert saved.data["day_end_time"] == "18:00"
+
+
+async def test_inactive_cleaner_is_not_responsible(db):
+    """A15-16: заблокированная уборщица — задание «без ответственного», а не на ней."""
+    db.add_all([_version(valid_from=date(2026, 11, 1)),
+                *(CleaningAssignment(building_id=1, entrance=e, user_id=uid, valid_from=date(2026, 11, 1))
+                  for e, uid in ((1, 11), (2, 12)))])
+    (await db.get(User, 11)).status = "blocked"
+    await db.flush()
+    await days.ensure_tasks(db, TUE, now=_noon(TUE))
+    assert [t.responsible_id for t in await _tasks(db)] == [None, 12]

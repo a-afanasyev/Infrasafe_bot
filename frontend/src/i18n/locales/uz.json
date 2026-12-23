@@ -194,7 +194,9 @@
       "decisionNote": "Qaror va muallif jurnalga yoziladi. Topshiriq o'zgargan bo'lsa, tizim sahifani yangilashni so'raydi.",
       "journal": "Jurnal",
       "otherPhotos": "Almashtirilgan va rad etilgan kadrlar: {{count}}",
-      "openPhoto": "Suratni ochish: {{label}}"
+      "openPhoto": "Suratni ochish: {{label}}",
+      "reshootHint": "Nimani qayta suratga olish kerak (tanlanmasa — barcha nuqtalar)",
+      "reshootLeft": "Qayta suratga olish qoldi: {{list}}"
     },
     "trust": {
       "live": "seans oynasida",
@@ -209,7 +211,8 @@
       "too_fast": "Qavatlar juda tez suratga olingan",
       "complaint": "Aholi shikoyati",
       "probation": "Yangi farrosh: dastlabki kunlarda hammasi tekshiriladi",
-      "sampled": "Tanlab nazorat"
+      "sampled": "Tanlab nazorat",
+      "reshoot": "Qaytarilgandan keyin qayta suratga olingan"
     },
     "event": {
       "first_photo": "Birinchi surat",

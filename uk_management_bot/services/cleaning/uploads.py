@@ -238,10 +238,12 @@ async def _activate(db: AsyncSession, task: CleaningTask, photo: CleaningPhoto, 
     if task.status == "planned":
         await move(db, task, "in_progress", kind="first_photo", actor_id=photo.uploaded_by)
 
+    if task.reshoot_slots:
+        task.reshoot_slots = [slot for slot in task.reshoot_slots if slot != photo.slot]
     covered = set((await db.execute(
         select(CleaningPhoto.slot).where(CleaningPhoto.task_id == task.id, CleaningPhoto.is_current.is_(True))
     )).scalars())
-    if covered >= set(task.slots_required or ()):
+    if covered >= set(task.slots_required or ()) and not task.reshoot_slots:
         rules = await rules_for(db, task.work_date)
         verdict = await acceptance.evaluate(db, task, rules)
         task.sampled = verdict.sampled

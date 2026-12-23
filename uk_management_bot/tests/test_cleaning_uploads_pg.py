@@ -97,7 +97,7 @@ async def env():
         db.add_all([
             Yard(id=YARD, name=f"cleaning-pg-{YARD}", is_active=True),
             User(id=CLEANER, telegram_id=9_900_000_011, first_name="PG", roles='["executor"]',
-                 active_role="executor", status="approved", language="ru"),
+                 active_role="executor", status="approved", language="ru", specialization="cleaning"),
         ])
         await db.flush()
         db.add(Building(id=BUILDING, yard_id=YARD, address="cleaning-pg", entrance_count=1,

@@ -165,6 +165,8 @@ export interface CleaningTaskCard {
   version: number
   works: string[]
   slots_required: string[]
+  /** Осталось переснять после возврата; null — не возвращали. */
+  reshoot_slots: string[] | null
   session_opened_at: string | null
   current: CleaningPhotoInfo[]
   evidence: CleaningPhotoInfo[]

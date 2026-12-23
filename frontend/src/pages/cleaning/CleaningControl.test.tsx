@@ -19,7 +19,7 @@ const row = (over: Partial<CleaningTaskRow>): CleaningTaskRow => ({
 })
 const CARD: CleaningTaskCard = {
   task: row({ id: 2, entrance: 2, status: 'review', slots_done: 2 }), version: 5, works: ['wet'],
-  slots_required: ['floor:1', 'floor:2', 'floor:3'], session_opened_at: null,
+  slots_required: ['floor:1', 'floor:2', 'floor:3'], reshoot_slots: null, session_opened_at: null,
   current: [
     { id: 31, slot: 'floor:1', outcome: 'activated', refusal_code: null, trust_level: 'live', received_at: '2026-11-17T06:00:00Z', client_captured_at: null, has_file: false },
     { id: 32, slot: 'floor:2', outcome: 'activated', refusal_code: null, trust_level: 'offline', received_at: '2026-11-17T06:01:00Z', client_captured_at: null, has_file: false },
@@ -129,5 +129,18 @@ describe('CleaningTaskPage', () => {
     await user.type(screen.getByLabelText(/Комментарий/), 'этаж 3 не снят')
     await user.click(reject)
     await waitFor(() => expect(body).toEqual({ to: 'rejected', version: 5, comment: 'этаж 3 не снят' }))
+  })
+
+  it('возврат на досъёмку: только выбранные точки (A15-15)', async () => {
+    let body: unknown = null
+    server.use(http.post('*/api/v2/cleaning/control/tasks/2/decision', async ({ request }) => {
+      body = await request.json()
+      return HttpResponse.json(CARD.task)
+    }))
+    const user = userEvent.setup()
+    renderCard()
+    await user.click(await screen.findByRole('checkbox', { name: 'Этаж 2' }))
+    await user.click(screen.getByRole('button', { name: 'Вернуть на досъёмку' }))
+    await waitFor(() => expect(body).toEqual({ to: 'in_progress', version: 5, slots: ['floor:2'] }))
   })
 })
