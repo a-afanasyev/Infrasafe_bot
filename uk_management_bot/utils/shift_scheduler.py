@@ -327,7 +327,7 @@ class ShiftScheduler:
         #     сводка. Повтор за месяц отсекает ключ Redis внутри сервиса.
         self.scheduler.add_job(
             self._monthly_report_tick,
-            self._cron(day=1, hour=9, minute=0),
+            self._cron(day=1, hour="9-11", minute=0),  # 10 и 11 — повтор, если в 9 сборка упала
             id='monthly_report',
             name='Ежемесячный отчёт по заявкам менеджерам',
             max_instances=1,

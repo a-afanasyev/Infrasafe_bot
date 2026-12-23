@@ -134,6 +134,21 @@ async def test_cleanup_abandons_stale_pending_and_drops_old_superseded_files(fac
     assert [r.media_id for r in rows[2:]] == [None, None, 503, 504, 505]
 
 
+async def test_file_that_was_not_deleted_keeps_its_reference(factory):
+    """A15-29: сбой медиа-сервиса не должен превращать файл в сироту."""
+    task_id = await _set_status(factory, "in_progress")
+    async with factory() as db:
+        db.add(_photo(task_id, outcome="superseded", media_id=501, received_at=NOON - timedelta(days=8)))
+        await db.commit()
+
+    async def failing(_media_id):
+        return False
+
+    assert (await cleanup.run(factory, now=NOON, media_delete=failing))["files_dropped"] == 0
+    async with factory() as db:
+        assert (await db.execute(select(CleaningPhoto.media_id))).scalar_one() == 501
+
+
 # ── серверный выключатель ───────────────────────────────────────────────────
 
 def _job_ids(enabled: bool) -> set[str]:

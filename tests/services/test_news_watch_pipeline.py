@@ -320,3 +320,48 @@ def test_strip_tags(raw, expected):
     from uk_management_bot.services.news_watch.pipeline import strip_tags
 
     assert strip_tags(raw) == expected
+
+
+# ───────────── A15-07: время и дата ─────────────
+
+
+async def test_naive_time_is_local_and_model_gets_publication_date(ctx, monkeypatch):
+    factory, _ = ctx
+    calls = _llm(monkeypatch, _verdict(starts_at="2026-10-29T10:00:00", ends_at="2026-10-29T14:00:00"))
+    async with factory() as db:
+        item, _created = await pipeline.ingest(db, _inbound())
+    parsed = pipeline._parse_iso("2026-10-29T10:00:00")
+    assert parsed.astimezone(timezone.utc) == datetime(2026, 10, 29, 5, tzinfo=timezone.utc)
+    assert item.starts_at is not None and item.ends_at is not None
+    assert "Дата публикации (Ташкент): 2026-10-28 14:00" in calls[0]["user"]
+    assert "2026-10-28" not in calls[0]["system"], "дата в system сломала бы кэш промпта"
+
+
+@pytest.mark.parametrize("starts, ends, kept", [
+    ("2026-10-29T10:00:00", "2026-10-29T14:00:00", True),
+    ("2025-10-29T10:00:00", "2025-10-29T14:00:00", False),   # год угадан неверно
+    ("2026-10-29T14:00:00", "2026-10-29T10:00:00", False),   # окно перевёрнуто
+    ("2026-10-20T10:00:00", None, True),                     # уже идёт, конца не назвали
+    ("2025-10-29T10:00:00", None, False),
+    (None, None, True),
+])
+def test_wrong_window_is_dropped(starts, ends, kept):
+    parsed = pipeline._parse_iso(starts), pipeline._parse_iso(ends)
+    assert pipeline._sane_window(*parsed, NOW) == (parsed if kept else (None, None))
+
+
+async def test_parallel_duplicate_returns_first_row(ctx, monkeypatch):
+    """A15-30: повтор юзербота во время вызова модели — не 500."""
+    factory, _ = ctx
+
+    async def slow(**_kwargs):
+        async with factory() as other:
+            other.add(NewsItem(source_chat_id=-1001, source_message_id=1, raw_text="t",
+                               status=NEWS_STATUS_PENDING, broadcast_status=BROADCAST_NONE))
+            await other.commit()
+        return _verdict()
+
+    monkeypatch.setattr(pipeline, "llm_json_async", slow)
+    async with factory() as db:
+        item, created = await pipeline.ingest(db, _inbound())
+    assert created is False and item.source_message_id == 1

@@ -61,4 +61,22 @@ describe('cleaning queue', () => {
     expect(await flush(store, async () => ({ kind: 'done' }), 1)).toBe(1)
     expect((await store.list()).map((i) => i.id)).toEqual(['other'])
   })
+
+  it('кадр, переснятый во время отправки старого, не возвращается', async () => {
+    const store = createMemoryStore()
+    await enqueue(store, item({ id: 'old' }))
+    await flush(store, async () => {
+      await enqueue(store, item({ id: 'new', capturedAt: 2000 }))
+      return { kind: 'retry' }
+    }, 1)
+    expect((await store.list()).map((i) => i.id)).toEqual(['new'])
+  })
+
+  it('сбой записи нового кадра не уничтожает прежний', async () => {
+    const store = createMemoryStore()
+    await enqueue(store, item({ id: 'old' }))
+    const full = { ...store, put: async () => { throw new Error('QuotaExceededError') } }
+    await expect(enqueue(full, item({ id: 'new' }))).rejects.toThrow()
+    expect((await store.list()).map((i) => i.id)).toEqual(['old'])
+  })
 })

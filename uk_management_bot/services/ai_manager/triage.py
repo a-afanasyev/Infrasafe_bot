@@ -14,6 +14,7 @@
 from __future__ import annotations
 
 import logging
+import re
 import math
 from dataclasses import dataclass
 from functools import lru_cache
@@ -32,13 +33,21 @@ _REASONING_LIMIT = 200
 _QUESTION_LIMIT = 300
 PHONE_PLACEHOLDER = "[PHONE]"
 
-# Аварийные маркеры (ru/uz кириллица и латиница), подстроки в нижнем регистре.
+# Аварийные маркеры (ru/uz кириллица и латиница) в нижнем регистре: начало слова.
 # Пол срочности: совпадение → critical независимо от LLM.
 EMERGENCY_KEYWORDS: tuple[str, ...] = (
-    "запах газа", "утечка газа", "газ", "gaz",
+    "запах газа", "утечка газа", "газ", "загаз", "gaz",
     "затоп", "потоп", "suv bos", "suv toshdi",
     "лифт застрял", "застрял в лифте", "lift qolib", "liftda qolib",
-    "искрит", "горит", "дым", "пожар", "yong'in", "yongin", "tutun", "uchqun",
+    "искрит", "горит", "дым", "задым", "пожар", "yong'in", "yongin", "tutun", "uchqun",
+)
+
+_EMERGENCY = re.compile(r"\b(?:" + "|".join(map(re.escape, EMERGENCY_KEYWORDS)) + ")")
+# Обычные слова и обороты, которые начинаются как аварийные: вырезаются до поиска.
+_NOT_EMERGENCY = re.compile(
+    r"\bгазон\w*|\bгазет\w*|\bгазел\w*|\bгазиров\w*|\bгазо?блок\w*|\bгазобетон\w*"
+    r"|\bgazon\w*|\bgazet\w*|\bне\s+(?:всегда\s+)?горит\b|\bдымоход\w*|\bдымоудал\w*"
+    r"|\bsuv\s+bosim\w*"  # давление воды, а не «suv bosdi»
 )
 
 #: Кандидат на дубль: (request_number, category, description).
@@ -76,7 +85,10 @@ def detect_emergency(text: Optional[str], extra: Sequence[str] = ()) -> Optional
     if not text:
         return None
     lowered = text.lower()
-    return "critical" if any(marker in lowered for marker in (*EMERGENCY_KEYWORDS, *extra)) else None
+    # Слова УК ищутся подстрокой: их пишут основами, и смысл их известен автору.
+    if any(marker in lowered for marker in extra):
+        return "critical"
+    return "critical" if _EMERGENCY.search(_NOT_EMERGENCY.sub(" ", lowered)) else None
 
 
 def final_urgency(current: Optional[str], hints: TriageHints) -> str:

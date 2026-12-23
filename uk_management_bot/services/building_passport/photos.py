@@ -87,23 +87,25 @@ async def _upload(ref: str, user_id: Optional[int], photo_bytes: bytes, mime: st
         raise (MediaRejected if exc.code == "media_rejected" else MediaUnavailable) from None
 
 
-async def _delete(media_id: int) -> None:
+async def _delete(media_id: int) -> bool:
+    """True — файла больше нет; False — не удалён, повторить позже. Не бросает."""
     from uk_management_bot.integrations import get_media_client
 
     client = get_media_client()
     if client is None:
-        return
+        return False
     try:
-        await client.delete_media(media_id)
+        return await client.delete_media(media_id)
     except Exception as exc:  # noqa: BLE001 — лишний файл не мешает паспорту
         logger.warning("passport: файл %s не удалён: %s", media_id, type(exc).__name__)
+        return False
 
 
 @dataclass(frozen=True)
 class Media:
     find: Callable[[str], Awaitable[list[int]]] = _find
     upload: Callable[[str, Optional[int], bytes, str, str], Awaitable[int]] = _upload
-    delete: Callable[[int], Awaitable[None]] = _delete
+    delete: Callable[[int], Awaitable[Optional[bool]]] = _delete
 
 
 # ── приём ───────────────────────────────────────────────────────────────────
@@ -327,7 +329,8 @@ async def cleanup(session_factory, *, media: Media = Media(), now: Optional[date
         state = "abandoned"
         try:
             for media_id in await media.find(ref):
-                await media.delete(media_id)
+                if await media.delete(media_id) is False:
+                    raise MediaUnavailable
         except MediaUnavailable:
             state = "pending"  # аренду снимаем, строка ждёт следующего прохода
         async with session_factory() as db:

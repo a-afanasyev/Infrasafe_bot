@@ -280,7 +280,11 @@ def apply_triage_sync(request_number: str, ai_cfg: dict, session_factory=None) -
                 request_number=request_number, duplicate_of=llm.duplicate_of,
             ))
 
-        if llm is not None and llm.needs_clarification and ai_cfg.get("clarify_enabled", True):
+        urgency = triage.final_urgency(ctx.urgency, hints)
+        # Авария не ждёт ответа жителя: «Уточнение» остановило бы назначение, карточку
+        # менеджеру и SLA («газ где-то» — ехать сразу, подробности спросит исполнитель).
+        if (llm is not None and llm.needs_clarification and urgency != "critical"
+                and ai_cfg.get("clarify_enabled", True)):
             step = "clarify"
             question = _question_for(llm.clarification_question, ctx.lang)
             outcome = _run(session_factory, request_number, Action.CLARIFY_REQUEST,
@@ -296,7 +300,6 @@ def apply_triage_sync(request_number: str, ai_cfg: dict, session_factory=None) -
             category = llm.category
 
         step = "urgency"
-        urgency = triage.final_urgency(ctx.urgency, hints)
         _write_urgency_and_marker(session_factory, ctx, hints, urgency, category, clarified)
         logger.info("ai_manager: %s triaged urgency=%s category=%s clarified=%s",
                     request_number, urgency, category or ctx.category, clarified)
