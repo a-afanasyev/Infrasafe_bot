@@ -65,9 +65,10 @@ async def _move_active_requests_web(
         request_numbers = {r.request_number for r in fb_result.scalars().all()}
 
     moved: list[str] = []
-    for request_number in request_numbers:
+    for request_number in sorted(request_numbers):  # единый порядок блокировок
         req_result = await db.execute(
             select(Request).where(Request.request_number == request_number)
+            .with_for_update().execution_options(populate_existing=True)
         )
         req = req_result.scalar_one_or_none()
         if req and req.status in REASSIGN_MOVE_STATUSES:
@@ -249,7 +250,9 @@ async def accept_transfer_web(
     shift = await get_shift_for_update(db, transfer.shift_id)
     if not shift:
         return {"success": False, "error": "shift_not_found"}
-    if shift.user_id is None or shift.status not in ("planned", "active"):
+    # Вторая проверка: смену успели отдать другому — старая передача её не касается.
+    if shift.user_id is None or shift.status not in ("planned", "active") \
+            or shift.user_id != transfer.from_executor_id:
         return {"success": False, "error": "shift_not_transferable"}
 
     recipient = await get_user(db, executor_id)

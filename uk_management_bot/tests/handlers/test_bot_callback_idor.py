@@ -106,7 +106,7 @@ async def test_finish_completion_uploads_only_for_assigned(world, db, monkeypatc
     runner = MagicMock(return_value=(None, "requests.request_not_found"))
     monkeypatch.setattr(ex, "_run_executor_command", runner)
     cb = _callback(f"executor_finish_completion_{RN}", world[who].telegram_id)
-    state = _state({"completion_comment": "ок", "completion_media": [{"type": "photo", "file_id": "F1"}]})
+    state = _state({"executor_request_number": RN, "completion_comment": "ок", "completion_media": [{"type": "photo", "file_id": "F1"}]})
 
     await ex.executor_finish_completion(cb, state)
 

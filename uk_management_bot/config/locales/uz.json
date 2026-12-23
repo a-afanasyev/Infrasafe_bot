@@ -852,6 +852,7 @@
     "comment_label": "Izoh: {comment}\n",
     "files_uploaded_to_media_service": "📎 Media Service'ga yuklangan fayllar: {count}",
     "files_saved_locally": "⚠️ Fayllar: {count} (lokal saqlandi)",
+    "completion_button_stale": "Bu tugma boshqa arizaga tegishli. Kerakli arizani qaytadan oching.",
     "request_completed_short": "✅ Ariza yakunlandi",
     "request_returned_to_work": "🔄 Ariza #{request_number} ishga qaytarildi",
     "request_in_work": "✅ Ariza ishda",
@@ -2954,6 +2955,8 @@
     "err_materials": "Ariza materiallari o‘tkazilmadi. Arizani ilovada oching va «Materiallar»ni tekshiring.",
     "err_accounting": "Materiallar hisobi hozir ishlamayapti. Bir daqiqadan so‘ng urinib ko‘ring.",
     "err_stock": "Omborda arizadagi material yetarli emas. Ilovada «Materiallar»ni tuzating yoki menejerni chaqiring.",
+    "err_awaiting_stock": "Omborda material yetarli emas. U kirim qilinganda ariza o'zi yopiladi.",
+    "err_photos_required": "«Oldin» va «keyin» rasmlari kerak. Yetishmayotganini arizaga qo'shing.",
     "err_generic": "Bo'lmadi. Keyinroq urinib ko'ring."
   },
   "analytics_report": {

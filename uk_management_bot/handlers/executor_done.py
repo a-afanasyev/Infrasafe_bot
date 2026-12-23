@@ -67,6 +67,10 @@ _REFUSAL_KEYS = {
     "posting_in_progress": "executor_done.err_accounting",
     "accounting_unavailable": "executor_done.err_accounting",
     "insufficient_stock": "executor_done.err_stock",
+    "awaiting_stock": "executor_done.err_awaiting_stock",
+    # Правило фото (N2): код приходит строкой исключения канона.
+    "photos_required": "executor_done.err_photos_required",
+    "photo_facts_unavailable": "executor_done.err_media",
 }
 _DEFAULT_ERROR_KEY = "executor_done.err_generic"
 
@@ -85,7 +89,8 @@ def idempotency_key(chat_id: int, message_id: int, request_number: str) -> str:
 
 
 def refusal_key(code: str) -> str:
-    return _REFUSAL_KEYS.get(code, _DEFAULT_ERROR_KEY)
+    # Код может нести уточнение: `photos_required:before`.
+    return _REFUSAL_KEYS.get(code.split(":", 1)[0], _DEFAULT_ERROR_KEY)
 
 
 async def _download_photo(callback: CallbackQuery) -> Optional[bytes]:

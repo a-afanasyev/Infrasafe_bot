@@ -462,3 +462,32 @@ def test_unit_load_my_transfers_returns_dto_rows(db):
     assert current_id == frm.id
     assert rows and all(isinstance(r, st._TransferRow) for r in rows)
     assert rows[0].status == "pending"
+
+
+def test_accept_refused_when_shift_already_moved(db):
+    """A15-P3-02: пока передача ждала ответа, менеджер отдал смену другому."""
+    for uid in (1, 2, 3):
+        _user(db, uid, 100 + uid)
+    _shift(db, 10, 3)
+    db.add(ShiftTransfer(id=1, shift_id=10, from_executor_id=1, to_executor_id=2,
+                         status="assigned", reason="other"))
+    db.commit()
+    result = _service(db).accept_transfer(1, 2)
+    assert result == {"success": False, "error": "shift_not_transferable"}
+    assert db.get(Shift, 10).user_id == 3
+    assert db.get(ShiftTransfer, 1).status == "assigned"
+
+
+def test_moved_request_gets_fresh_assigned_at(db):
+    for uid in (1, 2):
+        _user(db, uid, 100 + uid)
+    _shift(db, 10, 1)
+    _request(db, "260622-001", 1)
+    old = datetime(2026, 6, 1, tzinfo=timezone.utc)
+    db.query(Request).update({"assigned_at": old})
+    db.commit()
+    _service(db).reassign_shift(10, 2, None, record_history=False)
+    db.commit()
+    moved = db.query(Request).one()
+    assert moved.executor_id == 2
+    assert moved.assigned_at.replace(tzinfo=timezone.utc) > old

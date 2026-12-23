@@ -1,4 +1,5 @@
 """Менеджер: смены-кнопка, возврат в работу, редактирование материалов."""
+import asyncio
 from aiogram import F
 from aiogram.types import Message, CallbackQuery
 from aiogram.fsm.context import FSMContext
@@ -134,7 +135,8 @@ async def handle_return_to_work(callback: CallbackQuery, db: Session, roles: lis
         if final_materials is not None:
             payload["requested_materials"] = final_materials
         try:
-            run_command_sync(
+            await asyncio.to_thread(
+                run_command_sync,
                 SessionLocal, request_number,
                 PrincipalRef(kind="user", user_id=user.id, source="telegram"),
                 ActionCommand(callback.id, Action.MANAGER_PURCHASE_DONE, payload),
