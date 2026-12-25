@@ -12,4 +12,4 @@ pytest-cov
 # TestClient FastAPI/Starlette.
 httpx
 # A9-P3-24: mypy-гейт джобы test; пин как у бота (ci.yml, джоба mypy).
-mypy==1.7.1
+mypy==2.4.1
