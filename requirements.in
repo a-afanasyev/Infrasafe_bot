@@ -2,39 +2,39 @@
 # >=3.31 — Bot API 10.3: `disabled` у inline-кнопок, кнопки в rich-сообщениях.
 # <3.32 — 3.32.0 несовместима: перечисления стали StrEnum, убраны `remove_unset`,
 # изменено экранирование ссылок, минимум Python 3.11. Поднимать отдельным PR.
-aiogram>=3.31,<3.32
+aiogram>=3.34.0,<3.35
 # F-06 (аудит 2026-07-11): floor против уязвимой 3.13.5 — aiohttp транзитивен
 # через aiogram, но advisories (multipart CRLF, HTTP parser, WS memory limits)
 # требуют явной нижней границы.
 aiohttp>=3.14.4
 
 # Database
-sqlalchemy>=2.0.0
-alembic>=1.12.0
-psycopg2-binary>=2.9.0
-asyncpg>=0.29.0  # Async PostgreSQL driver for SQLAlchemy
+sqlalchemy>=2.1.10
+alembic>=1.20.1
+psycopg2-binary>=2.9.13
+asyncpg>=0.32.0  # Async PostgreSQL driver for SQLAlchemy
 
 # Redis for rate limiting and caching
 redis>=5.0.0
 
 # Configuration and Environment
-python-dotenv>=1.0.0
+python-dotenv>=1.2.4
 
 # Task Scheduling
-apscheduler>=3.10.0
+apscheduler>=3.11.3
 
 # A9-P2-19: pytest/pytest-asyncio/pytest-cov здесь НЕ объявлять — это рантайм-лок
 # прод-образов (bot/api) и вход pip-audit. Единственный источник версий
 # тест-инструментов — requirements-dev.txt.
 
 # Async HTTP client (for Media Service integration)
-httpx>=0.25.0
+httpx>=0.29.0
 
 # Web Framework for invite registration
-fastapi>=0.104.0
-uvicorn[standard]>=0.24.0
-# REG-03: python-multipart>=0.0.31 закрывает CVE (DoS в multipart-парсере)
-python-multipart>=0.0.31
+fastapi>=0.165.2
+uvicorn[standard]>=0.55.0
+# REG-03: python-multipart>=0.0.34 закрывает CVE (DoS в multipart-парсере)
+python-multipart>=0.0.34
 # REG-03: starlette>=1.3.1 закрывает CVE (совместимо с fastapi>=0.136 — starlette>=0.46)
 starlette>=1.3.1
 
@@ -44,16 +44,16 @@ starlette>=1.3.1
 PyJWT>=2.10.1
 # REG-03/GHSA-g6cj-pr64-35w5: прямой security-пин транзитивной cryptography
 cryptography>=50.0.0
-bcrypt>=4.0.0  # DEAD-11: код использует `import bcrypt` напрямую, passlib не нужен
+bcrypt>=5.1.0  # DEAD-11: код использует `import bcrypt` напрямую, passlib не нужен
 
 # Rate limiting
-slowapi>=0.1.9
+slowapi>=0.1.10
 
 # Email validation for pydantic EmailStr (SEC-05)
-email-validator>=2.0.0
+email-validator>=2.4.0
 
 # Prometheus /metrics exposition (OPS-105: outbox observability)
-prometheus-client>=0.20.0
+prometheus-client>=0.26.0
 
 # Отчёт для проверяющих органов (.xlsx с оформлением и диаграммами)
 openpyxl>=3.1.5
@@ -68,4 +68,4 @@ sentry-sdk[fastapi]>=2.0.0
 anthropic>=0.77,<1.0
 
 # Transitive deps that aren't auto-resolved by uv pip compile (env markers etc)
-greenlet>=3.0.0  # sqlalchemy async needs it on darwin/linux x86_64/arm64
+greenlet>=3.5.6  # sqlalchemy async needs it on darwin/linux x86_64/arm64
