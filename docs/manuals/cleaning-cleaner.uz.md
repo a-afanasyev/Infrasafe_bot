@@ -12,7 +12,8 @@ tozalanganligining belgisi hisoblanadi.
 - Botga chatda yuborilgan suratlar **qabul qilinmaydi**.
 - Birinchi qavatda — uchta surat: **«1-kirish»**, **«2-kirish»** va **«Lift oldi maydoni»**.
 - Keyingi har bir qavatda — bitta surat. Topshiriqda lift bo'lsa — lift kabinasining surati ham kerak.
-- Topshiriqda **«Avtoturargohga chiqish»**, **«Yong'in zinapoyasi»** yoki **«−1-qavat»** bo'lsa — ularning o'z tugmalari bor, ularni ham suratga oling.
+- Topshiriqda **«Avtoturargohga chiqish»** yoki **«−1-qavat»** bo'lsa — ularning o'z tugmalari bor, ularni ham suratga oling.
+- **Zinapoya** qavatma-qavat suratga olinadi: har bir qavat uchun alohida tugma bor — **«Zinapoya, 1-qavat»**, **«Zinapoya, 2-qavat»** va hokazo.
 
 ## Tozalashni qanday ochish kerak
 
@@ -69,7 +70,8 @@ Shu qavat tugmasini yana bir marta bosing va qayta suratga oling. Yangi surat qo
 Ilova shunday yozadi: «Ilovadagi kamera ishlamayapti». **«Kamerani ochish»** tugmasini bosing —
 telefon kamerasi ochiladi. Bunday surat qabul qilinadi, lekin uni menejer tekshiradi.
 
-Telefon sozlamalarida Telegram'ga kameradan foydalanishga ruxsat bergan ma'qul.
+Telefon sozlamalarida Telegram'ga kameradan foydalanishga ruxsat bergan ma'qul. Agar Telegram
+kameraga ruxsat so'rasa — **«Ruxsat berish»** tugmasini bosing.
 
 ## Yo'lak holati nimani anglatadi
 

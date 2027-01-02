@@ -13,6 +13,7 @@ import {
   sendCleaningPhoto,
   useMyCleaningTasks,
 } from './api'
+import { releaseCamera } from './camera'
 import LiveCamera from './LiveCamera'
 import {
   type CameraSource,
@@ -23,6 +24,7 @@ import {
   flush,
   openCleaningStore,
 } from './queue'
+import { stairsFloorOf } from '../../features/cleaning/planModel'
 
 /**
  * Уборка для уборщицы — одна страница на оба режима Mini App.
@@ -112,6 +114,8 @@ function newQueueItem(
 }
 
 function slotLabel(slot: string, t: (key: string, options?: Record<string, unknown>) => string): string {
+  const stairs = stairsFloorOf(slot)
+  if (stairs !== null) return t('twa.cleaning.stairsFloor', { n: stairs })
   const floor = floorOf(slot)
   return floor !== null ? t('twa.cleaning.floor', { n: floor }) : t(`twa.cleaning.point.${slot.slice(6)}`, { defaultValue: slot.slice(6) })
 }
@@ -129,6 +133,7 @@ export default function CleaningPage({ backTo, openStore = openCleaningStore, se
   const queue = useCleaningQueue(userId, openStore, send)
   const [taskId, setTaskId] = useState<number | null>(null)
   const [shooting, setShooting] = useState<string | null>(null)
+  useEffect(() => releaseCamera, [])
 
   const task = data?.tasks.find((item) => item.id === taskId) ?? null
   const mine = queue.items.filter((item) => item.userId === userId)

@@ -5,6 +5,7 @@ import {
   draftFrom,
   parseEntrances,
   splitInHalf,
+  stairsFloorOf,
   toPayload,
   toggleDay,
   validate,
@@ -40,6 +41,20 @@ describe('planModel', () => {
       { work_kind: 'wet', weekdays: [3], floor_from: 6, floor_to: 9, entrances: [1, 3] },
       { work_kind: 'elevator', weekdays: [0] },
     ])
+  })
+
+  it('пожарная лестница: этажи выбираются, но в счёт этажей подъезда не идут', () => {
+    const stairs = item({ work_kind: 'fire_stairs', weekdays: [1], floors: 'range', floor_from: '2', floor_to: '12' })
+    expect(toPayload([stairs])).toEqual([{ work_kind: 'fire_stairs', weekdays: [1], floor_from: 2, floor_to: 12 }])
+    expect(draftFrom(toPayload([stairs]))).toEqual([stairs])
+    expect(validate([stairs], 12, 1)).toBeNull()
+    expect(validate([{ ...stairs, floor_from: '-1' }], 12, 1)).toBe('floors')
+    expect(validate([stairs], 9, 1)).toBe('floors')
+    expect(weekPreview([stairs], 12)[1]).toEqual({ works: [{ kind: 'fire_stairs', from: 2, to: 12 }], floors: 0 })
+  })
+
+  it('stairsFloorOf узнаёт только этажи лестницы', () => {
+    expect(['point:fire_stairs_10', 'point:fire_stairs', 'floor:3'].map(stairsFloorOf)).toEqual([10, null, null])
   })
 
   it('draftFrom обратен toPayload', () => {

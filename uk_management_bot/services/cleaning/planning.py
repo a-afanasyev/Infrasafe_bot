@@ -21,6 +21,9 @@ POINT_WORKS = {"elevator": "point:elevator", "parking": "point:parking",
 # начинаться с −1, слот ``floor:-1``. Нулевого этажа нет. Есть он не у каждого
 # дома, поэтому «все этажи» — только надземные, а в норму покрытия −1 не входит.
 BASEMENT_FLOOR = -1
+# Лестница — одна работа и одна точка плана (нагрузка, м²), но снимается по этажам:
+# один кадр не показывает, что вымыта вся (``point:fire_stairs_3``, см. shooting_slots).
+STAIRS_WORK = "fire_stairs"
 WORK_KINDS = FLOOR_WORKS + tuple(POINT_WORKS)
 # Первый этаж снимается тремя точками вместо одного кадра: два входа и лифтовая
 # зона (решение владельца 2026-11-16). Пустой кортеж — прежний один кадр «этаж 1».
@@ -41,13 +44,14 @@ class PlanItem:
     work_kind: str
     weekdays: frozenset[int]
     entrances: Optional[frozenset[int]]  # None — все подъезды
-    floors: tuple[int, ...]  # пусто у работ без этажей
+    floors: tuple[int, ...]  # пусто у работ без этажей; у лестницы — этажи съёмки
 
 
 @dataclass(frozen=True)
 class DayTask:
     works: tuple[str, ...]
     slots: tuple[str, ...]
+    stairs: tuple[int, ...] = ()  # этажи съёмки пожарной лестницы
 
 
 def _ints(value: object) -> Optional[list[int]]:
@@ -58,14 +62,14 @@ def _ints(value: object) -> Optional[list[int]]:
 
 def _floors(raw: dict, kind: str, floor_count: int) -> tuple[int, ...]:
     lo, hi = raw.get("floor_from"), raw.get("floor_to")
-    if kind in POINT_WORKS:
+    if kind in POINT_WORKS and kind != STAIRS_WORK:
         if lo is not None or hi is not None:
             raise PlanError("bad_floors")
         return ()
     if lo is None and hi is None:
         return tuple(range(1, floor_count + 1))
     if (type(lo) is not int or type(hi) is not int or 0 in (lo, hi)
-            or not BASEMENT_FLOOR <= lo <= hi <= floor_count):
+            or not (1 if kind == STAIRS_WORK else BASEMENT_FLOOR) <= lo <= hi <= floor_count):
         raise PlanError("bad_floors")
     return tuple(floor for floor in range(lo, hi + 1) if floor != 0)
 
@@ -110,23 +114,28 @@ def task_for(items: Sequence[PlanItem], extra_points: Iterable[str], *,
     if not todays:
         return None
     works = tuple(dict.fromkeys(i.work_kind for i in todays))
-    floors = sorted({f for i in todays for f in i.floors})
+    floors = sorted({f for i in todays if i.work_kind in FLOOR_WORKS for f in i.floors})
+    stairs = sorted({f for i in todays if i.work_kind == STAIRS_WORK for f in i.floors})
     points = dict.fromkeys(
         [POINT_WORKS[i.work_kind] for i in todays if i.work_kind in POINT_WORKS]
         + [f"point:{p}" for p in extra_points]
     )
-    return DayTask(works=works, slots=tuple(f"floor:{f}" for f in floors) + tuple(points))
+    return DayTask(works=works, slots=tuple(f"floor:{f}" for f in floors) + tuple(points),
+                   stairs=tuple(stairs))
 
 
-def shooting_slots(slots: Sequence[str], first_floor: Sequence[str]) -> tuple[str, ...]:
-    """Точки съёмки задания: кадр «этаж 1» заменяется точками первого этажа.
+def shooting_slots(slots: Sequence[str], first_floor: Sequence[str],
+                   stairs: Sequence[int] = ()) -> tuple[str, ...]:
+    """Точки съёмки задания: кадр «этаж 1» заменяется точками первого этажа, лестница — этажами.
 
-    План, покрытие и нагрузка по-прежнему считают первый этаж одним этажом — меняется
-    только то, что снимает уборщица.
+    План, покрытие и нагрузка по-прежнему считают первый этаж одним этажом, а лестницу
+    одной точкой — меняется только то, что снимает уборщица.
     """
+    stairs_point = POINT_WORKS[STAIRS_WORK]
+    expand = {"floor:1": tuple(first_floor), stairs_point: tuple(f"{stairs_point}_{n}" for n in stairs)}
     out: list[str] = []
     for slot in slots:
-        out.extend(first_floor if slot == "floor:1" and first_floor else (slot,))
+        out.extend(expand.get(slot) or (slot,))
     return tuple(dict.fromkeys(out))
 
 
