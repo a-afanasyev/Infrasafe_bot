@@ -16,6 +16,7 @@ import {
 import LoadingSpinner from '../../components/shared/LoadingSpinner'
 import { shortDate } from '../../features/cleaning/dates'
 import type { CleaningPhotoInfo, CleaningTaskCard } from '../../types/cleaning'
+import { stairsFloorOf } from '../../features/cleaning/planModel'
 
 /**
  * Карточка задания уборки (/dashboard/cleaning/tasks/:id, manager): почему
@@ -27,6 +28,8 @@ const CARD = 'bg-bg-card border border-border-default rounded-default p-4 flex f
 const time = (iso: string | null) => (iso ? new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '—')
 
 function slotName(slot: string, t: (key: string, options?: Record<string, unknown>) => string): string {
+  const stairs = stairsFloorOf(slot)
+  if (stairs !== null) return t('cleaning.task.stairsFloor', { n: stairs })
   return slot.startsWith('floor:') ? t('cleaning.task.floor', { n: slot.slice(6) }) : t(`cleaning.point.${slot.slice(6)}`, { defaultValue: slot.slice(6) })
 }
 

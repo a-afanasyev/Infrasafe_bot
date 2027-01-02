@@ -8,9 +8,19 @@
 import type { CleaningPlanItem, CleaningWorkKind } from '../../types/cleaning'
 
 export const WEEKDAYS = [0, 1, 2, 3, 4, 5, 6] as const
-/** Работы по этажам; у остальных (лифт, выход на парковку, пожарная лестница) этажи не выбираются. */
+/** Работы по этажам: покрытие и норма этажей считаются только по ним. */
 export const FLOOR_WORKS: readonly CleaningWorkKind[] = ['wet', 'dry']
 export const WORK_KINDS: readonly CleaningWorkKind[] = ['wet', 'dry', 'elevator', 'parking', 'fire_stairs']
+
+/** Где выбираются этажи: пожарная лестница — одна работа, но снимается по кадру с этажа. */
+export const STAIRS_WORK: CleaningWorkKind = 'fire_stairs'
+export const RANGED_WORKS: readonly CleaningWorkKind[] = [...FLOOR_WORKS, STAIRS_WORK]
+
+/** «point:fire_stairs_3» → 3; для остальных точек — null. */
+export function stairsFloorOf(slot: string): number | null {
+  const match = /^point:fire_stairs_(\d+)$/.exec(slot)
+  return match ? Number(match[1]) : null
+}
 
 /** «−1 этаж» — этаж плана: отдельный вариант и допустимое начало диапазона. Нулевого этажа нет. */
 export const BASEMENT_FLOOR = -1
@@ -46,7 +56,7 @@ export function parseEntrances(raw: string): number[] | null | 'invalid' {
 }
 
 function floorRange(item: DraftItem, floorCount: number): [number, number] | null {
-  if (!FLOOR_WORKS.includes(item.work_kind)) return null
+  if (!RANGED_WORKS.includes(item.work_kind)) return null
   if (item.floors === 'all') return [1, floorCount]
   const fixed = FIXED_FLOOR[item.floors]
   if (fixed !== undefined) return [fixed, fixed]
@@ -56,7 +66,7 @@ function floorRange(item: DraftItem, floorCount: number): [number, number] | nul
 export function toPayload(items: DraftItem[]): CleaningPlanItem[] {
   return items.map((item) => {
     const out: CleaningPlanItem = { work_kind: item.work_kind, weekdays: item.weekdays }
-    if (FLOOR_WORKS.includes(item.work_kind) && item.floors !== 'all') {
+    if (RANGED_WORKS.includes(item.work_kind) && item.floors !== 'all') {
       out.floor_from = FIXED_FLOOR[item.floors] ?? Number(item.floor_from)
       out.floor_to = FIXED_FLOOR[item.floors] ?? Number(item.floor_to)
     }
@@ -92,7 +102,7 @@ export function validate(items: DraftItem[], floorCount: number, entranceCount: 
     if (range) {
       const [from, to] = range
       if (!Number.isInteger(from) || !Number.isInteger(to) || from === 0 || to === 0
-        || from < BASEMENT_FLOOR || to > floorCount || from > to) return 'floors'
+        || from < (item.work_kind === STAIRS_WORK ? 1 : BASEMENT_FLOOR) || to > floorCount || from > to) return 'floors'
     }
     const entrances = parseEntrances(item.entrances)
     if (entrances === 'invalid' || (entrances && entrances.some((e) => e > entranceCount))) return 'entrances'
@@ -149,7 +159,9 @@ export function weekPreview(items: DraftItem[], floorCount: number): PreviewDay[
     const works = todays.map((item): PreviewWork => {
       const range = floorRange(item, floorCount)
       if (!range) return { kind: item.work_kind }
-      for (let floor = range[0]; floor <= range[1]; floor += 1) if (floor !== 0) floors.add(floor)
+      if (FLOOR_WORKS.includes(item.work_kind)) {
+        for (let floor = range[0]; floor <= range[1]; floor += 1) if (floor !== 0) floors.add(floor)
+      }
       return { kind: item.work_kind, from: range[0], to: range[1] }
     })
     return { works, floors: floors.size }

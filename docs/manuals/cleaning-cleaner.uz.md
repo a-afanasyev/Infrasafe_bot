@@ -12,7 +12,8 @@ tozalanganligining belgisi hisoblanadi.
 - Botga chatda yuborilgan suratlar **qabul qilinmaydi**.
 - Birinchi qavatda — uchta surat: **«1-kirish»**, **«2-kirish»** va **«Lift oldi maydoni»**.
 - Keyingi har bir qavatda — bitta surat. Topshiriqda lift bo'lsa — lift kabinasining surati ham kerak.
-- Topshiriqda **«Avtoturargohga chiqish»**, **«Yong'in zinapoyasi»** yoki **«−1-qavat»** bo'lsa — ularning o'z tugmalari bor, ularni ham suratga oling.
+- Topshiriqda **«Avtoturargohga chiqish»** yoki **«−1-qavat»** bo'lsa — ularning o'z tugmalari bor, ularni ham suratga oling.
+- **Zinapoya** qavatma-qavat suratga olinadi: har bir qavat uchun alohida tugma bor — **«Zinapoya, 1-qavat»**, **«Zinapoya, 2-qavat»** va hokazo.
 
 ## Tozalashni qanday ochish kerak
 

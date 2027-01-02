@@ -33,7 +33,7 @@
       "floorsPerEntrance": "yo'lakdagi qavatlar: {{n}}",
       "extraPoints": "Qo'shimcha surat nuqtalari",
       "extraPointsHint": "lotin harflarida, vergul bilan: trash, mailbox",
-      "photoRule": "Birinchi qavat — uchta surat: 1-kirish, 2-kirish va lift oldi maydoni. Qolgan qavatlar — bittadan surat; lift kabinasi — lift yuviladigan kunlarda.",
+      "photoRule": "Birinchi qavat — uchta surat: 1-kirish, 2-kirish va lift oldi maydoni. Qolgan qavatlar — bittadan surat; lift kabinasi — lift yuviladigan kunlarda. Yong'in zinapoyasi — tanlangan har bir qavatdan bittadan surat.",
       "showResidents": "Uy tozalanishini aholiga ko'rsatish",
       "showPhotos": "Aholiga tozalash suratlarini ko'rsatish",
       "save": "Rejani saqlash",
@@ -175,6 +175,7 @@
     "task": {
       "title": "Tozalash topshirig'i",
       "floor": "{{n}}-qavat",
+      "stairsFloor": "Zinapoya, {{n}}-qavat",
       "noFile": "fayl yo'q",
       "shot": "{{total}} tadan {{done}} tasi olindi",
       "why": "Nega tekshiruvda",
@@ -3129,6 +3130,7 @@
       "empty": "Bugun tozalash yo'q",
       "entrance": "{{n}}-yo'lak",
       "floor": "{{n}}-qavat",
+      "stairsFloor": "Zinapoya, {{n}}-qavat",
       "point": {
         "elevator": "Lift",
         "parking": "Avtoturargohga chiqish",
