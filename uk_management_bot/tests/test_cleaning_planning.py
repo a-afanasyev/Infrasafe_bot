@@ -78,9 +78,39 @@ def test_fire_stairs_is_a_point_work_with_own_days():
     assert task_for(items, (), entrance=2, weekday=THU) is None
     task = task_for(items, (), entrance=1, weekday=THU)
     assert (task.works, task.slots) == (("fire_stairs",), ("point:fire_stairs",))
-    with pytest.raises(PlanError):
-        parse_items([{"work_kind": "fire_stairs", "weekdays": [MON], "floor_from": 1, "floor_to": 2}],
-                    floor_count=2, entrance_count=1)
+
+
+def test_stairs_are_shot_floor_by_floor_but_stay_one_plan_point():
+    """Один кадр на всю лестницу ничего не доказывал: кадр нужен с каждого этажа."""
+    from uk_management_bot.services.cleaning.planning import FIRST_FLOOR_POINTS, shooting_slots
+
+    def shots(**floors):
+        items = parse_items([{"work_kind": "fire_stairs", "weekdays": [MON], **floors},
+                             {"work_kind": "parking", "weekdays": [MON]}], floor_count=12, entrance_count=1)
+        task = task_for(items, (), entrance=1, weekday=MON)
+        assert task.slots == ("point:fire_stairs", "point:parking")  # нагрузка и м² — как раньше
+        return shooting_slots(task.slots, FIRST_FLOOR_POINTS, task.stairs)
+
+    # план без этажей (все сохранённые раньше) — вся этажность дома
+    assert shots() == tuple(f"point:fire_stairs_{n}" for n in range(1, 13)) + ("point:parking",)
+    assert shots(floor_from=2, floor_to=4) == (
+        "point:fire_stairs_2", "point:fire_stairs_3", "point:fire_stairs_4", "point:parking")
+
+
+@pytest.mark.parametrize("lo,hi", [(-1, 3), (0, 3), (3, 2), (1, 13), (None, 3)])
+def test_stairs_floor_range_is_checked(lo, hi):
+    with pytest.raises(PlanError, match="bad_floors"):
+        parse_items([{"work_kind": "fire_stairs", "weekdays": [MON], "floor_from": lo, "floor_to": hi}],
+                    floor_count=12, entrance_count=1)
+
+
+def test_stairs_slots_fit_upload_format_and_sort_by_floor():
+    from uk_management_bot.services.cleaning.public import slot_order
+    from uk_management_bot.services.cleaning.uploads import SLOT_RE
+
+    slots = [f"point:fire_stairs_{n}" for n in (10, 2, 1)]
+    assert all(SLOT_RE.fullmatch(slot) for slot in slots)
+    assert sorted(slots, key=slot_order) == slots[::-1]
 
 
 def test_entrance_without_elevator_work_gets_only_floors():
@@ -157,3 +187,16 @@ def test_first_floor_is_shot_as_three_points(cleaning_first_floor_points):
     assert shooting_slots(("floor:2", "floor:3"), cleaning_first_floor_points) == ("floor:2", "floor:3")
     # правило выключено — прежний один кадр
     assert shooting_slots(slots, ()) == slots
+
+
+def test_floor_and_stairs_of_one_floor_are_one_place_for_speed_check():
+    """Коридор и лестничная площадка этажа рядом: два кадра подряд — не «пробежал подъезд»."""
+    from datetime import datetime, timedelta, timezone
+    from types import SimpleNamespace
+
+    from uk_management_bot.services.cleaning.acceptance import _floor_times
+
+    at = datetime(2027, 1, 4, 6, tzinfo=timezone.utc)
+    slots = ("floor:1", "point:fire_stairs_1", "floor:2", "point:fire_stairs_2", "point:parking")
+    photos = [SimpleNamespace(slot=s, received_at=at + timedelta(seconds=i)) for i, s in enumerate(slots)]
+    assert _floor_times(photos) == [at, at + timedelta(seconds=2), at + timedelta(seconds=4)]

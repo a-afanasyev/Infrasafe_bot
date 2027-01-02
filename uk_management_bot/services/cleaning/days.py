@@ -83,7 +83,8 @@ async def ensure_tasks(db: AsyncSession, day: date, *, now: Optional[datetime] =
             db.add(CleaningTask(
                 building_id=version.building_id, entrance=entrance, work_date=day,
                 plan_version_id=version.id, works=list(task.works),
-                slots_required=list(planning.shooting_slots(task.slots, planning.FIRST_FLOOR_POINTS)),
+                slots_required=list(planning.shooting_slots(
+                    task.slots, planning.FIRST_FLOOR_POINTS, task.stairs)),
                 responsible_id=assigned.get((version.building_id, entrance)),
             ))
     await db.flush()

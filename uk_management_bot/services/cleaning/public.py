@@ -84,7 +84,8 @@ def slot_order(slot: str) -> tuple[int, int, str]:
     if kind == "floor" and name.lstrip("-").isdigit():
         floor = int(name)
         return (1, floor, "") if floor > 0 else (-1, floor, "")
-    return (2, 0, name)
+    base, _, number = name.rpartition("_")
+    return (2, int(number), base) if base and number.isdecimal() else (2, 0, name)
 
 
 async def _photo_ids(db: AsyncSession, task_ids: list[int], *, brief: bool = False) -> dict[int, list[int]]:

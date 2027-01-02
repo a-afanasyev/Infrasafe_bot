@@ -19,7 +19,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from uk_management_bot.database.models.cleaning import CleaningComplaint, CleaningPhoto, CleaningTask
-from uk_management_bot.services.cleaning.planning import FIRST_FLOOR_POINTS
+from uk_management_bot.services.cleaning.planning import FIRST_FLOOR_POINTS, POINT_WORKS, STAIRS_WORK
 from uk_management_bot.services.cleaning.rules import Rules
 from uk_management_bot.utils.datetime_utils import as_utc
 
@@ -95,14 +95,16 @@ async def evaluate(db: AsyncSession, task: CleaningTask, rules: Rules) -> Verdic
 
 
 def _floor_times(photos: list[CleaningPhoto]) -> list[datetime]:
-    """Момент съёмки каждого места: три точки первого этажа — одно место, а не три.
+    """Момент съёмки каждого места: три точки первого этажа — одно место, а не три;
+    лестница этажа — то же место, что и сам этаж.
 
     Иначе честная уборка одного первого этажа (три кадра за полминуты) выглядела бы
     как «подъезд пройден слишком быстро».
     """
+    stairs = f"{POINT_WORKS[STAIRS_WORK]}_"
     firsts: dict[str, datetime] = {}
     for photo in photos:
-        place = "floor:1" if photo.slot in FIRST_FLOOR_POINTS else photo.slot
+        place = "floor:1" if photo.slot in FIRST_FLOOR_POINTS else photo.slot.replace(stairs, "floor:")
         at = as_utc(photo.received_at)
         firsts[place] = min(firsts.get(place, at), at)
     return list(firsts.values())

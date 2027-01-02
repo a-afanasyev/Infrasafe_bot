@@ -19,6 +19,8 @@ import {
   BASEMENT_FLOOR,
   type FloorsMode,
   FLOOR_WORKS,
+  RANGED_WORKS,
+  STAIRS_WORK,
   WEEKDAYS,
   WORK_KINDS,
   coverage,
@@ -95,14 +97,19 @@ function PlanEditor({ building, view }: EditorProps) {
             </thead>
             <tbody>
               {items.map((item, index) => {
-                const byFloors = FLOOR_WORKS.includes(item.work_kind)
+                const byFloors = RANGED_WORKS.includes(item.work_kind)
                 const row = index + 1
                 return (
                   <tr key={index} className="border-t border-border-default align-middle">
                     <td className="p-2">
                       <select
                         aria-label={t('cleaning.plan.aria.work', { row })} className={FIELD} value={item.work_kind}
-                        onChange={(e) => patch(index, { work_kind: e.target.value as CleaningWorkKind })}
+                        onChange={(e) => {
+                          const work_kind = e.target.value as CleaningWorkKind
+                          // У лестницы нет варианта «−1 этаж».
+                          const reset = work_kind === STAIRS_WORK && item.floors === 'basement'
+                          patch(index, reset ? { work_kind, floors: 'all' } : { work_kind })
+                        }}
                       >
                         {WORK_KINDS.map((kind) => <option key={kind} value={kind}>{t(`cleaning.work.${kind}`)}</option>)}
                       </select>
@@ -141,13 +148,13 @@ function PlanEditor({ building, view }: EditorProps) {
                           >
                             <option value="all">{t('cleaning.floors.all')}</option>
                             <option value="first">{t('cleaning.floors.first')}</option>
-                            <option value="basement">{t('cleaning.floors.basement')}</option>
+                            {item.work_kind !== STAIRS_WORK && <option value="basement">{t('cleaning.floors.basement')}</option>}
                             <option value="range">{t('cleaning.floors.range')}</option>
                           </select>
                           {item.floors === 'range' && (
                             <>
                               <Input
-                                aria-label={t('cleaning.plan.aria.from', { row })} type="number" min={BASEMENT_FLOOR} max={floors}
+                                aria-label={t('cleaning.plan.aria.from', { row })} type="number" min={item.work_kind === STAIRS_WORK ? 1 : BASEMENT_FLOOR} max={floors}
                                 className="ml-2 inline-block w-16" value={item.floor_from}
                                 onChange={(e) => patch(index, { floor_from: e.target.value })}
                               />
