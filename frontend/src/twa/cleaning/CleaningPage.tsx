@@ -13,6 +13,7 @@ import {
   sendCleaningPhoto,
   useMyCleaningTasks,
 } from './api'
+import { releaseCamera } from './camera'
 import LiveCamera from './LiveCamera'
 import {
   type CameraSource,
@@ -132,6 +133,7 @@ export default function CleaningPage({ backTo, openStore = openCleaningStore, se
   const queue = useCleaningQueue(userId, openStore, send)
   const [taskId, setTaskId] = useState<number | null>(null)
   const [shooting, setShooting] = useState<string | null>(null)
+  useEffect(() => releaseCamera, [])
 
   const task = data?.tasks.find((item) => item.id === taskId) ?? null
   const mine = queue.items.filter((item) => item.userId === userId)

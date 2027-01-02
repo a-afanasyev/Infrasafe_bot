@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { X } from 'lucide-react'
 import { downscaleImage } from '@/utils/downscaleImage'
+import { acquireCamera, parkCamera } from './camera'
 import type { CameraSource } from './queue'
 
 /**
@@ -39,25 +40,19 @@ export default function LiveCamera({ title, subtitle, onShot, onClose }: Props) 
   )
 
   useEffect(() => {
-    let stream: MediaStream | null = null
     let cancelled = false
-    const media = navigator.mediaDevices
-    if (!media?.getUserMedia) return
-    media.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false }).then(
-      (s) => {
-        if (cancelled) {
-          s.getTracks().forEach((track) => track.stop())
-          return
-        }
-        stream = s
-        if (videoRef.current) videoRef.current.srcObject = s
+    if (!navigator.mediaDevices?.getUserMedia) return
+    acquireCamera().then(
+      (stream) => {
+        if (cancelled) return
+        if (videoRef.current) videoRef.current.srcObject = stream
         setMode('live')
       },
       () => { if (!cancelled) setMode('system') },
     )
     return () => {
       cancelled = true
-      stream?.getTracks().forEach((track) => track.stop())
+      parkCamera()
     }
   }, [])
 

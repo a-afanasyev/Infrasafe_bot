@@ -70,7 +70,8 @@ Shu qavat tugmasini yana bir marta bosing va qayta suratga oling. Yangi surat qo
 Ilova shunday yozadi: «Ilovadagi kamera ishlamayapti». **«Kamerani ochish»** tugmasini bosing —
 telefon kamerasi ochiladi. Bunday surat qabul qilinadi, lekin uni menejer tekshiradi.
 
-Telefon sozlamalarida Telegram'ga kameradan foydalanishga ruxsat bergan ma'qul.
+Telefon sozlamalarida Telegram'ga kameradan foydalanishga ruxsat bergan ma'qul. Agar Telegram
+kameraga ruxsat so'rasa — **«Ruxsat berish»** tugmasini bosing.
 
 ## Yo'lak holati nimani anglatadi
 

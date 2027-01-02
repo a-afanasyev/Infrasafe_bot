@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { render, screen, waitFor } from '../../test/test-utils'
@@ -60,6 +60,9 @@ describe('Закрытие месяца (4.2)', () => {
     URL.createObjectURL = vi.fn(() => 'blob:x')
     URL.revokeObjectURL = vi.fn()
     const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    // Экран открывается на прошлом месяце: без фиксированной даты тест ломается с новым месяцем.
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-10T12:00:00Z') })
+    onTestFinished(() => { vi.useRealTimers() })
     const month = '2026-11-01'
     const calls = mock([], [{ month, closed_at: '2026-12-01T00:00:00Z', closed_by: 'Бухгалтер', reopen_log: [] }])
     const user = userEvent.setup()
